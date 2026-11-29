@@ -23,7 +23,7 @@ import {
   skipToday,
 } from './src/alarm';
 import { checkAtGym, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
-import { Onboarding } from './src/onboarding';
+import { OnboardFlow } from './src/onboardFlow';
 import { kindOf } from './src/kinds';
 import { isMissed, phaseOf } from './src/phase';
 import { rescheduleBedtime, sleepLine } from './src/sleep';
@@ -557,9 +557,12 @@ export default function App() {
       break;
     default:
       screen = !state.onboarded || setup ? (
-        <Onboarding
+        <OnboardFlow
           s={state}
           onChange={update}
+          food={food}
+          water={water}
+          plan={plan}
           onPermissions={ensurePermissions}
           onBattery={() => run(async () => openBatterySettings())}
           onFinish={finishSetup}
@@ -573,11 +576,6 @@ export default function App() {
               return { onboarded: true };
             })
           }
-          onSkip={() => {
-            update({ onboarded: true });
-            setSetup(false);
-            if (!food.f.targets.healthAsked) setRoute('safety');
-          }}
         />
       ) : route === 'trainSetup' ? (
         <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
