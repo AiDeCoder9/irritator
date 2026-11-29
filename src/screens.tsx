@@ -14,7 +14,8 @@ import { useTimePicker } from './timePicker';
 import type { State } from './store';
 import { color, font, SKIP_WAIT_SEC, TAKEOVER_AFTER_MIN } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, Steps, T, Tape, Toggle, topInset } from './ui';
-import { Dumbbell, FillBar, Glass, Moon, Sunrise } from './viz';
+import { Ring, Drop } from './art';
+import { Dumbbell, FillBar, Moon, Sunrise } from './viz';
 
 type Patch = (p: Partial<State>) => void;
 
@@ -245,16 +246,14 @@ export function TodayScreen({
 
         {food && onFood ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Food" onPress={onFood} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-            <Card pad={18} style={{ gap: 4 }}>
+            <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flex: 1, gap: 4 }}>
               <T size={14} weight="semibold" tint={color.text2}>
                 {`Food, ${food.day.toLowerCase()} target`}
               </T>
               <T size={20} weight="bold">
                 {`${food.eaten} of ${food.target} kcal`}
               </T>
-              <View style={{ marginVertical: 4 }}>
-                <FillBar pct={food.target > 0 ? (food.eaten / food.target) * 100 : 0} label="Calories eaten today" />
-              </View>
               <T size={14} tint={color.text2}>
                 {food.eaten > food.target ? `${food.eaten - food.target} over.` : `${food.target - food.eaten} left.`} Tap to log a meal.
               </T>
@@ -263,6 +262,8 @@ export function TodayScreen({
                   {`Your watch counts ${burned} active kcal burned so far. Your target does not change.`}
                 </T>
               ) : null}
+              </View>
+              <Ring pct={food.target > 0 ? (food.eaten / food.target) * 100 : 0} size={60} stroke={8} tint={food.eaten > food.target ? color.text2 : color.yellow} />
             </Card>
           </Pressable>
         ) : null}
@@ -281,7 +282,7 @@ export function TodayScreen({
                 Tap to log a drink.
               </T>
               </View>
-              <Glass pct={water.pct ?? 0} />
+              <Drop pct={water.pct ?? 0} />
             </Card>
           </Pressable>
         ) : null}
@@ -425,6 +426,7 @@ export function SettingsScreen({
   onSafety,
   onStarter,
   onBackup,
+  onUpdates,
 }: {
   s: State;
   onChange: Patch;
@@ -436,6 +438,7 @@ export function SettingsScreen({
   onSafety: () => void;
   onStarter: () => void;
   onBackup: () => void;
+  onUpdates: () => void;
 }) {
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -535,6 +538,7 @@ export function SettingsScreen({
         <Card pad={8}>
           <Row first title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
           {Platform.OS === 'android' ? <Row title="Health Connect" sub="Count runs from your watch" right={<Chevron />} onPress={onHealth} /> : null}
+          <Row title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
           <Row title="Backup and restore" sub="Keep your streak if you lose this phone" right={<Chevron />} onPress={onBackup} />
           <Row title="Starter mode" sub="For starting from zero: a short daily walk" right={<Chevron />} onPress={onStarter} />
           <Row title="Health and safety" sub="Conditions that change what the app shows" right={<Chevron />} onPress={onSafety} />

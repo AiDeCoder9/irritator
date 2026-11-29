@@ -47,6 +47,7 @@ import { safetyOf } from './goalCore';
 import { GoalWeightCard } from './goalScreens';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
+import { Bell, Plate } from './art';
 import { FillBar } from './viz';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -220,6 +221,7 @@ export function FoodScreen({
                 What to eat next and how your week is going.
               </T>
             </View>
+            <Plate size={40} />
             <Chevron />
           </Card>
         </Pressable>
@@ -234,6 +236,7 @@ export function FoodScreen({
                 {f.remind.enabled ? `${f.remind.times.length} meals a day: ${[...f.remind.times].sort((a, b) => a - b).map((m) => time12(Math.floor(m / 60), m % 60)).join(', ')}` : 'Off. Set your meal times to get a reminder to eat and log.'}
               </T>
             </View>
+            <Bell size={30} />
             <Chevron />
           </Card>
         </Pressable>

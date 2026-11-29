@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+
+import { color } from './theme';
+
+/** Drawn pictures. Decorative: hidden from screen readers; the numbers beside them say the same thing. */
+const hide = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+const EASE = Easing.bezier(0.23, 1, 0.32, 1);
+const ACircle = Animated.createAnimatedComponent(Circle);
+const ARect = Animated.createAnimatedComponent(Rect);
+const clamp = (p: number) => Math.max(0, Math.min(1, Number.isFinite(p) ? p : 0));
+
+function useFill(to: number) {
+  const v = useRef(new Animated.Value(0)).current;
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduce, () => {});
+  }, []);
+  useEffect(() => {
+    Animated.timing(v, { toValue: to, duration: reduce ? 0 : 600, easing: EASE, useNativeDriver: false }).start();
+  }, [to, reduce, v]);
+  return v;
+}
+
+/** A progress ring. pct 0 to 100. Fills once, then follows the number. */
+export function Ring({ pct, size = 64, stroke = 8, tint = color.yellow, track = color.surface2, children }: { pct: number; size?: number; stroke?: number; tint?: string; track?: string; children?: React.ReactNode }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = useFill(clamp(pct / 100));
+  return (
+    <View {...hide} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
+        <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
+          <ACircle cx={size / 2} cy={size / 2} r={r} stroke={tint} strokeWidth={stroke} strokeLinecap="round" fill="none" strokeDasharray={`${c} ${c}`} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [c, 0] })} />
+        </G>
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+const DROP = 'M60 8C60 8 22 54 22 78a38 38 0 0 0 76 0C98 54 60 8 60 8Z';
+
+/** A water drop that fills from the bottom. */
+export function Drop({ pct, w = 44, tint = color.water }: { pct: number; w?: number; tint?: string }) {
+  const v = useFill(clamp(pct / 100));
+  return (
+    <View {...hide}>
+      <Svg width={w} height={w * 1.1} viewBox="0 0 120 120">
+        <Defs>
+          <ClipPath id="drop">
+            <Path d={DROP} />
+          </ClipPath>
+        </Defs>
+        <Path d={DROP} fill={color.surface2} />
+        <G clipPath="url(#drop)">
+          <ARect x={0} width={120} height={120} fill={tint} y={v.interpolate({ inputRange: [0, 1], outputRange: [116, 8] })} />
+        </G>
+      </Svg>
+    </View>
+  );
+}
+
+/** A mountain with a flag. `pct` places the climber on the way up. */
+export function Mountain({ pct = 0, w = 150 }: { pct?: number; w?: number }) {
+  const t = clamp(pct / 100);
+  const x = 12 + (96 - 12) * t;
+  const y = 94 - (94 - 22) * t;
+  return (
+    <View {...hide}>
+      <Svg width={w} height={w * 0.72} viewBox="0 0 150 108">
+        <Path d="M0 108L44 46L66 74L96 18L150 108Z" fill={color.surface2} />
+        <Path d="M96 18L82 36L92 33L96 41L102 33L113 36Z" fill={color.text} fillOpacity={0.85} />
+        <Path d="M96 18V2" stroke={color.text} strokeWidth={3} strokeLinecap="round" />
+        <Path d="M96 3l18 6-18 6z" fill={color.ok} />
+        <Circle cx={x} cy={y} r={6} fill={color.yellow} />
+      </Svg>
+    </View>
+  );
+}
+
+/** A lightning bolt, big and faint, behind a number. */
+export function Bolt({ size = 150, tint = color.ink, opacity = 0.1 }: { size?: number; tint?: string; opacity?: number }) {
+  return (
+    <View {...hide} pointerEvents="none" style={{ position: 'absolute', right: 6, top: 8, opacity }}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Path d="M70 8L28 66h28l-8 46 44-62H64z" fill={tint} />
+      </Svg>
+    </View>
+  );
+}
+
+/** A person walking. Thick round strokes. */
+export function Walker({ size = 120, tint = color.ink, opacity = 1 }: { size?: number; tint?: string; opacity?: number }) {
+  return (
+    <View {...hide} pointerEvents="none" style={{ opacity }}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Circle cx={62} cy={22} r={11} fill={tint} />
+        <G stroke={tint} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <Path d="M60 38L56 70" />
+          <Path d="M58 46L40 58L34 72" />
+          <Path d="M58 46L78 56L90 50" />
+          <Path d="M56 70L40 92L30 108" />
+          <Path d="M56 70L74 86L80 108" />
+        </G>
+      </Svg>
+    </View>
+  );
+}
+
+/** An empty plate with a fork and knife: meals. */
+export function Plate({ size = 44, tint = color.yellow }: { size?: number; tint?: string }) {
+  return (
+    <View {...hide}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Circle cx={60} cy={60} r={38} fill="none" stroke={color.line} strokeWidth={6} />
+        <Circle cx={60} cy={60} r={26} fill="none" stroke={color.line} strokeWidth={4} />
+        <G stroke={tint} strokeWidth={4} strokeLinecap="round" fill="none">
+          <Path d="M14 30v24a6 6 0 0 0 6 6v30M20 30v14M8 30v14" />
+          <Path d="M106 30c-8 4-8 24 0 28v32" />
+        </G>
+      </Svg>
+    </View>
+  );
+}
+
+export function Bell({ size = 36, tint = color.yellow }: { size?: number; tint?: string }) {
+  return (
+    <View {...hide}>
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4" stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+export type TabName = 'today' | 'progress' | 'settings';
+
+/** Tab bar icons. */
+export function TabIcon({ name, tint, size = 22 }: { name: TabName; tint: string; size?: number }) {
+  const d =
+    name === 'today'
+      ? 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l3 2M4 5l3-2M20 5l-3-2'
+      : name === 'progress'
+        ? 'M4 19V9M10 19V5M16 19v-7M21 19H3'
+        : 'M4 7h16M4 12h16M4 17h16';
+  return (
+    <View {...hide}>
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d={d} stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </View>
+  );
+}

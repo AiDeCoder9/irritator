@@ -52,6 +52,10 @@ jobs:
           npx eas-cli@latest channel:create main --non-interactive || true
           npx eas-cli@latest update --channel main --message "build ${{ github.run_number }}" --non-interactive
 
+      # The in-app updater compares this number with the newest release.
+      - name: Stamp the build number
+        run: node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json'));a.expo.android.versionCode=${{ github.run_number }};fs.writeFileSync('app.json',JSON.stringify(a,null,2))"
+
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
 

@@ -12,6 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { TabIcon } from './art';
 import { color, font } from './theme';
 
 export function useNow(intervalMs = 1000) {
@@ -371,10 +372,13 @@ export function TabBar({ active, onTab }: { active: Tab; onTab: (t: Tab) => void
                 borderRadius: 999,
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 8,
                 backgroundColor: on ? color.yellow : 'transparent',
                 transform: [{ scale: pressed ? 0.97 : 1 }],
               })}
             >
+              <TabIcon name={it.id} tint={on ? color.ink : color.text2} />
               <Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? color.ink : color.text2 }}>{it.label}</Text>
             </Pressable>
           );

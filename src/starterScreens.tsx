@@ -25,6 +25,7 @@ import {
   weekStart,
 } from './starter';
 import { useTimePicker } from './timePicker';
+import { Walker } from './art';
 import { color } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
 
@@ -129,7 +130,10 @@ export function StarterScreen({
           Move today
         </Hero>
 
-        <Card bg={color.yellow} pad={22} radius={28} style={{ gap: 8 }}>
+        <Card bg={color.yellow} pad={22} radius={28} style={{ gap: 8, overflow: 'hidden' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: -6 }}>
+            <Walker size={118} opacity={0.16} />
+          </View>
           {done ? (
             <>
               <T size={15} weight="bold" tint={color.inkSoft}>

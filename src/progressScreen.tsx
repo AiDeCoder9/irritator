@@ -5,6 +5,7 @@ import { lastDays, statsOf, ymd, type Cell } from './progressCore';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset } from './ui';
+import { Bolt, Mountain } from './art';
 import { FillBar } from './viz';
 import { formOf } from './formCore';
 import { nudgeFor, weightChange, weightRate } from './weightCore';
@@ -162,6 +163,17 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
   );
 }
 
+/** How far from the first logged weight to the goal. */
+function climbPct(water: Water, goalKg: number): number {
+  const log = [...water.weightLog].sort((a, b) => a.t - b.t);
+  const now = water.weightKg;
+  if (!log.length || now == null) return 0;
+  const start = log[0].kg;
+  const span = start - goalKg;
+  if (Math.abs(span) < 0.1) return 100;
+  return Math.max(0, Math.min(100, ((start - now) / span) * 100));
+}
+
 function GoalCard({ water, targets, now }: { water: Water; targets: Targets; now: number }) {
   const kg = targets.goalKg;
   if (kg == null) return null;
@@ -169,7 +181,10 @@ function GoalCard({ water, targets, now }: { water: Water; targets: Targets; now
   const bad = goalProblem({ goalKg: kg, weightKg: w, heightCm: targets.heightCm, goal: targets.goal, minor: isMinor(targets) });
   const plan = !bad && w != null ? goalPlan({ goalKg: kg, weightKg: w, goal: targets.goal, now }) : null;
   return (
-    <Card pad={18} style={{ gap: 6 }}>
+    <Card pad={18} style={{ gap: 6, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0 }}>
+        <Mountain w={120} pct={climbPct(water, kg)} />
+      </View>
       <T size={14} weight="semibold" tint={color.text2}>
         Goal weight
       </T>
@@ -221,7 +236,8 @@ export function ProgressScreen({
           Progress
         </Hero>
 
-        <Card bg={color.yellow} pad={24} radius={32} style={{ gap: 6 }}>
+        <Card bg={color.yellow} pad={24} radius={32} style={{ gap: 6, overflow: 'hidden' }}>
+          <Bolt />
           <T size={14} weight="bold" tint={color.inkSoft}>
             Days in a row
           </T>
