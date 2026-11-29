@@ -489,6 +489,7 @@ export function SettingsScreen({
   onBackup,
   onUpdates,
   onTrain,
+  onExercises,
 }: {
   s: State;
   onChange: Patch;
@@ -502,6 +503,7 @@ export function SettingsScreen({
   onBackup: () => void;
   onUpdates: () => void;
   onTrain: () => void;
+  onExercises?: () => void;
 }) {
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -529,6 +531,7 @@ export function SettingsScreen({
         </T>
         <Card pad={8}>
           <Row first title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
+          {onExercises ? <Row title="Exercise library" sub="See how every exercise is done" right={<Chevron />} onPress={onExercises} /> : null}
           <Row
             title="Prove my workout"
             sub="Gym days: stay 20 minutes and take 100 steps"

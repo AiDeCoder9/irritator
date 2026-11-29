@@ -171,6 +171,7 @@ const LIB: Ex[] = [
 ];
 
 /** Every library exercise with its muscle group, for the exercise guide. */
+export type LibGroup = Group;
 export const libraryGroups = (): [string, Group][] => LIB.map((x) => [x.name, x.group]);
 
 /** Stretches. Each is held about 30 seconds a side. */

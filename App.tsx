@@ -25,6 +25,7 @@ import {
 import { checkAtGym, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
 import { OnboardFlow } from './src/onboardFlow';
 import { ExerciseScreen } from './src/exerciseScreen';
+import { ExerciseLibraryScreen } from './src/exerciseLibrary';
 import { kindOf } from './src/kinds';
 import { isMissed, phaseOf } from './src/phase';
 import { rescheduleBedtime, sleepLine } from './src/sleep';
@@ -75,7 +76,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise';
+type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -586,7 +587,9 @@ export default function App() {
       ) : route === 'workout' ? (
         <WorkoutScreen api={workouts} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (
-        <ExerciseScreen name={exName} api={workouts} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : 'Training plan'} />
+        <ExerciseScreen name={exName} api={workouts} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : 'Training plan'} />
+      ) : route === 'library' ? (
+        <ExerciseLibraryScreen onBack={() => setRoute('settings')} onOpen={(n) => { setExName(n); go('exercise', 'library'); }} />
       ) : route === 'updates' ? (
         <UpdateScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (
@@ -617,6 +620,7 @@ export default function App() {
           onBackup={() => setRoute('backup')}
           onUpdates={() => setRoute('updates')}
           onTrain={() => setRoute(plan.saved ? 'train' : 'trainSetup')}
+          onExercises={() => setRoute('library')}
         />
       ) : route === 'safety' ? (
         <SafetyScreen api={food} first={!food.f.targets.healthAsked} onBack={() => setRoute(food.f.targets.healthAsked ? 'settings' : 'today')} />
