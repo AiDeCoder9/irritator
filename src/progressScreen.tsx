@@ -123,7 +123,7 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
           </T>
         ) : null}
       </View>
-      {bars.length >= 2 ? <WeightLine values={bars.map((b) => b.kg)} goalKg={targets.goalKg ?? null} /> : null}
+      {bars.length >= 1 ? <WeightLine values={bars.map((b) => b.kg)} goalKg={targets.goalKg ?? null} /> : null}
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <TextInput
           value={text}
@@ -140,7 +140,7 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
       </View>
       {safetyOf(targets.health).noSuggest ? null : nudge.kind === 'up' || nudge.kind === 'down' ? (
         due ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 8, borderTopWidth: 1, borderColor: color.line, paddingTop: 12 }}>
             <T size={15}>{nudge.message}</T>
             <T size={15} weight="semibold">
               {`Try ${nudge.delta > 0 ? '+' : '−'}${Math.abs(nudge.delta)} kcal: rest day ${rest} → ${rest + nudge.delta}.`}
@@ -154,9 +154,11 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
           </View>
         ) : null
       ) : (
-        <T size={14} tint={color.text2}>
-          {nudge.message}
-        </T>
+        <View style={{ borderTopWidth: 1, borderColor: color.line, paddingTop: 12 }}>
+          <T size={14} tint={color.text2}>
+            {nudge.message}
+          </T>
+        </View>
       )}
     </Card>
   );

@@ -155,25 +155,25 @@ export function TabIcon({ name, tint, size = 22 }: { name: TabName; tint: string
   );
 }
 
-/** Weight over time as a line with dots. Oldest on the left. `goalKg` draws a dashed goal line when it is in range. */
+/** Weight over time: a yellow line with dots, oldest on the left, and a dashed line from the first weigh-in toward the goal. */
 export function WeightLine({ values, goalKg, height = 96 }: { values: number[]; goalKg?: number | null; height?: number }) {
   const W = 320;
   const H = 96;
   const pad = 10;
-  if (values.length < 2) return null;
+  if (values.length < 1) return null;
   const all = goalKg != null ? [...values, goalKg] : values;
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const span = hi - lo || 1;
-  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2);
+  const n = values.length;
+  const x = (i: number) => (n === 1 ? W / 2 : pad + (i / (n - 1)) * (W - pad * 2));
   const y = (kg: number) => pad + (1 - (kg - lo) / span) * (H - pad * 2);
-  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const last = values.length - 1;
+  const last = n - 1;
   return (
     <View {...hide}>
       <Svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`}>
-        {goalKg != null ? <Path d={`M${pad} ${y(goalKg).toFixed(1)}H${W - pad}`} stroke={color.ok} strokeWidth={2} strokeDasharray="3 7" strokeLinecap="round" /> : null}
-        <Path d={`M${pts.replace(/ /g, 'L')}`} stroke={color.yellow} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {goalKg != null ? <Path d={`M${pad} ${y(values[0]).toFixed(1)}L${W - pad} ${y(goalKg).toFixed(1)}`} stroke={color.line} strokeWidth={3} strokeDasharray="2 8" strokeLinecap="round" /> : null}
+        {n > 1 ? <Path d={`M${values.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('L')}`} stroke={color.yellow} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
         {values.map((v, i) => (i === last ? null : <Circle key={i} cx={x(i)} cy={y(v)} r={3} fill={color.yellow} />))}
         <Circle cx={x(last)} cy={y(values[last])} r={9} fill={color.yellow} fillOpacity={0.2} />
         <Circle cx={x(last)} cy={y(values[last])} r={6} fill={color.yellow} />
