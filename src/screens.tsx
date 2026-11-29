@@ -1,4 +1,4 @@
-import { hoursText, SLEEP_MAX, SLEEP_MIN } from './sleepCore';
+import { hoursText, SLEEP_MAX, SLEEP_MIN, type SleepCardModel } from './sleepCore';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -87,8 +87,10 @@ export function TodayScreen({
   onFood,
   safetyPrompt,
   onSafety,
-  sleepText,
+  sleep,
   water,
+  gymNow,
+  onLog,
   onWater,
   burned,
   train,
@@ -102,7 +104,10 @@ export function TodayScreen({
   /** Show the one-time safety question card. */
   safetyPrompt?: boolean;
   onSafety?: () => void;
-  sleepText?: string | null;
+  sleep?: SleepCardModel | null;
+  /** At the gym right now: the full routine and how much is logged. */
+  gymNow?: { title: string; minutes: number; all: { name: string; dose: string }[]; done: number; total: number; finished: boolean } | null;
+  onLog?: () => void;
   water?: { text: string; pct?: number };
   /** Today's planned workout, from the training plan. */
   train?: { title: string; minutes: number; lines: string[] } | null;
@@ -225,7 +230,27 @@ export function TodayScreen({
         </Pressable>
         )}
 
-        {train && onTrain ? (
+        {gymNow && onLog ? (
+          <Card bg={color.yellow} pad={20} radius={28} style={{ gap: 10, overflow: 'hidden' }}>
+            <View pointerEvents="none" style={{ position: 'absolute', right: -8, top: -6, opacity: 0.16 }}>
+              <Dumbbell size={120} tint={color.ink} />
+            </View>
+            <T size={14} weight="bold" tint={color.inkSoft}>{gymNow.finished ? '✓ Workout logged' : "You're at the gym"}</T>
+            <T size={26} weight="bold" tint={color.ink}>{gymNow.title}</T>
+            <T size={14} weight="semibold" tint={color.inkSoft}>{gymNow.minutes ? `${gymNow.total} exercises, about ${gymNow.minutes} min` : `${gymNow.total} exercises`}</T>
+            <View style={{ gap: 6, marginTop: 4 }}>
+              {gymNow.all.slice(0, 8).map((l) => (
+                <View key={l.name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                  <T size={15} weight="semibold" tint={color.ink} style={{ flex: 1 }}>{l.name}</T>
+                  <T size={14} weight="bold" tint={color.inkSoft}>{l.dose}</T>
+                </View>
+              ))}
+              {gymNow.all.length > 8 ? <T size={13} tint={color.inkSoft}>{`and ${gymNow.all.length - 8} more in the plan`}</T> : null}
+            </View>
+            <FillBar pct={gymNow.total ? (gymNow.done / gymNow.total) * 100 : 0} tint={color.ink} track={color.yellowDeep} height={10} label={`${gymNow.done} of ${gymNow.total} logged`} />
+            <Button label={gymNow.finished ? 'Edit my log' : 'Log workout'} onPress={onLog} bg={color.ink} fg={color.yellow} height={54} />
+          </Card>
+        ) : train && onTrain ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Today's workout" onPress={onTrain} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Card pad={18} style={{ gap: 4 }}>
               <T size={14} weight="semibold" tint={color.text2}>
@@ -241,15 +266,30 @@ export function TodayScreen({
           </Pressable>
         ) : null}
 
-        {sleepText ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Moon />
-            <View style={{ flex: 1 }}>
-              <T size={15} tint={color.text2}>
-                {sleepText}
-              </T>
-            </View>
-          </View>
+        {sleep ? (
+          <Card pad={18} style={{ gap: 12 }}>
+            {sleep.bed ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: sleep.bed.late ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Moon size={24} bg={sleep.bed.late ? color.yellow : color.surface2} tint={sleep.bed.late ? color.ink : color.text} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T size={14} weight="semibold" tint={color.text2}>Sleep</T>
+                  <T size={20} weight="bold" tint={sleep.bed.late ? color.yellow : color.text}>{sleep.bed.title}</T>
+                  <T size={14} tint={color.text2}>{sleep.bed.detail}</T>
+                </View>
+              </View>
+            ) : null}
+            {sleep.slept ? (
+              <View style={{ gap: 8, ...(sleep.bed ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 12 } : {}) }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <T size={15} weight="semibold">{`Slept ${sleep.slept.text} last night`}</T>
+                  <T size={13} tint={color.text2}>{`goal ${sleep.slept.goal}`}</T>
+                </View>
+                <FillBar pct={sleep.slept.pct} tint={sleep.slept.met ? color.ok : color.yellow} height={8} label={`Slept ${sleep.slept.text}, goal ${sleep.slept.goal}`} />
+              </View>
+            ) : null}
+          </Card>
         ) : null}
 
         {safetyPrompt && onSafety ? (

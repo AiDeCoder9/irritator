@@ -595,9 +595,9 @@ export const ABS_LABEL: Record<AbsMode, string> = { off: 'No extra abs', some: '
 export const FLEX_LABEL: Record<FlexMode, string> = { off: 'No stretching, thanks', finisher: 'Stretch at the end of sessions', day: 'A flexibility day on a rest day' };
 
 /** Today's planned workout for a Today card, or null on a rest day. */
-export function todayOf(plan: Plan | null | undefined, now: number): { title: string; minutes: number; lines: string[] } | null {
+export function todayOf(plan: Plan | null | undefined, now: number): { title: string; minutes: number; lines: string[]; all: Line[] } | null {
   if (!plan) return null;
   const d = plan.days[new Date(now).getDay()];
   if (!d || d.kind === 'rest') return null;
-  return { title: d.title, minutes: d.minutes, lines: d.lines.slice(0, 3).map((l) => l.name) };
+  return { title: d.title, minutes: d.minutes, lines: d.lines.slice(0, 3).map((l) => l.name), all: d.lines };
 }

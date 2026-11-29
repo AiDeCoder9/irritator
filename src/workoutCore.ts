@@ -5,9 +5,17 @@ export type SetLog = { reps: number; kg: number };
 export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[] };
 export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[] };
 export type PR = { kg: number; reps: number; date: string };
-export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR> };
+/** A gym visit that has started. Today shows the workout while it lasts. */
+export type Visit = { at: number; gymId: string | null; left: boolean };
+export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR>; visit?: Visit | null };
 
-export const emptyWorkouts: Workouts = { sessions: {}, prs: {} };
+export const emptyWorkouts: Workouts = { sessions: {}, prs: {}, visit: null };
+
+export const VISIT_MAX_H = 4;
+/** The visit that is on now, or null once it ended, you left, or four hours passed. */
+export const activeVisit = (w: Workouts, now: number): Visit | null => (w.visit && !w.visit.left && now - w.visit.at < VISIT_MAX_H * 3_600_000 ? w.visit : null);
+export const startVisit = (w: Workouts, at: number, gymId: string | null): Workouts => (w.visit && Math.abs(w.visit.at - at) < 60_000 ? w : { ...w, visit: { at, gymId, left: false } });
+export const endVisit = (w: Workouts): Workouts => (w.visit && !w.visit.left ? { ...w, visit: { ...w.visit, left: true } } : w);
 
 /** "3 × 8–12" gives 3 sets of 8. "2 × 20–30 seconds" gives 2 sets of 20. */
 export function parseDose(dose: string): { sets: number; reps: number } {
@@ -80,7 +88,7 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
   // Keep about four months of sessions. Records are kept for good.
   const keys = Object.keys(sessions).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete sessions[k];
-  return { sessions, prs };
+  return { ...w, sessions, prs };
 }
 
 export const doneCount = (s: Session) => s.exercises.filter((e) => e.done).length;

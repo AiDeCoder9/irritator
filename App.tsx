@@ -52,6 +52,7 @@ import { rescheduleReview } from './src/reviewNotify';
 import { isActive, judge } from './src/verifyCore';
 import { stepsSince } from './src/health';
 import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary, sleepText } from './src/health';
+import { sleepCard } from './src/sleepCore';
 import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, TargetsScreen, useFood } from './src/foodScreens';
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen } from './src/progressScreen';
@@ -65,6 +66,8 @@ import { BackupScreen } from './src/backupScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
 import { useWorkouts, WorkoutScreen } from './src/workoutScreen';
+import { activeVisit, doneCount, endVisit, startVisit, startSession } from './src/workout';
+import { cancelLogReminder, notifyLeftGym, scheduleLogReminder } from './src/workoutNotify';
 import { autoAdjust, makePlan, scheduleOf, todayOf } from './src/planCore';
 import { StarterScreen, StarterSettingsScreen, useStarter } from './src/starterScreens';
 import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
@@ -252,6 +255,60 @@ export default function App() {
     };
   }, [watching, state.home, update]);
 
+  // At the gym: from the moment the workout check starts, Today shows the routine. The phone reminds you to log it.
+  const wChange = workouts.change;
+  const wState = workouts.w;
+  const todayKey = ymd(now);
+  const todaySession = wState.sessions[todayKey];
+  const loggedToday = todaySession?.finishedAt != null;
+  const visit = activeVisit(wState, now);
+  const planToday = plan.saved?.plan.days[new Date(now).getDay()] ?? null;
+  const verifyAt = state.verify?.startAt;
+  const verifyGym = state.verify?.gymId ?? null;
+  useEffect(() => {
+    if (verifyAt == null) return;
+    wChange((x) => startVisit(x, verifyAt, verifyGym));
+    if (!loggedToday) {
+      const mins = planToday && planToday.kind !== 'rest' ? planToday.minutes : 60;
+      scheduleLogReminder(Math.max(verifyAt + (mins + 15) * 60_000, Date.now() + 60_000)).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifyAt]);
+  useEffect(() => {
+    if (loggedToday) cancelLogReminder().catch(() => {});
+  }, [loggedToday]);
+  // Foreground only: while the app is open, notice you walking out of the gym area.
+  const visitAt = visit?.at;
+  const visitGym = visit?.gymId ?? null;
+  useEffect(() => {
+    if (visitAt == null || !state.gyms.length) return;
+    let alive = true;
+    const g = state.gyms.find((x) => x.id === visitGym) ?? state.gyms.find((x) => x.id === state.activeGymId) ?? state.gyms[0];
+    const look = async () => {
+      try {
+        const here = await quietPlace();
+        if (!alive || !here) return;
+        if (distanceM(here, { lat: g.lat, lng: g.lng }) > state.gymRadius + 75) {
+          wChange(endVisit);
+          if (!loggedToday) notifyLeftGym().catch(() => {});
+        }
+      } catch {
+        // The next look is 30 seconds away.
+      }
+    };
+    const id = setInterval(look, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [visitAt, visitGym, state.gyms, state.gymRadius, state.activeGymId, loggedToday, wChange]);
+  const gymNow = (() => {
+    if (!visit) return null;
+    const sess = todaySession ?? startSession(todayKey, planToday);
+    const t = planToday && planToday.kind !== 'rest' ? planToday : null;
+    return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
+  })();
+
   // Sunday review reminders, and opening the review when its notification is tapped.
   useEffect(() => {
     rescheduleReview(state.reviewNotify).catch(() => {});
@@ -259,6 +316,7 @@ export default function App() {
   useEffect(() => {
     const open = (r?: unknown) => {
       if (r === 'review') setRoute('review');
+      if (r === 'workout') setRoute('workout');
       if (r === 'move') setRoute('today');
       if (r === 'addMeal') {
         setEditMeal(null);
@@ -684,7 +742,9 @@ export default function App() {
           onFood={() => setRoute('food')}
           safetyPrompt={!food.f.targets.healthAsked}
           onSafety={() => setRoute('safety')}
-          sleepText={[sleepLine(state, now), lastNight ? `Slept ${sleepText(lastNight)} last night.` : null].filter(Boolean).join(' ') || null}
+          sleep={sleepCard(state, now, lastNight ?? null)}
+          gymNow={gymNow}
+          onLog={() => setRoute('workout')}
           burned={hd?.activeKcal ?? null}
           water={{ text: `${mlText(totalOf(water.w, now))} of ${mlText(goalOf(water.w, now))}`, pct: (totalOf(water.w, now) / Math.max(1, goalOf(water.w, now))) * 100 }}
           onWater={() => setRoute('water')}
