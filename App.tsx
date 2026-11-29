@@ -64,13 +64,14 @@ import { goalPlan, goalProblem, goalSkipLine, safetyOf } from './src/goalCore';
 import { BackupScreen } from './src/backupScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
+import { useWorkouts, WorkoutScreen } from './src/workoutScreen';
 import { autoAdjust, makePlan, scheduleOf, todayOf } from './src/planCore';
 import { StarterScreen, StarterSettingsScreen, useStarter } from './src/starterScreens';
 import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places';
+type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -139,6 +140,7 @@ export default function App() {
   const foodDay = { gym: 'Gym day', run: 'Run day', rest: 'Rest day' }[dayTypeOf(state.days, state.kinds, now)];
   const starter = useStarter();
   const plan = usePlan();
+  const workouts = useWorkouts();
   const planCtx = {
     goal: food.f.targets.goal,
     minor: isMinor(food.f.targets),
@@ -522,7 +524,9 @@ export default function App() {
       ) : route === 'trainSetup' ? (
         <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
       ) : route === 'train' ? (
-        plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
+        plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
+      ) : route === 'workout' ? (
+        <WorkoutScreen api={workouts} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} />
       ) : route === 'updates' ? (
         <UpdateScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (

@@ -4,7 +4,7 @@ import { makeBackup, type Parts } from './backupCore';
 
 export * from './backupCore';
 
-const KEYS = { state: 'irritator.state.v1', water: 'irritator.water.v1', food: 'irritator.food.v1', starter: 'irritator.starter.v1', plan: 'irritator.plan.v1' } as const;
+const KEYS = { state: 'irritator.state.v1', water: 'irritator.water.v1', food: 'irritator.food.v1', starter: 'irritator.starter.v1', plan: 'irritator.plan.v1', workouts: 'irritator.workouts.v1' } as const;
 
 const read = (key: string): Record<string, unknown> | null => {
   try {
@@ -17,7 +17,7 @@ const read = (key: string): Record<string, unknown> | null => {
 
 /** The backup text for what is saved on this phone right now. */
 export function backupText(now = Date.now()): string {
-  return makeBackup({ state: read(KEYS.state) ?? {}, water: read(KEYS.water) ?? {}, food: read(KEYS.food) ?? {}, starter: read(KEYS.starter), plan: read(KEYS.plan) }, now);
+  return makeBackup({ state: read(KEYS.state) ?? {}, water: read(KEYS.water) ?? {}, food: read(KEYS.food) ?? {}, starter: read(KEYS.starter), plan: read(KEYS.plan), workouts: read(KEYS.workouts) }, now);
 }
 
 /** Replaces what is saved with the backup. The food key stays as it was on this phone. The app must reload after. */
@@ -28,4 +28,5 @@ export function applyBackup(p: Parts): void {
   Storage.setItemSync(KEYS.food, JSON.stringify(typeof keepKey === 'string' ? { ...p.food, fdcKey: keepKey } : p.food));
   if (p.starter) Storage.setItemSync(KEYS.starter, JSON.stringify(p.starter));
   if (p.plan) Storage.setItemSync(KEYS.plan, JSON.stringify(p.plan));
+  if (p.workouts) Storage.setItemSync(KEYS.workouts, JSON.stringify(p.workouts));
 }

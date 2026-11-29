@@ -174,7 +174,7 @@ const TROUBLES: { id: Trouble; label: string }[] = [
   { id: 'easy', label: 'It is too easy' },
 ];
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void }) {
   const saved = api.saved;
   const [open, setOpen] = useState<number | null>(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -245,6 +245,8 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi;
             })}
           </View>
         </Card>
+
+        <Button label="Log today's workout" onPress={onLog} bg={color.surface2} fg={color.text} height={56} />
 
         {last ? (
           <Card pad={16} style={{ gap: 8 }}>

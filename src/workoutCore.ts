@@ -1,0 +1,86 @@
+/** Pure logic for logging workouts and personal records. No storage and no React. */
+import type { DayPlan } from './planCore';
+
+export type SetLog = { reps: number; kg: number };
+export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[] };
+export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[] };
+export type PR = { kg: number; reps: number; date: string };
+export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR> };
+
+export const emptyWorkouts: Workouts = { sessions: {}, prs: {} };
+
+/** "3 × 8–12" gives 3 sets of 8. "2 × 20–30 seconds" gives 2 sets of 20. */
+export function parseDose(dose: string): { sets: number; reps: number } {
+  const m = dose.match(/(\d+)\s*×\s*(\d+)/);
+  return m ? { sets: Number(m[1]), reps: Number(m[2]) } : { sets: 3, reps: 10 };
+}
+
+const defaultSets = (dose: string): SetLog[] => {
+  const { sets, reps } = parseDose(dose);
+  return Array.from({ length: sets }, () => ({ reps, kg: 0 }));
+};
+
+/** The workout for a date, from the plan's day. Rest days start empty so extras can still be logged. */
+export function startSession(date: string, day: DayPlan | null | undefined): Session {
+  const planned = day && day.kind !== 'rest' ? day.lines : [];
+  return {
+    date,
+    title: day && day.kind !== 'rest' ? day.title : 'Extra training',
+    exercises: planned.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, sets: defaultSets(l.dose) })),
+    finishedAt: null,
+    newPRs: [],
+  };
+}
+
+const patch = (s: Session, i: number, f: (e: ExLog) => ExLog): Session => ({ ...s, exercises: s.exercises.map((e, k) => (k === i ? f(e) : e)) });
+
+export const toggleDone = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, done: !e.done }));
+export const markAllDone = (s: Session): Session => ({ ...s, exercises: s.exercises.map((e) => ({ ...e, done: true })) });
+export const setSet = (s: Session, i: number, k: number, v: Partial<SetLog>) =>
+  patch(s, i, (e) => ({ ...e, done: true, sets: e.sets.map((x, j) => (j === k ? { reps: Math.max(0, Math.min(500, v.reps ?? x.reps)), kg: Math.max(0, Math.min(1000, v.kg ?? x.kg)) } : x)) }));
+export const addSet = (s: Session, i: number) =>
+  patch(s, i, (e) => ({ ...e, sets: [...e.sets, e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 }] }));
+export const removeSet = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, sets: e.sets.length > 1 ? e.sets.slice(0, -1) : e.sets }));
+
+/** An exercise the person did on top of the plan. Starts with the last weight they used for it. */
+export function addExtra(s: Session, name: string, prs: Record<string, PR>): Session {
+  const n = name.trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!n || s.exercises.some((e) => e.name.toLowerCase() === n.toLowerCase())) return s;
+  const pr = prs[n];
+  return { ...s, exercises: [...s.exercises, { name: n, dose: 'extra', planned: false, done: true, sets: [{ reps: pr?.reps ?? 10, kg: pr?.kg ?? 0 }] }] };
+}
+export const removeExtra = (s: Session, i: number): Session => ({ ...s, exercises: s.exercises.filter((e, k) => k !== i || e.planned) });
+
+/** Heavier is better; at the same weight, more reps. With no weight (body weight) it is just reps. */
+export const beats = (a: SetLog, b: PR | undefined) => !b || a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
+
+export function best(sets: SetLog[]): SetLog | null {
+  let top: SetLog | null = null;
+  for (const x of sets) if (x.reps > 0 && (!top || x.kg > top.kg || (x.kg === top.kg && x.reps > top.reps))) top = x;
+  return top;
+}
+
+export const prText = (p: { kg: number; reps: number }) => (p.kg > 0 ? `${p.kg} kg × ${p.reps}` : `${p.reps} reps`);
+
+/** Saves the session and updates records. Only exercises ticked as done count. A first ever log sets a record but is not called a "new PR". */
+export function finish(w: Workouts, s: Session, now: number): Workouts {
+  const prs = { ...w.prs };
+  const fresh: string[] = [];
+  for (const e of s.exercises) {
+    if (!e.done) continue;
+    const top = best(e.sets);
+    if (!top) continue;
+    const old = prs[e.name];
+    if (beats(top, old)) {
+      prs[e.name] = { kg: top.kg, reps: top.reps, date: s.date };
+      if (old) fresh.push(`${e.name}: ${prText(top)}`);
+    }
+  }
+  const sessions = { ...w.sessions, [s.date]: { ...s, finishedAt: now, newPRs: fresh } };
+  // Keep about four months of sessions. Records are kept for good.
+  const keys = Object.keys(sessions).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete sessions[k];
+  return { sessions, prs };
+}
+
+export const doneCount = (s: Session) => s.exercises.filter((e) => e.done).length;
