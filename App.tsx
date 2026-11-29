@@ -644,7 +644,7 @@ export default function App() {
           onSafety={() => setRoute('safety')}
           sleepText={[sleepLine(state, now), lastNight ? `Slept ${sleepText(lastNight)} last night.` : null].filter(Boolean).join(' ') || null}
           burned={hd?.activeKcal ?? null}
-          water={{ text: `${mlText(totalOf(water.w, now))} of ${mlText(goalOf(water.w, now))}` }}
+          water={{ text: `${mlText(totalOf(water.w, now))} of ${mlText(goalOf(water.w, now))}`, pct: (totalOf(water.w, now) / Math.max(1, goalOf(water.w, now))) * 100 }}
           onWater={() => setRoute('water')}
         />
       );

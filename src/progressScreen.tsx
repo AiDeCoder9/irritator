@@ -5,6 +5,7 @@ import { lastDays, statsOf, ymd, type Cell } from './progressCore';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset } from './ui';
+import { FillBar } from './viz';
 import { formOf } from './formCore';
 import { nudgeFor, weightChange, weightRate } from './weightCore';
 import { MIN_KCAL, isMinor, suggestedRestKcal, type Targets } from './foodCore';
@@ -42,12 +43,13 @@ function Dot({ c }: { c: Cell }) {
   );
 }
 
-function Stat({ value, label, sub }: { value: string; label: string; sub?: string }) {
+function Stat({ value, label, sub, pct, tint }: { value: string; label: string; sub?: string; pct?: number | null; tint?: string }) {
   return (
     <Card pad={16} style={{ flex: 1, gap: 4 }}>
       <Hero size={34} tint={color.text} fit>
         {value}
       </Hero>
+      {pct != null ? <FillBar pct={pct} tint={tint} height={6} label={`${label} ${Math.round(pct)} percent`} /> : null}
       <T size={14} weight="semibold">
         {label}
       </T>
@@ -72,9 +74,7 @@ function FormCard({ s, now }: { s: State; now: number }) {
       <Hero size={44} tint={color.text} fit>
         {f.hasHistory ? `${f.score} / 100` : '50 / 100'}
       </Hero>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: color.surface2, overflow: 'hidden' }}>
-        <View style={{ width: `${f.score}%`, height: 8, backgroundColor: color.yellow }} />
-      </View>
+      <FillBar pct={f.score} label={`Form ${f.score} of 100`} />
       <T size={14} tint={color.text2}>
         A day done adds 5. A scheduled day missed takes 3, then 5, 7 and up to 11 if you keep missing. After 2 missed days in a row, your first day back adds 8. Excused days and rest days change nothing. It is a motivation score, not a fitness test.
       </T>
@@ -242,11 +242,11 @@ export function ProgressScreen({
         </Card>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" />
-          <Stat value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" />
+          <Stat value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} />
+          <Stat value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" pct={st.consistency} tint={color.ok} />
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" />
+          <Stat value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" pct={(waterDays / 7) * 100} tint={color.water} />
           <Stat value={String(st.runs)} label="Runs" sub="Logged in the last 28 days" />
         </View>
 

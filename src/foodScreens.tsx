@@ -47,6 +47,7 @@ import { safetyOf } from './goalCore';
 import { GoalWeightCard } from './goalScreens';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
+import { FillBar } from './viz';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const DAY_NAME: Record<DayType, string> = { gym: 'Gym day', run: 'Run day', rest: 'Rest day' };
@@ -161,8 +162,8 @@ export function FoodScreen({
               <T size={15} weight="semibold" tint={fs.eating ? color.text2 : color.inkSoft}>
                 {fs.eating ? `left to eat. Closes at ${timeText(fs.changeAt)}.` : `until you can eat. Opens at ${timeText(fs.changeAt)}.`}
               </T>
-              <View style={{ height: 10, borderRadius: 5, backgroundColor: fs.eating ? color.surface2 : color.yellowDeep, overflow: 'hidden', marginTop: 6 }}>
-                <View style={{ width: `${fs.progress * 100}%`, height: 10, borderRadius: 5, backgroundColor: fs.eating ? color.ok : color.ink }} />
+              <View style={{ marginTop: 6 }}>
+                <FillBar pct={fs.progress * 100} height={10} track={fs.eating ? color.surface2 : color.yellowDeep} tint={fs.eating ? color.ok : color.ink} label="Fasting window progress" />
               </View>
             </Card>
           ) : (
@@ -188,14 +189,19 @@ export function FoodScreen({
             <T size={15} tint={color.text2}>
               {totals.kcal > goal.kcal ? `kcal. ${totals.kcal - goal.kcal} over.` : `kcal. ${goal.kcal - totals.kcal} left.`}
             </T>
-            <View style={{ height: 10, borderRadius: 5, backgroundColor: color.surface2, overflow: 'hidden', marginTop: 6 }}>
-              <View style={{ width: `${eaten * 100}%`, height: 10, borderRadius: 5, backgroundColor: color.yellow }} />
-            </View>
+            <View style={{ marginTop: 6 }}>
+                <FillBar pct={eaten * 100} height={10} label="Calories eaten today" />
+              </View>
             <T size={15} tint={color.text2} style={{ marginTop: 6 }}>
               {goal.protein == null
                 ? `${totals.protein} g protein. Add your weight in Water settings for a protein target.`
                 : `${totals.protein} of ${goal.protein} g protein`}
             </T>
+            {goal.protein != null && goal.protein > 0 ? (
+              <View style={{ marginTop: 4 }}>
+                <FillBar pct={(totals.protein / goal.protein) * 100} tint={color.ok} height={6} label="Protein eaten today" />
+              </View>
+            ) : null}
             {goal.protein != null && !hasProfile(weightKg, f.targets) ? (
               <T size={13} tint={color.text2}>
                 Tap to add age and height for a better estimate.

@@ -14,6 +14,7 @@ import { useTimePicker } from './timePicker';
 import type { State } from './store';
 import { color, font, SKIP_WAIT_SEC, TAKEOVER_AFTER_MIN } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, Steps, T, Tape, Toggle, topInset } from './ui';
+import { Dumbbell, FillBar, Glass, Moon, Sunrise } from './viz';
 
 type Patch = (p: Partial<State>) => void;
 
@@ -65,9 +66,7 @@ function formCard(s: State, now: number) {
         </T>
         <T size={20} weight="bold">{`${f.score} / 100`}</T>
       </View>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: color.surface2, overflow: 'hidden' }}>
-        <View style={{ width: `${f.score}%`, height: 8, backgroundColor: color.yellow }} />
-      </View>
+      <FillBar pct={f.score} label={`Form ${f.score} of 100`} />
       <T size={13} tint={color.text2}>
         {`Skip a day and it drops ${f.skipCost}. Go and it rises ${f.gainToday}.`}
       </T>
@@ -101,7 +100,7 @@ export function TodayScreen({
   safetyPrompt?: boolean;
   onSafety?: () => void;
   sleepText?: string | null;
-  water?: { text: string };
+  water?: { text: string; pct?: number };
   burned?: number | null;
   onWater?: () => void;
   onToggle: () => void;
@@ -131,7 +130,8 @@ export function TodayScreen({
           </View>
         </View>
 
-        <Card bg={on ? color.yellow : color.surface} pad={24} radius={32} style={{ gap: 10 }}>
+        <Card bg={on ? color.yellow : color.surface} pad={24} radius={32} style={{ gap: 10, overflow: 'hidden' }}>
+          <Sunrise tint={on ? color.ink : color.yellow} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T size={14} weight="bold" tint={soft}>
               {on ? `Next alarm, ${dayName(s.alarmAt!)}${nextRun ? ', run' : ''}` : 'Alarm is off'}
@@ -202,7 +202,8 @@ export function TodayScreen({
           onPress={onPlaces}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
         >
-          <Card pad={18} style={{ gap: 4 }}>
+          <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1, gap: 4 }}>
             <T size={14} weight="semibold" tint={color.text2}>
               Gym
             </T>
@@ -212,14 +213,21 @@ export function TodayScreen({
             <T size={14} tint={color.text2}>
               {gym ? `${gym.travelMin} min away${s.gyms.length > 1 ? `, ${s.gyms.length} gyms saved` : ''}` : 'The app checks you are there.'}
             </T>
+          </View>
+          <Dumbbell />
           </Card>
         </Pressable>
         )}
 
         {sleepText ? (
-          <T size={15} tint={color.text2}>
-            {sleepText}
-          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Moon />
+            <View style={{ flex: 1 }}>
+              <T size={15} tint={color.text2}>
+                {sleepText}
+              </T>
+            </View>
+          </View>
         ) : null}
 
         {safetyPrompt && onSafety ? (
@@ -244,6 +252,9 @@ export function TodayScreen({
               <T size={20} weight="bold">
                 {`${food.eaten} of ${food.target} kcal`}
               </T>
+              <View style={{ marginVertical: 4 }}>
+                <FillBar pct={food.target > 0 ? (food.eaten / food.target) * 100 : 0} label="Calories eaten today" />
+              </View>
               <T size={14} tint={color.text2}>
                 {food.eaten > food.target ? `${food.eaten - food.target} over.` : `${food.target - food.eaten} left.`} Tap to log a meal.
               </T>
@@ -258,7 +269,8 @@ export function TodayScreen({
 
         {water && onWater ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Water" onPress={onWater} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-            <Card pad={18} style={{ gap: 4 }}>
+            <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flex: 1, gap: 4 }}>
               <T size={14} weight="semibold" tint={color.text2}>
                 Water today
               </T>
@@ -268,6 +280,8 @@ export function TodayScreen({
               <T size={14} tint={color.text2}>
                 Tap to log a drink.
               </T>
+              </View>
+              <Glass pct={water.pct ?? 0} />
             </Card>
           </Pressable>
         ) : null}
