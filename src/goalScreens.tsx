@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { GOAL_LABEL, isMinor, type Food, type Targets } from './foodCore';
 import { dateText, milestones, bmiBand, BMI_NOTE, bmiOf, goalLine, goalPlan, goalProblem, HEALTH_FLAGS, safetyOf, type HealthFlag } from './goalCore';
+import { Flag } from './art';
 import { color, font } from './theme';
 import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset } from './ui';
 import { goalOf, mlText, type Water } from './waterCore';
@@ -331,8 +332,9 @@ export function CommitScreen({
 
             {targets.commit && targets.commit.goalKg === gk ? (
               <>
-                <Card pad={16}>
+                <Card pad={16} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <T size={16} weight="bold" tint={color.yellow}>{`Committed on ${dateText(targets.commit.at)}`}</T>
+                  <Flag size={72} />
                 </Card>
                 <LinkButton label="Undo my commitment" onPress={onUndo} tint={color.text2} />
               </>

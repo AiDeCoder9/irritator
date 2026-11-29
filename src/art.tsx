@@ -230,3 +230,20 @@ export function FoodIcon({ name, size = 48 }: { name: string; size?: number }) {
     </View>
   );
 }
+
+/** A flag with confetti: the plan is locked in. */
+export function Flag({ size = 96 }: { size?: number }) {
+  return (
+    <View {...hide}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Path d="M40 108V24" stroke={color.text} strokeWidth={4} strokeLinecap="round" />
+        <Path d="M40 24l44 14-44 14z" fill={color.yellow} />
+        <Rect x={82} y={10} width={8} height={14} rx={2} fill={color.water} rotation={25} origin="86, 17" />
+        <Rect x={100} y={48} width={8} height={14} rx={2} fill={color.ok} rotation={-30} origin="104, 55" />
+        <Rect x={16} y={40} width={8} height={14} rx={2} fill={color.yellow} rotation={40} origin="20, 47" />
+        <Circle cx={96} cy={86} r={5} fill={color.text} />
+        <Circle cx={18} cy={84} r={5} fill={color.water} />
+      </Svg>
+    </View>
+  );
+}

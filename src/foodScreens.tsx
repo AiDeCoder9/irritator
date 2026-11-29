@@ -165,6 +165,11 @@ export function FoodScreen({
               </T>
               <View style={{ marginTop: 6 }}>
                 <FillBar pct={fs.progress * 100} height={10} track={fs.eating ? color.surface2 : color.yellowDeep} tint={fs.eating ? color.ok : color.ink} label="Fasting window progress" />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: fs.eating ? color.line : color.inkSoft }} />
+                  ))}
+                </View>
               </View>
             </Card>
           ) : (
@@ -242,6 +247,18 @@ export function FoodScreen({
         </Pressable>
 
         <Button label="Add a meal" onPress={onAdd} height={60} />
+
+        {meals.length === 0 ? (
+          <Card pad={20} style={{ alignItems: 'center', gap: 8 }}>
+            <Plate size={72} />
+            <T size={17} weight="bold">
+              Nothing logged yet
+            </T>
+            <T size={14} tint={color.text2} style={{ textAlign: 'center' }}>
+              Tap Add a meal. Meals you have eaten before show up there to log again in one tap.
+            </T>
+          </Card>
+        ) : null}
 
         {meals.length ? (
           <Card pad={8}>
