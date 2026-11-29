@@ -82,7 +82,7 @@ export function Mountain({ pct = 0, w = 150 }: { pct?: number; w?: number }) {
 }
 
 /** A lightning bolt, big and faint, behind a number. */
-export function Bolt({ size = 150, tint = color.ink, opacity = 0.1 }: { size?: number; tint?: string; opacity?: number }) {
+export function Bolt({ size = 190, tint = color.ink, opacity = 0.16 }: { size?: number; tint?: string; opacity?: number }) {
   return (
     <View {...hide} pointerEvents="none" style={{ position: 'absolute', right: 6, top: 8, opacity }}>
       <Svg width={size} height={size} viewBox="0 0 120 120">
@@ -150,6 +150,33 @@ export function TabIcon({ name, tint, size = 22 }: { name: TabName; tint: string
     <View {...hide}>
       <Svg width={size} height={size} viewBox="0 0 24 24">
         <Path d={d} stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Weight over time as a line with dots. Oldest on the left. `goalKg` draws a dashed goal line when it is in range. */
+export function WeightLine({ values, goalKg, height = 96 }: { values: number[]; goalKg?: number | null; height?: number }) {
+  const W = 320;
+  const H = 96;
+  const pad = 10;
+  if (values.length < 2) return null;
+  const all = goalKg != null ? [...values, goalKg] : values;
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const span = hi - lo || 1;
+  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2);
+  const y = (kg: number) => pad + (1 - (kg - lo) / span) * (H - pad * 2);
+  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const last = values.length - 1;
+  return (
+    <View {...hide}>
+      <Svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`}>
+        {goalKg != null ? <Path d={`M${pad} ${y(goalKg).toFixed(1)}H${W - pad}`} stroke={color.ok} strokeWidth={2} strokeDasharray="3 7" strokeLinecap="round" /> : null}
+        <Path d={`M${pts.replace(/ /g, 'L')}`} stroke={color.yellow} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {values.map((v, i) => (i === last ? null : <Circle key={i} cx={x(i)} cy={y(v)} r={3} fill={color.yellow} />))}
+        <Circle cx={x(last)} cy={y(values[last])} r={9} fill={color.yellow} fillOpacity={0.2} />
+        <Circle cx={x(last)} cy={y(values[last])} r={6} fill={color.yellow} />
       </Svg>
     </View>
   );

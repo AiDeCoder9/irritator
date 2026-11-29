@@ -5,7 +5,8 @@ import { lastDays, statsOf, ymd, type Cell } from './progressCore';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset } from './ui';
-import { Bolt, Mountain } from './art';
+import type { ReactNode } from 'react';
+import { Bolt, Drop, Mountain, Ring, Walker, WeightLine } from './art';
 import { FillBar } from './viz';
 import { formOf } from './formCore';
 import { nudgeFor, weightChange, weightRate } from './weightCore';
@@ -22,7 +23,8 @@ function Dot({ c }: { c: Cell }) {
   const today = c.state === 'today';
   const name = { done: 'went', skipped: 'skipped', excused: 'excused', rest: 'rest day', empty: 'no record', today: 'today' }[c.state];
   return (
-    <View accessible accessibilityLabel={`${c.date}, ${name}`} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+    <View accessible accessibilityLabel={`${c.date}, ${name}`} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: today ? color.yellow : 'transparent' }}>
       <View
         style={{
           width: 34,
@@ -39,18 +41,23 @@ function Dot({ c }: { c: Cell }) {
         {excused ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text2 }}>–</Text> : null}
         {skipped ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text2 }}>×</Text> : null}
       </View>
+      </View>
       <Text style={{ fontFamily: font.semibold, fontSize: 12, color: today ? color.yellow : color.text2 }}>{c.label}</Text>
     </View>
   );
 }
 
-function Stat({ value, label, sub, pct, tint }: { value: string; label: string; sub?: string; pct?: number | null; tint?: string }) {
+function Stat({ value, label, sub, visual }: { value: string; label: string; sub?: string; visual?: ReactNode }) {
   return (
     <Card pad={16} style={{ flex: 1, gap: 4 }}>
-      <Hero size={34} tint={color.text} fit>
-        {value}
-      </Hero>
-      {pct != null ? <FillBar pct={pct} tint={tint} height={6} label={`${label} ${Math.round(pct)} percent`} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Hero size={30} tint={color.text} fit>
+            {value}
+          </Hero>
+        </View>
+        {visual}
+      </View>
       <T size={14} weight="semibold">
         {label}
       </T>
@@ -96,8 +103,6 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
   const rest = targets.restKcal ?? suggestedRestKcal(targets.goal, kg, targets);
   const nudge = nudgeFor({ goal: targets.goal, perWeek: rate?.perWeek ?? null, weightKg: kg ?? last?.kg ?? 70, rest, floor: MIN_KCAL, minor: isMinor(targets) });
   const bars = log.slice(-12);
-  const lo = Math.min(...bars.map((b) => b.kg));
-  const hi = Math.max(...bars.map((b) => b.kg));
   const save = () => {
     if (!valid) return;
     onLogWeight(entered);
@@ -118,13 +123,7 @@ function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Wate
           </T>
         ) : null}
       </View>
-      {bars.length >= 2 ? (
-        <View accessible accessibilityLabel="Weight over time" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 48 }}>
-          {bars.map((b, i) => (
-            <View key={i} style={{ flex: 1, height: 10 + (hi === lo ? 14 : ((b.kg - lo) / (hi - lo)) * 38), borderRadius: 4, backgroundColor: i === bars.length - 1 ? color.yellow : color.surface2 }} />
-          ))}
-        </View>
-      ) : null}
+      {bars.length >= 2 ? <WeightLine values={bars.map((b) => b.kg)} goalKg={targets.goalKg ?? null} /> : null}
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <TextInput
           value={text}
@@ -183,7 +182,7 @@ function GoalCard({ water, targets, now }: { water: Water; targets: Targets; now
   return (
     <Card pad={18} style={{ gap: 6, overflow: 'hidden' }}>
       <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0 }}>
-        <Mountain w={120} pct={climbPct(water, kg)} />
+        <Mountain w={150} pct={climbPct(water, kg)} />
       </View>
       <T size={14} weight="semibold" tint={color.text2}>
         Goal weight
@@ -191,9 +190,12 @@ function GoalCard({ water, targets, now }: { water: Water; targets: Targets; now
       <Hero size={36} tint={color.text} fit>
         {`${kg} kg`}
       </Hero>
+      <View style={{ maxWidth: '62%', gap: 8 }}>
       <T size={15} tint={bad ? color.yellow : color.text2}>
         {bad ?? goalLine(plan, kg)}
       </T>
+        {bad ? null : <FillBar pct={climbPct(water, kg)} tint={color.ok} height={8} label="Progress to goal weight" />}
+      </View>
     </Card>
   );
 }
@@ -258,12 +260,12 @@ export function ProgressScreen({
         </Card>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} />
-          <Stat value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" pct={st.consistency} tint={color.ok} />
+          <Stat value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" visual={<Ring pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} size={44} stroke={7} />} />
+          <Stat value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" visual={<Ring pct={st.consistency ?? 0} size={44} stroke={7} tint={color.ok} />} />
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" pct={(waterDays / 7) * 100} tint={color.water} />
-          <Stat value={String(st.runs)} label="Runs" sub="Logged in the last 28 days" />
+          <Stat value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" visual={<Drop pct={(waterDays / 7) * 100} w={34} />} />
+          <Stat value={String(st.runs)} label="Runs" sub="Logged in the last 28 days" visual={<Walker size={44} tint={color.water} />} />
         </View>
 
         <FormCard s={s} now={now} />
