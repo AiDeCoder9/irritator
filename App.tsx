@@ -293,10 +293,10 @@ export default function App() {
           if (!loggedToday) notifyLeftGym().catch(() => {});
         }
       } catch {
-        // The next look is 30 seconds away.
+        // The next look is 3 minutes away.
       }
     };
-    const id = setInterval(look, 30_000);
+    const id = setInterval(look, 3 * 60_000);
     return () => {
       alive = false;
       clearInterval(id);
