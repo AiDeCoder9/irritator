@@ -47,7 +47,7 @@ import { safetyOf } from './goalCore';
 import { GoalWeightCard } from './goalScreens';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
-import { Bell, Plate } from './art';
+import { Bell, FoodIcon, Plate, Ring } from './art';
 import { FillBar } from './viz';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -193,16 +193,16 @@ export function FoodScreen({
             <View style={{ marginTop: 6 }}>
                 <FillBar pct={eaten * 100} height={10} label="Calories eaten today" />
               </View>
-            <T size={15} tint={color.text2} style={{ marginTop: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
+              {goal.protein != null && goal.protein > 0 ? <Ring pct={(totals.protein / goal.protein) * 100} size={54} stroke={8} tint={color.ok} /> : null}
+              <View style={{ flex: 1 }}>
+            <T size={15} weight="semibold" tint={color.text}>
               {goal.protein == null
                 ? `${totals.protein} g protein. Add your weight in Water settings for a protein target.`
                 : `${totals.protein} of ${goal.protein} g protein`}
             </T>
-            {goal.protein != null && goal.protein > 0 ? (
-              <View style={{ marginTop: 4 }}>
-                <FillBar pct={(totals.protein / goal.protein) * 100} tint={color.ok} height={6} label="Protein eaten today" />
               </View>
-            ) : null}
+            </View>
             {goal.protein != null && !hasProfile(weightKg, f.targets) ? (
               <T size={13} tint={color.text2}>
                 Tap to add age and height for a better estimate.
@@ -247,11 +247,12 @@ export function FoodScreen({
           <Card pad={8}>
             {[...meals].reverse().map((m, i) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: i === 0 ? 0 : 1, borderColor: color.line, paddingHorizontal: 12 }}>
+                <FoodIcon name={m.name} />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${m.name}`}
                   onPress={() => onEdit(m)}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}
+                  style={({ pressed }) => ({ flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 8, paddingLeft: 12, opacity: pressed ? 0.6 : 1 })}
                 >
                   <T size={17} weight="semibold">
                     {m.name}

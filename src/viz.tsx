@@ -84,8 +84,8 @@ export function Moon({ size = 20, bg = color.black, tint = color.text }: { size?
 }
 
 /** A low sun on the horizon, bleeding off a card corner. Decoration only. */
-export function Sunrise({ tint, size = 150 }: { tint: string; size?: number }) {
+export function Sunrise({ tint, size = 190 }: { tint: string; size?: number }) {
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', right: -size * 0.16, bottom: -size * 0.3, width: size, height: size, borderRadius: size / 2, backgroundColor: tint, opacity: 0.09 }} />
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', right: -size * 0.16, bottom: -size * 0.3, width: size, height: size, borderRadius: size / 2, backgroundColor: tint, opacity: 0.15 }} />
   );
 }

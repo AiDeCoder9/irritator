@@ -181,3 +181,52 @@ export function WeightLine({ values, goalKg, height = 96 }: { values: number[]; 
     </View>
   );
 }
+
+export type FoodKind = 'bowl' | 'egg' | 'momo' | 'cup' | 'plate';
+
+/** Pick a picture from a meal's name. Anything unknown gets the plate. */
+export function foodKind(name: string): FoodKind {
+  const n = name.toLowerCase();
+  if (/momo|dumpling|samosa|dim sum/.test(n)) return 'momo';
+  if (/egg|omelet|omelette|toast|bread|sandwich/.test(n)) return 'egg';
+  if (/tea|coffee|milk|lassi|juice|oat|shake|smoothie|yogurt|yoghurt|curd/.test(n)) return 'cup';
+  if (/dal|bhat|rice|soup|thukpa|noodle|curry|khichdi|stew|pasta|sabji|salad/.test(n)) return 'bowl';
+  return 'plate';
+}
+
+/** A small picture for a meal, on a dark tile. */
+export function FoodIcon({ name, size = 48 }: { name: string; size?: number }) {
+  const k = foodKind(name);
+  return (
+    <View {...hide} style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size * 0.72} height={size * 0.64} viewBox="0 0 64 56">
+        {k === 'bowl' ? (
+          <>
+            <Path d="M6 24h52a26 26 0 0 1-52 0z" fill={color.yellow} />
+            <Path d="M20 16c-4-4 4-6 0-11M32 16c-4-4 4-6 0-11M44 16c-4-4 4-6 0-11" stroke={color.text2} strokeWidth={3} strokeLinecap="round" fill="none" />
+          </>
+        ) : k === 'egg' ? (
+          <>
+            <Path d="M10 30C8 14 22 6 34 8s24 8 20 24-24 20-34 12S11 40 10 30z" fill={color.text} />
+            <Circle cx={32} cy={28} r={10} fill={color.yellow} />
+          </>
+        ) : k === 'momo' ? (
+          <>
+            <Path d="M6 40C6 20 20 10 32 10s26 10 26 30z" fill={color.ok} />
+            <Path d="M18 24l4 16M28 18l2 22M38 18l-2 22M46 24l-4 16" stroke={color.black} strokeOpacity={0.35} strokeWidth={3} strokeLinecap="round" />
+          </>
+        ) : k === 'cup' ? (
+          <>
+            <Path d="M14 14h30l-4 34H18z" fill={color.water} />
+            <Path d="M44 20h6a6 6 0 0 1 0 14h-8" stroke={color.water} strokeWidth={4} fill="none" />
+          </>
+        ) : (
+          <>
+            <Circle cx={32} cy={28} r={22} fill="none" stroke={color.text2} strokeWidth={4} />
+            <Circle cx={32} cy={28} r={12} fill={color.yellow} fillOpacity={0.9} />
+          </>
+        )}
+      </Svg>
+    </View>
+  );
+}
