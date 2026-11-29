@@ -100,3 +100,24 @@ export function setsText(sets: SetLog[]): string {
   const same = sets.every((x) => x.kg === sets[0].kg && x.reps === sets[0].reps);
   return same ? `${sets.length} × ${one(sets[0])}` : sets.map(one).join(', ');
 }
+
+/** Every finished or ticked log of one exercise, newest first. */
+export function historyOf(w: Workouts, name: string, limit = 20): { date: string; sets: SetLog[] }[] {
+  const out: { date: string; sets: SetLog[] }[] = [];
+  for (const s of Object.values(w.sessions)) {
+    const e = s.exercises.find((x) => x.name === name && x.done);
+    if (e && e.sets.some((x) => x.reps > 0)) out.push({ date: s.date, sets: e.sets.filter((x) => x.reps > 0) });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
+}
+
+/** Set a record by hand (for a lift done before you started using the app). */
+export function setRecord(w: Workouts, name: string, kg: number, reps: number, date: string): Workouts {
+  if (!(reps > 0) || kg < 0) return w;
+  return { ...w, prs: { ...w.prs, [name]: { kg, reps, date } } };
+}
+
+export function clearRecord(w: Workouts, name: string): Workouts {
+  const { [name]: _gone, ...rest } = w.prs;
+  return { ...w, prs: rest };
+}

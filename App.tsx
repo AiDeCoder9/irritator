@@ -24,6 +24,7 @@ import {
 } from './src/alarm';
 import { checkAtGym, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
 import { OnboardFlow } from './src/onboardFlow';
+import { ExerciseScreen } from './src/exerciseScreen';
 import { kindOf } from './src/kinds';
 import { isMissed, phaseOf } from './src/phase';
 import { rescheduleBedtime, sleepLine } from './src/sleep';
@@ -74,7 +75,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places';
+type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -91,6 +92,7 @@ export default function App() {
   const [notes, setNotes] = useState<string[]>([]);
   const [route, setRoute] = useState<Route>('today');
   const [from, setFrom] = useState<Route>('settings');
+  const [exName, setExName] = useState('');
   // Errors show on every screen, so a failure can never happen silently.
   const [error, setError] = useState<string | null>(null);
   // Plain messages (like "you're too far") are not bugs, so they get their own banner text.
@@ -580,9 +582,11 @@ export default function App() {
       ) : route === 'trainSetup' ? (
         <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
       ) : route === 'train' ? (
-        plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
+        plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
       ) : route === 'workout' ? (
-        <WorkoutScreen api={workouts} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} />
+        <WorkoutScreen api={workouts} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
+      ) : route === 'exercise' ? (
+        <ExerciseScreen name={exName} api={workouts} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : 'Training plan'} />
       ) : route === 'updates' ? (
         <UpdateScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (

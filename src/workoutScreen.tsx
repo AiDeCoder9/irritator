@@ -42,7 +42,7 @@ function Stepper({ label, value, step, unit, onChange }: { label: string; value:
 }
 
 /** Log today's workout: tick what you did, change sets, reps and weight, add extras, and see your records. */
-export function WorkoutScreen({ api, day, onBack }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void }) {
+export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void }) {
   const date = ymd(Date.now());
   const stored = api.w.sessions[date];
   const [open, setOpen] = useState<number | null>(null);
@@ -110,6 +110,11 @@ export function WorkoutScreen({ api, day, onBack }: { api: WorkoutApi; day: DayP
                   <T size={16} weight="semibold">{e.name}</T>
                   <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'}${pr ? `  ·  PR ${prText(pr)}` : ''}`}</T>
                 </Pressable>
+                {onExercise ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${e.name}`} onPress={() => onExercise(e.name)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <T size={13} weight="semibold" tint={color.yellow}>How</T>
+                  </Pressable>
+                ) : null}
               </View>
               {isOpen ? (
                 <View style={{ gap: 12 }}>

@@ -170,6 +170,9 @@ const LIB: Ex[] = [
   { name: 'Farmer carry, heavy, 30 seconds', group: 'traps', eq: GD, hold: true },
 ];
 
+/** Every library exercise with its muscle group, for the exercise guide. */
+export const libraryGroups = (): [string, Group][] => LIB.map((x) => [x.name, x.group]);
+
 /** Stretches. Each is held about 30 seconds a side. */
 const STRETCH: Record<'upper' | 'lower' | 'both', { name: string; avoid?: Avoid[] }[]> = {
   upper: [

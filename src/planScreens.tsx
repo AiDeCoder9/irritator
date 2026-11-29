@@ -174,7 +174,7 @@ const TROUBLES: { id: Trouble; label: string }[] = [
   { id: 'easy', label: 'It is too easy' },
 ];
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
   const [open, setOpen] = useState<number | null>(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -292,6 +292,11 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog }: { api: P
                     <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
                       <View style={{ flex: 1 }}>
                         <T size={16} weight="semibold">{l.name}</T>
+                        {onExercise && day.kind !== 'rest' ? (
+                          <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${l.name}`} onPress={() => onExercise(l.name)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                            <T size={13} weight="semibold" tint={color.yellow}>How to do it</T>
+                          </Pressable>
+                        ) : null}
                       </View>
                       <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
                     </View>

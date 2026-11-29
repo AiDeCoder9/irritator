@@ -1,0 +1,490 @@
+// IRRITATOR mannequin: joint-based, side-view, matte "3D dummy" figure as SVG descriptors.
+// Pure TypeScript, no React. Every element maps 1:1 to a react-native-svg primitive.
+//
+// Conventions
+// - World units are SVG px, y grows downward. `unit` = px per head height (figure is 8 heads tall).
+// - Absolute segment angle a (deg): 0 = pointing straight down, +90 = pointing the way the figure faces.
+// - Side "R" is the NEAR side (drawn in front), "L" is the FAR side (drawn behind, darker).
+// - Pose angles are relative joint angles:
+//     torso     lean of spine from vertical, + = lean forward (90 = prone, -90 = supine)
+//     neck      head flexion relative to spine, + = chin down
+//     shoulder  upper arm vs torso, 0 = arm along torso, 90 = arm forward, 180 = overhead
+//     elbow     flexion, 0 = straight
+//     wrist     hand vs forearm, + = toward palm side
+//     hip       thigh vs torso, 0 = straight, 90 = seated
+//     knee      flexion, 0 = straight (+ folds calf backward)
+//     ankle     0 = foot square to shin, + = dorsiflexion (toes up), - = plantarflexion
+
+export type Muscle =
+  | 'chest' | 'frontDelt' | 'sideDelt' | 'rearDelt' | 'biceps' | 'triceps' | 'forearm'
+  | 'abs' | 'obliques' | 'lats' | 'traps' | 'lowerBack' | 'glutes' | 'quads' | 'hamstrings' | 'calves';
+
+export const MUSCLES: Muscle[] = [
+  'chest', 'frontDelt', 'sideDelt', 'rearDelt', 'biceps', 'triceps', 'forearm', 'abs', 'obliques',
+  'lats', 'traps', 'lowerBack', 'glutes', 'quads', 'hamstrings', 'calves',
+];
+
+export type Vec = { x: number; y: number };
+export type HandShape = 'fist' | 'flat';
+export type AnchorPart =
+  | 'hip' | 'gripR' | 'gripL' | 'wristR' | 'wristL' | 'elbowR' | 'elbowL' | 'ankleR' | 'ankleL' | 'toeR' | 'toeL';
+
+export interface Pose {
+  root: Vec;            // hip joint, px
+  facing: 1 | -1;       // 1 = faces right
+  torso: number; neck: number;
+  shoulderL: number; shoulderR: number;
+  elbowL: number; elbowR: number;
+  wristL: number; wristR: number;
+  hipL: number; hipR: number;
+  kneeL: number; kneeR: number;
+  ankleL: number; ankleR: number;
+  /** projected upper-arm length 0..1 when the arm swings out of the view plane (bench, front rack). */
+  armReachL?: number; armReachR?: number;
+  handL?: HandShape; handR?: HandShape;
+  /** If set, the whole figure is translated so this part lands exactly at (x, y). */
+  anchor?: { part: AnchorPart; x: number; y: number };
+}
+
+export interface Palette {
+  bg: string;
+  body: [string, string, string];      // near side: shadow, base, highlight
+  bodyFar: [string, string];           // far side: shadow, base
+  line: string;
+  primary: [string, string];           // muscle red: shadow, base
+  secondary: [string, string];         // light red: shadow, base
+  yellow: string; yellowDeep: string; ink: string;
+  steel: [string, string, string];
+}
+
+export const PALETTE: Palette = {
+  bg: '#F6F6F3',
+  body: ['#A3A8AF', '#C9CDD2', '#E8EAED'],
+  bodyFar: ['#8C9198', '#ADB2B8'],
+  line: '#868B92',
+  primary: ['#C23B40', '#E5484D'],
+  secondary: ['#DE8E91', '#F0A3A5'],
+  yellow: '#FFD60A', yellowDeep: '#E8BE00', ink: '#14120A',
+  steel: ['#7D838B', '#B9BEC5', '#E1E4E8'],
+};
+
+export const ROOSTER: Partial<Palette> = {
+  body: ['#8F3D1C', '#C4602D', '#EE9A63'],
+  bodyFar: ['#74301A', '#A04F26'],
+  line: '#5E2812',
+  primary: ['#8A1119', '#D42A33'],
+  secondary: ['#E9A94F', '#F8C777'],
+};
+const BULK: Record<string, number> = { torso: 1.55, upperArm: 1.5, forearm: 1.32, thigh: 1.3, calf: 1.2, neck: 1.6 };
+
+export type El = { tag: 'path' | 'circle' | 'ellipse' | 'rect' | 'line' | 'text'; a: Record<string, string | number>; text?: string };
+
+export interface FigureOpts {
+  unit?: number;
+  primary?: Muscle[];
+  secondary?: Muscle[];
+  head?: 'plain' | 'rooster';
+  /** Muscular rooster-man look: orange skin, red comb, tail feathers, defined abs and chest. */
+  roosterMan?: boolean;
+  colors?: Partial<Palette>;
+  floorY?: number;  // draws a soft contact shadow under parts touching this floor line
+  /** Equipment hooks: receive solved joints, return elements for each depth layer. */
+  attach?: (j: Joints) => Layers;
+}
+export interface Layers { back?: El[]; afterTorso?: El[]; beforeNearArm?: El[]; front?: El[] }
+
+// ---------- proportions (head heights) ----------
+export const LEN = {
+  torso: 2.5, shoulderAlong: 2.32, shoulderFwd: -0.02, neck: 0.45,
+  upperArm: 1.45, forearm: 1.2, grip: 0.24, hand: 0.74,
+  thigh: 2.0, calf: 1.75, ankleH: 0.3,
+};
+export const DEPTH = { x: 0.0, y: -0.06 }; // far-side offset (head units): camera sits slightly above
+
+// ---------- vector math ----------
+export const DEG = Math.PI / 180;
+const V = (x: number, y: number): Vec => ({ x, y });
+const add = (a: Vec, b: Vec): Vec => V(a.x + b.x, a.y + b.y);
+const sub = (a: Vec, b: Vec): Vec => V(a.x - b.x, a.y - b.y);
+const mul = (a: Vec, k: number): Vec => V(a.x * k, a.y * k);
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+export const dir = (a: number, f: number): Vec => V(f * Math.sin(a * DEG), Math.cos(a * DEG));
+export const frontN = (a: number, f: number): Vec => V(f * Math.cos(a * DEG), -Math.sin(a * DEG));
+export const angleOf = (v: Vec, f: number) => Math.atan2(f * v.x, v.y) / DEG;
+const LIGHT = (() => { const l = Math.hypot(-0.45, -0.9); return V(-0.45 / l, -0.9 / l); })();
+
+/** Two-bone IK. Returns absolute angles of both bones. bend=+1 rotates the first bone toward +angle. */
+export function ik(base: Vec, target: Vec, l1: number, l2: number, bend: 1 | -1, f: number): [number, number] {
+  const d0 = sub(target, base);
+  const d = clamp(Math.hypot(d0.x, d0.y), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  const aBT = angleOf(d0, f);
+  const alpha = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) / DEG;
+  const a1 = aBT + bend * alpha;
+  const J = add(base, mul(dir(a1, f), l1));
+  return [a1, angleOf(sub(target, J), f)];
+}
+
+// ---------- forward kinematics ----------
+export interface Side {
+  hip: Vec; shoulder: Vec; elbow: Vec; wrist: Vec; grip: Vec; knee: Vec; ankle: Vec; toe: Vec; heel: Vec;
+  aUpper: number; aFore: number; aHand: number; aThigh: number; aCalf: number; aFoot: number; reach: number; hand: HandShape;
+}
+export interface Joints {
+  f: number; U: number; hip: Vec; up: Vec; front: Vec; neckBase: Vec; atlas: Vec; headUp: Vec; headFront: Vec;
+  L: Side; R: Side; torsoPoint: (along: number, fwd: number) => Vec;
+}
+
+export const torsoAxes = (t: number, f: number) => ({ up: V(f * Math.sin(t * DEG), -Math.cos(t * DEG)), front: V(f * Math.cos(t * DEG), Math.sin(t * DEG)) });
+export function shoulderPos(root: Vec, t: number, f: number, U: number): Vec {
+  const { up, front } = torsoAxes(t, f);
+  return add(root, add(mul(up, LEN.shoulderAlong * U), mul(front, LEN.shoulderFwd * U)));
+}
+function solveSide(p: Pose, side: 'L' | 'R', hip: Vec, shoulder: Vec, f: number, U: number): Side {
+  const g = (k: string) => (p as unknown as Record<string, number>)[k + side] ?? 0;
+  const reach = (side === 'L' ? p.armReachL : p.armReachR) ?? 1;
+  const hand = (side === 'L' ? p.handL : p.handR) ?? 'fist';
+  const aUpper = -p.torso + g('shoulder');
+  const elbow = add(shoulder, mul(dir(aUpper, f), LEN.upperArm * reach * U));
+  const aFore = aUpper + g('elbow');
+  const wrist = add(elbow, mul(dir(aFore, f), LEN.forearm * U));
+  const aHand = aFore + g('wrist');
+  const grip = add(wrist, mul(dir(aHand, f), LEN.grip * U));
+  const aThigh = -p.torso + g('hip');
+  const knee = add(hip, mul(dir(aThigh, f), LEN.thigh * U));
+  const aCalf = aThigh - g('knee');
+  const ankle = add(knee, mul(dir(aCalf, f), LEN.calf * U));
+  const aFoot = aCalf + 90 + g('ankle');
+  const fx = dir(aFoot, f), fy = dir(aFoot + 90, f);
+  const toe = add(ankle, add(mul(fx, 0.8 * U), mul(fy, -0.26 * U)));
+  const heel = add(ankle, add(mul(fx, -0.2 * U), mul(fy, -0.3 * U)));
+  return { hip, shoulder, elbow, wrist, grip, knee, ankle, toe, heel, aUpper, aFore, aHand, aThigh, aCalf, aFoot, reach, hand };
+}
+
+export function solveFigure(p: Pose, U = 24): Joints {
+  const f = p.facing;
+  const build = (root: Vec): Joints => {
+    const { up, front } = torsoAxes(p.torso, f);
+    const tp = (along: number, fwd: number) => add(root, add(mul(up, along * U), mul(front, fwd * U)));
+    const sh = tp(LEN.shoulderAlong, LEN.shoulderFwd);
+    const D = mul(DEPTH, U);
+    const tn = p.torso + p.neck;
+    const neckBase = tp(LEN.torso, 0.02);
+    const headUp = V(f * Math.sin(tn * DEG), -Math.cos(tn * DEG));
+    const headFront = V(f * Math.cos(tn * DEG), Math.sin(tn * DEG));
+    return {
+      f, U, hip: root, up, front, neckBase, atlas: add(neckBase, mul(headUp, LEN.neck * U)), headUp, headFront,
+      R: solveSide(p, 'R', root, sh, f, U), L: solveSide(p, 'L', add(root, D), add(sh, D), f, U), torsoPoint: tp,
+    };
+  };
+  let j = build(p.root);
+  if (p.anchor) {
+    const a = p.anchor.part;
+    const pt = a === 'hip' ? j.hip : (j[a.slice(-1) as 'L' | 'R'] as unknown as Record<string, Vec>)[a.slice(0, -1)];
+    j = build(add(p.root, sub(V(p.anchor.x, p.anchor.y), pt)));
+  }
+  return j;
+}
+
+// ---------- shape construction ----------
+type Pt = { p: Vec; c: Vec }; // outline point + its local centre (for shading insets)
+type Station = [number, number]; // [distance along (head units), half-width]
+interface SegDef { len: number; front: Station[]; back: Station[]; cap0: number; cap1: number }
+
+const SEG: Record<string, SegDef> = {
+  torso: {
+    len: 2.5, cap0: 0.12, cap1: 0.1,
+    front: [[-0.38, 0.14], [-0.18, 0.36], [0.1, 0.45], [0.45, 0.48], [0.85, 0.49], [1.3, 0.52], [1.62, 0.58], [1.92, 0.6], [2.2, 0.47], [2.5, 0.24]],
+    back: [[-0.38, 0.3], [-0.15, 0.56], [0.08, 0.63], [0.38, 0.55], [0.8, 0.41], [1.25, 0.46], [1.7, 0.52], [2.05, 0.52], [2.32, 0.45], [2.5, 0.28]],
+  },
+  neck: { len: 0.55, cap0: 0.05, cap1: 0.08, front: [[0, 0.24], [0.55, 0.2]], back: [[0, 0.28], [0.55, 0.23]] },
+  upperArm: {
+    len: 1.45, cap0: 0.3, cap1: 0.15,
+    front: [[0, 0.32], [0.3, 0.27], [0.8, 0.27], [1.2, 0.2], [1.45, 0.16]],
+    back: [[0, 0.32], [0.3, 0.29], [0.65, 0.28], [1.1, 0.21], [1.45, 0.17]],
+  },
+  forearm: {
+    len: 1.2, cap0: 0.15, cap1: 0.08,
+    front: [[0, 0.17], [0.3, 0.21], [0.75, 0.15], [1.2, 0.11]],
+    back: [[0, 0.17], [0.3, 0.2], [0.75, 0.14], [1.2, 0.1]],
+  },
+  thigh: {
+    len: 2.0, cap0: 0.34, cap1: 0.22,
+    front: [[0, 0.43], [0.45, 0.44], [1.05, 0.4], [1.6, 0.31], [2.0, 0.23]],
+    back: [[0, 0.44], [0.5, 0.41], [1.2, 0.33], [1.7, 0.26], [2.0, 0.23]],
+  },
+  calf: {
+    len: 1.75, cap0: 0.2, cap1: 0.1,
+    front: [[0, 0.22], [0.4, 0.18], [1.0, 0.14], [1.75, 0.1]],
+    back: [[0, 0.21], [0.45, 0.32], [0.9, 0.25], [1.4, 0.13], [1.75, 0.11]],
+  },
+};
+
+function widthAt(st: Station[], s: number, cap0: number, cap1: number, len: number) {
+  if (s <= st[0][0]) { const d = st[0][0] - s; return st[0][1] * Math.sqrt(Math.max(0, 1 - (d / cap0) ** 2)); }
+  const last = st[st.length - 1];
+  if (s >= last[0]) { const d = s - last[0]; return last[1] * Math.sqrt(Math.max(0, 1 - (d / cap1) ** 2)); }
+  for (let i = 1; i < st.length; i++) if (s <= st[i][0]) {
+    const k = (s - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); const e = k * k * (3 - 2 * k);
+    return st[i - 1][1] + (st[i][1] - st[i - 1][1]) * e;
+  }
+  void len; return last[1];
+}
+
+interface Frame { o: Vec; ax: Vec; n: Vec; U: number }
+const at = (fr: Frame, s: number, w: number) => add(fr.o, add(mul(fr.ax, s * fr.U), mul(fr.n, w * fr.U)));
+
+function segOutline(fr: Frame, d: SegDef): Pt[] {
+  const pts: Pt[] = [];
+  const s0 = Math.min(d.front[0][0], d.back[0][0]);
+  const s1 = Math.max(d.front[d.front.length - 1][0], d.back[d.back.length - 1][0]);
+  const cap = (s: number, sgn: number, capLen: number) => {
+    const f = widthAt(d.front, s, 1, 1, d.len), b = widthAt(d.back, s, 1, 1, d.len);
+    const m = (f - b) / 2, h = (f + b) / 2;
+    const c = at(fr, s, m);
+    const phis = sgn > 0 ? [40, 90, 140] : [220, 270, 320];
+    for (const ph of phis) {
+      const r = ph * DEG;
+      pts.push({ p: at(fr, s + Math.abs(Math.sin(r)) * capLen * sgn, m + Math.cos(r) * h), c });
+    }
+  };
+  for (const [s, w] of d.front) pts.push({ p: at(fr, s, w), c: at(fr, s, 0) });
+  cap(s1, 1, d.cap1);
+  for (let i = d.back.length - 1; i >= 0; i--) { const [s, w] = d.back[i]; pts.push({ p: at(fr, s, -w), c: at(fr, s, 0) }); }
+  cap(s0, -1, d.cap0);
+  return pts;
+}
+
+function localShape(o: Vec, ax: Vec, n: Vec, U: number, pts: [number, number][]): Pt[] {
+  const P = pts.map(([x, y]) => add(o, add(mul(ax, x * U), mul(n, y * U))));
+  const c = mul(P.reduce((s, p) => add(s, p), V(0, 0)), 1 / P.length);
+  return P.map(p => ({ p, c }));
+}
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+export function smoothPath(P: Vec[], closed = true): string {
+  const n = P.length; const g = (i: number) => P[(i + n) % n];
+  let d = `M${r1(P[0].x)} ${r1(P[0].y)}`;
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const p0 = closed ? g(i - 1) : P[Math.max(0, i - 1)], p1 = g(i), p2 = g(i + 1), p3 = closed ? g(i + 2) : P[Math.min(n - 1, i + 2)];
+    const c1 = add(p1, mul(sub(p2, p0), 1 / 6)), c2 = sub(p2, mul(sub(p3, p1), 1 / 6));
+    d += `C${r1(c1.x)} ${r1(c1.y)} ${r1(c2.x)} ${r1(c2.y)} ${r1(p2.x)} ${r1(p2.y)}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+
+/** inset/shift outline toward the light: k = scale about local centre, s = shift (px). */
+const tone = (pts: Pt[], k: number, s: number) => pts.map(({ p, c }) => add(add(c, mul(sub(p, c), k)), mul(LIGHT, s)));
+const path = (d: string, fill: string, extra: Record<string, string | number> = {}): El => ({ tag: 'path', a: { d, fill, ...extra } });
+
+// ---------- muscles (segment-local: [fraction along, v]; v=+1 front edge, -1 back edge) ----------
+type MDef = { m: Muscle; seg: string; pts: [number, number][] };
+const MDEFS: MDef[] = [
+  { m: 'chest', seg: 'torso', pts: [[0.66, 0.35], [0.7, 0.98], [0.8, 1.02], [0.88, 0.95], [0.92, 0.6], [0.86, 0.3], [0.75, 0.22]] },
+  { m: 'abs', seg: 'torso', pts: [[0.12, 0.5], [0.13, 0.97], [0.4, 1.0], [0.62, 0.98], [0.64, 0.6], [0.4, 0.45]] },
+  { m: 'obliques', seg: 'torso', pts: [[0.2, 0.08], [0.18, 0.42], [0.4, 0.46], [0.6, 0.55], [0.6, 0.2], [0.42, 0.02]] },
+  { m: 'lats', seg: 'torso', pts: [[0.42, -0.6], [0.55, -0.15], [0.76, 0.12], [0.84, -0.3], [0.8, -0.85], [0.6, -0.98]] },
+  { m: 'traps', seg: 'torso', pts: [[0.8, -0.9], [0.88, -0.35], [0.98, -0.2], [1.03, -0.6], [0.97, -1.0], [0.88, -1.02]] },
+  { m: 'lowerBack', seg: 'torso', pts: [[0.16, -0.5], [0.18, -0.98], [0.35, -1.0], [0.52, -0.98], [0.5, -0.55], [0.32, -0.42]] },
+  { m: 'glutes', seg: 'torso', pts: [[-0.12, -0.35], [-0.12, -0.95], [0.02, -1.02], [0.15, -0.98], [0.2, -0.6], [0.06, -0.25]] },
+  { m: 'frontDelt', seg: 'upperArm', pts: [[-0.12, 0.2], [-0.05, 0.85], [0.15, 1.0], [0.38, 0.85], [0.3, 0.3], [0.1, 0.1]] },
+  { m: 'sideDelt', seg: 'upperArm', pts: [[-0.17, -0.25], [-0.17, 0.22], [0.08, 0.2], [0.33, 0.0], [0.08, -0.22]] },
+  { m: 'rearDelt', seg: 'upperArm', pts: [[-0.12, -0.2], [-0.05, -0.85], [0.15, -1.0], [0.38, -0.85], [0.3, -0.3], [0.1, -0.1]] },
+  { m: 'biceps', seg: 'upperArm', pts: [[0.32, 0.15], [0.3, 0.8], [0.55, 1.0], [0.82, 0.9], [0.9, 0.4], [0.7, 0.12]] },
+  { m: 'triceps', seg: 'upperArm', pts: [[0.25, -0.15], [0.22, -0.8], [0.5, -1.0], [0.8, -0.95], [0.9, -0.4], [0.65, -0.12]] },
+  { m: 'forearm', seg: 'forearm', pts: [[0.05, -0.75], [0.05, 0.8], [0.3, 1.0], [0.62, 0.7], [0.65, -0.6], [0.3, -0.98]] },
+  { m: 'quads', seg: 'thigh', pts: [[0.12, 0.1], [0.1, 0.9], [0.45, 1.0], [0.85, 0.95], [0.94, 0.5], [0.7, 0.05], [0.4, -0.05]] },
+  { m: 'hamstrings', seg: 'thigh', pts: [[0.2, -0.1], [0.2, -0.9], [0.5, -1.0], [0.84, -0.95], [0.9, -0.45], [0.6, -0.05]] },
+  { m: 'calves', seg: 'calf', pts: [[0.05, -0.15], [0.08, -0.85], [0.28, -1.0], [0.55, -0.85], [0.62, -0.4], [0.35, -0.05]] },
+];
+
+function musclePts(fr: Frame, d: SegDef, pts: [number, number][]): Pt[] {
+  const P = pts.map(([u, v]) => {
+    const s = u * d.len;
+    const w = v >= 0 ? widthAt(d.front, s, d.cap0, d.cap1, d.len) * v : widthAt(d.back, s, d.cap0, d.cap1, d.len) * v;
+    return at(fr, s, w * 0.97);
+  });
+  const c = mul(P.reduce((s, p) => add(s, p), V(0, 0)), 1 / P.length);
+  return P.map(p => ({ p, c }));
+}
+
+// ---------- local shapes ----------
+const HEAD: [number, number][] = [
+  [-0.3, 0.06], [-0.45, 0.33], [-0.43, 0.7], [-0.17, 0.94], [0.17, 0.95], [0.39, 0.79], [0.46, 0.57],
+  [0.47, 0.47], [0.53, 0.37], [0.47, 0.3], [0.46, 0.19], [0.43, 0.06], [0.3, -0.06], [0.1, -0.03],
+];
+const COMB: [number, number][] = [[-0.3, 0.86], [-0.36, 1.07], [-0.2, 1.04], [-0.1, 1.2], [0.03, 1.07], [0.14, 1.18], [0.22, 1.0], [0.33, 0.96], [0.3, 0.84], [0.0, 0.92]];
+const COMB_BIG: [number, number][] = [[-0.34, 0.8], [-0.46, 1.1], [-0.28, 1.08], [-0.26, 1.36], [-0.08, 1.14], [0.0, 1.42], [0.14, 1.16], [0.28, 1.2], [0.28, 0.98], [0.36, 0.88], [0.0, 0.88]];
+const FOOT: [number, number][] = [
+  [-0.17, 0.16], [-0.27, -0.08], [-0.23, -0.27], [0.1, -0.3], [0.55, -0.3], [0.8, -0.27], [0.84, -0.18],
+  [0.62, -0.1], [0.3, 0.0], [0.13, 0.15],
+];
+const FIST: [number, number][] = [[-0.02, 0.15], [0.12, 0.2], [0.32, 0.19], [0.42, 0.11], [0.43, -0.03], [0.36, -0.16], [0.18, -0.19], [0.0, -0.14]];
+const FLAT: [number, number][] = [[-0.02, 0.12], [0.3, 0.11], [0.6, 0.07], [0.77, 0.03], [0.76, -0.05], [0.45, -0.09], [0.05, -0.12]];
+
+// ---------- renderer ----------
+export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
+  const U = opts.unit ?? 24;
+  const C = { ...PALETTE, ...(opts.roosterMan ? ROOSTER : {}), ...(opts.colors ?? {}) };
+  const RM = !!opts.roosterMan;
+  const j = solveFigure(pose, U);
+  const f = j.f;
+  const prim = new Set(opts.primary ?? []), sec = new Set(opts.secondary ?? []);
+  const lay = opts.attach ? opts.attach(j) : {};
+  const out: El[] = [];
+
+  // soft contact shadow
+  if (opts.floorY !== undefined) {
+    const fy = opts.floorY;
+    const cands = [j.R.toe, j.R.heel, j.L.toe, j.L.heel, j.R.wrist, j.L.wrist, j.R.elbow, j.R.knee, j.R.grip].filter(p => Math.abs(p.y - fy) < 0.5 * U);
+    if (cands.length) {
+      const xs = cands.map(p => p.x);
+      const x0 = Math.min(...xs) - 0.4 * U, x1 = Math.max(...xs) + 0.4 * U;
+      out.push({ tag: 'ellipse', a: { cx: r1((x0 + x1) / 2), cy: r1(fy), rx: r1((x1 - x0) / 2), ry: r1(0.12 * U), fill: '#1B1E24', opacity: 0.1 } });
+    }
+  }
+  out.push(...(lay.back ?? []));
+  if (RM) {
+    const base = j.torsoPoint(0.25, -0.5);
+    const bk = mul(j.front, -1);
+    const feather = (th: number, L: number, wd: number, droop: number, c1: string, c2: string) => {
+      const d = add(mul(bk, Math.cos(th * DEG)), mul(j.up, Math.sin(th * DEG)));
+      const nrm = V(-d.y, d.x);
+      const tip = add(add(base, mul(d, L * U)), V(0, droop * U));
+      const m = add(base, mul(d, L * 0.55 * U));
+      const a = add(m, mul(nrm, wd * U)), b = add(m, mul(nrm, -wd * U));
+      out.push(path(`M${r1(base.x)} ${r1(base.y)}Q${r1(a.x)} ${r1(a.y)} ${r1(tip.x)} ${r1(tip.y)}Q${r1(b.x)} ${r1(b.y)} ${r1(base.x)} ${r1(base.y)}Z`, c1));
+      const m2 = add(base, mul(d, L * 0.5 * U)), tip2 = add(add(base, mul(d, L * 0.9 * U)), V(0, droop * 0.9 * U));
+      const a2 = add(m2, mul(nrm, wd * 0.45 * U));
+      out.push(path(`M${r1(base.x)} ${r1(base.y)}Q${r1(a2.x)} ${r1(a2.y)} ${r1(tip2.x)} ${r1(tip2.y)}`, 'none', { stroke: c2, 'stroke-width': r1(0.07 * U), 'stroke-linecap': 'round', opacity: 0.75 }));
+    };
+    feather(8, 3.4, 0.6, 1.5, '#12261D', '#3E8C68');
+    feather(24, 3.8, 0.68, 1.1, '#1B3A2B', '#4FA77C');
+    feather(42, 3.6, 0.62, 0.8, '#7A3417', '#D9803F');
+    feather(60, 3.2, 0.58, 0.6, '#1F4A36', '#58B78A');
+    feather(76, 2.7, 0.52, 0.4, '#B14A1D', '#F0A05A');
+  }
+
+  type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: Muscle }[]; hw: number };
+  const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
+    const d0 = SEG[name];
+    const k = RM ? (BULK[name] ?? 1) : 1;
+    const d: SegDef = k === 1 ? d0 : { ...d0, front: d0.front.map(([a, b]) => [a, b * k]), back: d0.back.map(([a, b]) => [a, b * k]) };
+    const fr: Frame = { o, ax: dir(a, f), n, U };
+    const ms = muscles ? MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) })) : [];
+    const hw = (d.front.reduce((s, x) => s + x[1], 0) / d.front.length + d.back.reduce((s, x) => s + x[1], 0) / d.back.length) / 2;
+    return { pts: segOutline(fr, d), muscles: ms, hw: hw * U };
+  };
+  const shapeAt = (o: Vec, ax: Vec, n: Vec, pts: [number, number][], hw: number): Part => ({ pts: localShape(o, ax, n, U, pts), muscles: [], hw: hw * U });
+
+  const chain = (parts: Part[], far: boolean) => {
+    const [sh, base] = far ? C.bodyFar : [C.body[0], C.body[1]];
+    for (const p of parts) out.push(path(smoothPath(p.pts.map(q => q.p)), sh, { stroke: far ? C.line : C.line, 'stroke-width': r1(0.03 * U), 'stroke-opacity': far ? 0.45 : 0.5 }));
+    for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.86, 0.15 * p.hw)), base));
+    if (!far) for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.5, 0.4 * p.hw)), C.body[2], { opacity: 0.55 }));
+    for (const p of parts) for (const m of p.muscles) {
+      const col = prim.has(m.m) ? C.primary : C.secondary;
+      out.push(path(smoothPath(m.pts.map(q => q.p)), far ? shade(col[0], 0.88) : col[0]));
+      out.push(path(smoothPath(tone(m.pts, 0.8, 0.14 * p.hw)), far ? shade(col[1], 0.9) : col[1]));
+      if (!far) out.push(path(smoothPath(tone(m.pts, 0.42, 0.3 * p.hw)), '#FFFFFF', { opacity: 0.22 }));
+    }
+  };
+
+  const arm = (s: Side): Part[] => {
+    const up = seg('upperArm', s.shoulder, s.aUpper, frontN(s.aUpper, f));
+    if (s.reach !== 1) { // foreshortened: squash along axis around the shoulder
+      const k = s.reach;
+      const sq = (q: Vec) => { const d = sub(q, s.shoulder); const ax = dir(s.aUpper, f); const along = d.x * ax.x + d.y * ax.y; return add(q, mul(ax, along * (k - 1))); };
+      up.pts = up.pts.map(q => ({ p: sq(q.p), c: sq(q.c) }));
+      up.muscles = up.muscles.map(m => ({ m: m.m, pts: m.pts.map(q => ({ p: sq(q.p), c: sq(q.c) })) }));
+    }
+    const fo = seg('forearm', s.elbow, s.aFore, frontN(s.aFore, f));
+    const hand = shapeAt(s.wrist, dir(s.aHand, f), frontN(s.aHand, f), s.hand === 'fist' ? FIST : FLAT, 0.16);
+    return [up, fo, hand];
+  };
+  const leg = (s: Side): Part[] => [
+    seg('thigh', s.hip, s.aThigh, frontN(s.aThigh, f)),
+    seg('calf', s.knee, s.aCalf, frontN(s.aCalf, f)),
+    shapeAt(s.ankle, dir(s.aFoot, f), dir(s.aFoot + 90, f), FOOT, 0.2),
+  ];
+
+  chain(arm(j.L), true);
+  chain(leg(j.L), true);
+
+  // torso + neck
+  const torsoA = 180 - pose.torso, neckA = 180 - (pose.torso + pose.neck);
+  const neck = seg('neck', j.neckBase, neckA, j.headFront, false);
+  const torso = seg('torso', j.hip, torsoA, j.front);
+  chain([neck, torso], false);
+  if (RM) {
+    const ln = (a: [number, number], b: [number, number], c?: [number, number], w = 0.045, op = 0.6) => {
+      const A = j.torsoPoint(a[0], a[1]), B = j.torsoPoint(b[0], b[1]);
+      const d = c ? (() => { const Cc = j.torsoPoint(c[0], c[1]); return `M${r1(A.x)} ${r1(A.y)}Q${r1(Cc.x)} ${r1(Cc.y)} ${r1(B.x)} ${r1(B.y)}`; })() : `M${r1(A.x)} ${r1(A.y)}L${r1(B.x)} ${r1(B.y)}`;
+      out.push(path(d, 'none', { stroke: C.line, 'stroke-width': r1(w * 1.5 * U), 'stroke-linecap': 'round', opacity: Math.min(1, op + 0.25) }));
+    };
+    const fw = (x: number) => x * 1.55;
+    ln([0.25, fw(0.4)], [1.2, fw(0.5)], [0.75, fw(0.37)], 0.04, 0.5);
+    for (const a of [0.45, 0.7, 0.95]) ln([a, fw(0.2)], [a + 0.02, fw(0.4)], undefined, 0.045, 0.55);
+    ln([1.5, fw(0.26)], [1.46, fw(0.5)], [1.42, fw(0.4)], 0.05, 0.6);
+    ln([1.72, fw(0.5)], [1.92, fw(0.62)], [1.8, fw(0.62)], 0.04, 0.4);
+    ln([1.2, fw(0.52)], [1.4, fw(0.62)], undefined, 0.035, 0.4);
+  }
+
+  // head
+  const HS = RM ? 1.25 : 1;
+  const sc = (a: [number, number][]) => a.map(([x, y]) => [x * HS, y * HS] as [number, number]);
+  const head = shapeAt(j.atlas, j.headFront, j.headUp, sc(HEAD), 0.46);
+  out.push(path(smoothPath(head.pts.map(q => q.p)), C.body[0], { stroke: C.line, 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.7 }));
+  out.push(path(smoothPath(tone(head.pts, 0.86, 0.15 * head.hw)), C.body[1]));
+  out.push(path(smoothPath(tone(head.pts, 0.5, 0.4 * head.hw)), C.body[2], { opacity: 0.55 }));
+  const hp = (x: number, y: number) => add(j.atlas, add(mul(j.headFront, x * HS * U), mul(j.headUp, y * HS * U)));
+  const ear = hp(-0.04, 0.42);
+  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: C.body[0], opacity: 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
+  if (opts.head === 'rooster') {
+    const comb = localShape(j.atlas, j.headFront, j.headUp, U, sc(RM ? COMB_BIG : COMB));
+    out.push(path(smoothPath(comb.map(q => q.p)), RM ? '#A8121C' : C.yellowDeep));
+    out.push(path(smoothPath(tone(comb, 0.8, 0.05 * U)), RM ? '#E0303A' : C.yellow));
+    const beak = [hp(0.47, 0.42), hp(0.72, 0.33), hp(0.47, 0.26)];
+    out.push(path(`M${r1(beak[0].x)} ${r1(beak[0].y)}L${r1(beak[1].x)} ${r1(beak[1].y)}L${r1(beak[2].x)} ${r1(beak[2].y)}Z`, RM ? '#FFC93C' : C.yellowDeep));
+    const w = localShape(j.atlas, j.headFront, j.headUp, U, sc(RM ? [[0.4, 0.24], [0.5, -0.12], [0.4, -0.22], [0.3, 0.06]] : [[0.42, 0.22], [0.5, 0.05], [0.43, -0.02], [0.37, 0.12]]));
+    out.push(path(smoothPath(w.map(q => q.p)), RM ? '#D42A33' : C.primary[1]));
+    const eye = hp(0.28, 0.52);
+    if (RM) out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.085 * U), fill: '#F2A93B' } });
+    out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.055 * U), fill: C.ink } });
+  }
+
+  out.push(...(lay.afterTorso ?? []));
+  chain(leg(j.R), false);
+  out.push(...(lay.beforeNearArm ?? []));
+  chain(arm(j.R), false);
+  out.push(...(lay.front ?? []));
+  return out;
+}
+
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(x => Math.round(x * k));
+  return '#' + c.map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------- interpolation ----------
+const KEYS = ['torso', 'neck', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'] as const;
+export const ease = (t: number) => t * t * (3 - 2 * t);
+export function lerpPose(a: Pose, b: Pose, t: number): Pose {
+  const L = (x: number, y: number) => x + (y - x) * t;
+  const o: Pose = { ...a, root: V(L(a.root.x, b.root.x), L(a.root.y, b.root.y)) };
+  for (const k of KEYS) (o as unknown as Record<string, number>)[k] = L(a[k], b[k]);
+  o.armReachL = L(a.armReachL ?? 1, b.armReachL ?? 1);
+  o.armReachR = L(a.armReachR ?? 1, b.armReachR ?? 1);
+  if (a.anchor && b.anchor) o.anchor = { part: a.anchor.part, x: L(a.anchor.x, b.anchor.x), y: L(a.anchor.y, b.anchor.y) };
+  return o;
+}
+
+// ---------- serialisation ----------
+export function toSvg(els: El[], w: number, h: number, scale = 1, bg = PALETTE.bg): string {
+  const body = els.map(e => {
+    const attrs = Object.entries(e.a).map(([k, v]) => `${k}="${v}"`).join(' ');
+    return e.tag === 'text' ? `<text ${attrs}>${e.text ?? ''}</text>` : `<${e.tag} ${attrs}/>`;
+  }).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/>\n${body}\n</svg>`;
+}
