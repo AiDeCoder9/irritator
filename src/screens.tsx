@@ -91,6 +91,8 @@ export function TodayScreen({
   water,
   onWater,
   burned,
+  train,
+  onTrain,
 }: {
   s: State;
   now: number;
@@ -102,6 +104,9 @@ export function TodayScreen({
   onSafety?: () => void;
   sleepText?: string | null;
   water?: { text: string; pct?: number };
+  /** Today's planned workout, from the training plan. */
+  train?: { title: string; minutes: number; lines: string[] } | null;
+  onTrain?: () => void;
   burned?: number | null;
   onWater?: () => void;
   onToggle: () => void;
@@ -219,6 +224,22 @@ export function TodayScreen({
           </Card>
         </Pressable>
         )}
+
+        {train && onTrain ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Today's workout" onPress={onTrain} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <Card pad={18} style={{ gap: 4 }}>
+              <T size={14} weight="semibold" tint={color.text2}>
+                {`Today's workout, ${train.minutes} min`}
+              </T>
+              <T size={20} weight="bold">
+                {train.title}
+              </T>
+              <T size={14} tint={color.text2}>
+                {train.lines.join(', ')}
+              </T>
+            </Card>
+          </Pressable>
+        ) : null}
 
         {sleepText ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -427,6 +448,7 @@ export function SettingsScreen({
   onStarter,
   onBackup,
   onUpdates,
+  onTrain,
 }: {
   s: State;
   onChange: Patch;
@@ -439,6 +461,7 @@ export function SettingsScreen({
   onStarter: () => void;
   onBackup: () => void;
   onUpdates: () => void;
+  onTrain: () => void;
 }) {
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -538,6 +561,7 @@ export function SettingsScreen({
         <Card pad={8}>
           <Row first title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
           {Platform.OS === 'android' ? <Row title="Health Connect" sub="Count runs from your watch" right={<Chevron />} onPress={onHealth} /> : null}
+          <Row title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
           <Row title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
           <Row title="Backup and restore" sub="Keep your streak if you lose this phone" right={<Chevron />} onPress={onBackup} />
           <Row title="Starter mode" sub="For starting from zero: a short daily walk" right={<Chevron />} onPress={onStarter} />

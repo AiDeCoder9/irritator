@@ -115,6 +115,7 @@ const ROW_ICON: Record<string, GlyphName> = {
   'Health and safety': 'shield',
   'Run setup again': 'gear',
   'App updates': 'download',
+  'Training plan': 'dumbbell',
   Goals: 'target',
   'Weekly review': 'chart',
 };

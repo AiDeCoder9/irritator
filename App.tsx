@@ -63,12 +63,14 @@ import { suggestedRestKcal } from './src/food';
 import { goalPlan, goalProblem, goalSkipLine, safetyOf } from './src/goalCore';
 import { BackupScreen } from './src/backupScreen';
 import { UpdateScreen } from './src/updateScreen';
+import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
+import { todayOf } from './src/planCore';
 import { StarterScreen, StarterSettingsScreen, useStarter } from './src/starterScreens';
 import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places';
+type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -136,6 +138,14 @@ export default function App() {
   const foodTarget = targetFor(food.f.targets, water.w.weightKg, dayTypeOf(state.days, state.kinds, now));
   const foodDay = { gym: 'Gym day', run: 'Run day', rest: 'Rest day' }[dayTypeOf(state.days, state.kinds, now)];
   const starter = useStarter();
+  const plan = usePlan();
+  const planCtx = {
+    goal: food.f.targets.goal,
+    minor: isMinor(food.f.targets),
+    heart: food.f.targets.health.includes('heart'),
+    hideWeight: safetyOf(food.f.targets.health).hideWeight,
+    scheduled: state.days.filter(Boolean).length,
+  };
   const safety = safetyOf(food.f.targets.health);
   // The goal line on the skip screen. Needs a usable goal weight, your weight, and a goal of lose or build.
   const goalText = (() => {
@@ -491,6 +501,10 @@ export default function App() {
             if (!food.f.targets.healthAsked) setRoute('safety');
           }}
         />
+      ) : route === 'trainSetup' ? (
+        <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
+      ) : route === 'train' ? (
+        plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
       ) : route === 'updates' ? (
         <UpdateScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (
@@ -520,6 +534,7 @@ export default function App() {
           onStarter={() => setRoute('starterSettings')}
           onBackup={() => setRoute('backup')}
           onUpdates={() => setRoute('updates')}
+          onTrain={() => setRoute(plan.saved ? 'train' : 'trainSetup')}
         />
       ) : route === 'safety' ? (
         <SafetyScreen api={food} first={!food.f.targets.healthAsked} onBack={() => setRoute(food.f.targets.healthAsked ? 'settings' : 'today')} />
@@ -561,6 +576,7 @@ export default function App() {
           }}
           onWater={() => setRoute('waterSettings')}
           onCommit={() => setRoute('commit')}
+          onTrain={() => setRoute(plan.saved ? 'train' : 'trainSetup')}
         />
       ) : route === 'commit' ? (
         <CommitScreen
@@ -650,6 +666,8 @@ export default function App() {
           burned={hd?.activeKcal ?? null}
           water={{ text: `${mlText(totalOf(water.w, now))} of ${mlText(goalOf(water.w, now))}`, pct: (totalOf(water.w, now) / Math.max(1, goalOf(water.w, now))) * 100 }}
           onWater={() => setRoute('water')}
+          train={todayOf(plan.saved?.plan, now)}
+          onTrain={() => setRoute('train')}
         />
       );
   }

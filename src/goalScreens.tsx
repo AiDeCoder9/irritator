@@ -5,7 +5,7 @@ import { GOAL_LABEL, isMinor, type Food, type Targets } from './foodCore';
 import { dateText, milestones, bmiBand, BMI_NOTE, bmiOf, goalLine, goalPlan, goalProblem, HEALTH_FLAGS, safetyOf, type HealthFlag } from './goalCore';
 import { Flag } from './art';
 import { color, font } from './theme';
-import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset, Titled } from './ui';
+import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset, Titled, Chevron } from './ui';
 import { goalOf, mlText, type Water } from './waterCore';
 import { statsOf } from './progressCore';
 import type { State } from './store';
@@ -146,6 +146,7 @@ export function GoalsScreen({
   onTargets,
   onWater,
   onCommit,
+  onTrain,
 }: {
   s: State;
   water: Water;
@@ -155,6 +156,7 @@ export function GoalsScreen({
   onTargets: () => void;
   onWater: () => void;
   onCommit: () => void;
+  onTrain: () => void;
 }) {
   const safety = safetyOf(targets.health);
   const kg = water.weightKg;
@@ -242,6 +244,7 @@ export function GoalsScreen({
 
         <Card pad={8}>
           <Row first title="Water goal" sub="Tap to change in Water settings" right={<T size={15} weight="bold" tint={color.yellow}>{mlText(goalOf(water, now))}</T>} onPress={onWater} />
+          <Row title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
         </Card>
         <T size={13} tint={color.text2}>
           Goals come from the settings you already have. Changing them here or there is the same thing.
