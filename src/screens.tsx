@@ -510,6 +510,9 @@ export function SettingsScreen({
           Settings
         </Titled>
 
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          Alarm and places
+        </T>
         <Card pad={8}>
           <Row first title="Schedule" sub={`${s.dayTimes.some((x, d) => x != null && s.days[d]) ? 'Times vary' : time12(s.alarmHour, s.alarmMinute)}, ${s.days.every(Boolean) ? 'every day' : `${s.days.filter(Boolean).length} days a week`}`} right={<Chevron />} onPress={onSchedule} />
           <Row
@@ -518,8 +521,30 @@ export function SettingsScreen({
             right={<Chevron />}
             onPress={onPlaces}
           />
+          <Row title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
         </Card>
 
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          Training
+        </T>
+        <Card pad={8}>
+          <Row first title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
+          <Row
+            title="Prove my workout"
+            sub="Gym days: stay 20 minutes and take 100 steps"
+            right={<Toggle on={s.verifyWorkout} onPress={() => onChange({ verifyWorkout: !s.verifyWorkout })} label="Prove my workout" />}
+          />
+          <Row
+            title="Check my location"
+            sub="Turn off only to test at home"
+            right={<Toggle on={s.verifyLocation} onPress={() => onChange({ verifyLocation: !s.verifyLocation })} label="Check my location at check-in" />}
+          />
+          <Row title="Starter mode" sub="For starting from zero: a short daily walk" right={<Chevron />} onPress={onStarter} />
+        </Card>
+
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          Motivation
+        </T>
         <Card pad={8}>
           <View style={{ padding: 12, gap: 8 }}>
             <T size={17} weight="semibold">
@@ -557,18 +582,11 @@ export function SettingsScreen({
               />
             }
           />
-          <Row
-            title="Prove my workout"
-            sub="Gym days: stay 20 minutes and take 100 steps"
-            right={<Toggle on={s.verifyWorkout} onPress={() => onChange({ verifyWorkout: !s.verifyWorkout })} label="Prove my workout" />}
-          />
-          <Row
-            title="Check my location"
-            sub="Turn off only to test at home"
-            right={<Toggle on={s.verifyLocation} onPress={() => onChange({ verifyLocation: !s.verifyLocation })} label="Check my location at check-in" />}
-          />
         </Card>
 
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          Reminders
+        </T>
         <Card pad={8}>
           <Row
             first
@@ -598,14 +616,20 @@ export function SettingsScreen({
           ) : null}
         </Card>
 
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          Health
+        </T>
         <Card pad={8}>
-          <Row first title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
+          <Row first title="Health and safety" sub="Conditions that change what the app shows" right={<Chevron />} onPress={onSafety} />
           {Platform.OS === 'android' ? <Row title="Health Connect" sub="Count runs from your watch" right={<Chevron />} onPress={onHealth} /> : null}
-          <Row title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
-          <Row title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
+        </Card>
+
+        <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
+          App
+        </T>
+        <Card pad={8}>
+          <Row first title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
           <Row title="Backup and restore" sub="Keep your streak if you lose this phone" right={<Chevron />} onPress={onBackup} />
-          <Row title="Starter mode" sub="For starting from zero: a short daily walk" right={<Chevron />} onPress={onStarter} />
-          <Row title="Health and safety" sub="Conditions that change what the app shows" right={<Chevron />} onPress={onSafety} />
           <Row title="Run setup again" right={<Chevron />} onPress={onSetup} />
         </Card>
       </ScrollView>
