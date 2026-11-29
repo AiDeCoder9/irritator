@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { connectHealth, grantedTypes, hasHealthAccess, healthStatus, HealthStatus, manageHealth, recentSessions, Session, sessionLine, stepsSince, typeName } from './health';
 import { dayName, timeText } from './phase';
 import { color } from './theme';
-import { Button, Card, Hero, LinkButton, T, topInset } from './ui';
+import { Button, Card, Hero, LinkButton, T, topInset, Titled } from './ui';
 
 const page = { paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 } as const;
 
@@ -64,9 +64,9 @@ export function HealthScreen({ onBack }: { onBack: () => void }) {
               ‹ Settings
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="heart">
             Health Connect
-          </Hero>
+          </Titled>
         </View>
 
         <Card pad={16} style={{ gap: 6 }}>

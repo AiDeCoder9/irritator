@@ -4,7 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { lastDays, statsOf, ymd, type Cell } from './progressCore';
 import type { State } from './store';
 import { color, font } from './theme';
-import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset } from './ui';
+import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset, Titled } from './ui';
 import type { ReactNode } from 'react';
 import { Bolt, Drop, Mountain, Ring, Walker, WeightLine } from './art';
 import { FillBar } from './viz';
@@ -236,9 +236,9 @@ export function ProgressScreen({
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
-        <Hero size={30} tint={color.text}>
+        <Titled size={30} art="chart">
           Progress
-        </Hero>
+        </Titled>
 
         <Card bg={color.yellow} pad={24} radius={32} style={{ gap: 6, overflow: 'hidden' }}>
           <Bolt />

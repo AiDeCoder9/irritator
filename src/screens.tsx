@@ -13,8 +13,8 @@ import { WeekPlan } from './weekPlan';
 import { useTimePicker } from './timePicker';
 import type { State } from './store';
 import { color, font, SKIP_WAIT_SEC, TAKEOVER_AFTER_MIN } from './theme';
-import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, Steps, T, Tape, Toggle, topInset } from './ui';
-import { Ring, Drop } from './art';
+import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, Steps, T, Tape, Toggle, topInset, Titled } from './ui';
+import { Drop, Flag, Ring } from './art';
 import { Dumbbell, FillBar, Moon, Sunrise } from './viz';
 
 type Patch = (p: Partial<State>) => void;
@@ -317,9 +317,9 @@ export function ScheduleScreen({ s, onChange, onBack, backLabel = 'Settings' }: 
       <ScrollView contentContainerStyle={{ ...page, gap: 22 }}>
         <View>
           <Back label={backLabel} onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="calendar">
             Schedule
-          </Hero>
+          </Titled>
         </View>
 
         <Pressable
@@ -443,9 +443,9 @@ export function SettingsScreen({
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={page} keyboardShouldPersistTaps="handled">
-        <Hero size={30} tint={color.text}>
+        <Titled size={30} art="gear">
           Settings
-        </Hero>
+        </Titled>
 
         <Card pad={8}>
           <Row first title="Schedule" sub={`${s.dayTimes.some((x, d) => x != null && s.days[d]) ? 'Times vary' : time12(s.alarmHour, s.alarmMinute)}, ${s.days.every(Boolean) ? 'every day' : `${s.days.filter(Boolean).length} days a week`}`} right={<Chevron />} onPress={onSchedule} />
@@ -557,9 +557,9 @@ export function PlacesScreen({ s, onChange, onBack, backLabel = 'Settings' }: { 
       <ScrollView contentContainerStyle={{ ...page, gap: 20 }} keyboardShouldPersistTaps="handled">
         <View>
           <Back label={backLabel} onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="pin">
             Places
-          </Hero>
+          </Titled>
         </View>
         <Places s={s} onChange={onChange} />
         <View style={{ gap: 10 }}>
@@ -855,9 +855,14 @@ export function ClearedScreen({ s, onClose, wasRun }: { s: State; onClose: () =>
         <T size={22} weight="semibold" tint={color.text2}>
           Day
         </T>
-        <Hero size={220} tint={color.yellow}>
-          {String(s.streak)}
-        </Hero>
+        <View>
+          <Hero size={220} tint={color.yellow}>
+            {String(s.streak)}
+          </Hero>
+          <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 30 }}>
+            <Flag size={110} />
+          </View>
+        </View>
         <T size={18}>in a row. No more reminders until tomorrow.</T>
         <T size={15} tint={color.text2}>{`Form ${formOf(s.history, s.days, Date.now()).score} / 100.`}</T>
       </View>
@@ -880,9 +885,9 @@ export function ExcuseScreen({ onExcuse, onBack }: { onExcuse: (why: string) => 
   return (
     <View style={{ flex: 1, backgroundColor: color.black, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
       <Back label="Back" onPress={onBack} />
-      <Hero size={40} tint={color.text}>
+      <Titled size={40} art="moon">
         Excuse today
-      </Hero>
+      </Titled>
       <T size={17} tint={color.text2}>
         Your streak stays. Today is logged as excused, and the next alarm is set. Rest, and come back.
       </T>
@@ -935,9 +940,9 @@ export function RunDoneScreen({
   return (
     <View style={{ flex: 1, backgroundColor: color.black, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
       <Back label="Back" onPress={onBack} />
-      <Hero size={40} tint={color.text}>
+      <Titled size={40} art="walk">
         How was the run?
-      </Hero>
+      </Titled>
       {onFind ? (
         <View style={{ gap: 8 }}>
           <Pressable

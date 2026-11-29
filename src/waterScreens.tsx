@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { timeText } from './phase';
 import { color, font } from './theme';
-import { Button, Card, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
+import { Button, Card, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset, Titled } from './ui';
 import {
   baseGoal,
   goalOf,
@@ -84,9 +84,9 @@ export function WaterScreen({ api, now, onSettings }: { api: WaterApi; now: numb
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ ...page, flexGrow: 1 }}>
-        <Hero size={30} tint={color.text}>
+        <Titled size={30} art="drop">
           Water
-        </Hero>
+        </Titled>
 
         <Card pad={24} radius={32} style={{ gap: 10 }}>
           <T size={14} weight="bold" tint={color.text2}>
@@ -176,9 +176,9 @@ export function WaterSettingsScreen({ api, onBack }: { api: WaterApi; onBack: ()
               ‹ Water
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="drop">
             Water settings
-          </Hero>
+          </Titled>
         </View>
 
         <Card pad={8}>

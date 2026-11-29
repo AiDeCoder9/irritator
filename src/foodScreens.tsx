@@ -46,7 +46,7 @@ import { useTimePicker } from './timePicker';
 import { safetyOf } from './goalCore';
 import { GoalWeightCard } from './goalScreens';
 import { color, font } from './theme';
-import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
+import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset, Titled } from './ui';
 import { Bell, FoodIcon, Plate, Ring } from './art';
 import { FillBar } from './viz';
 
@@ -694,9 +694,9 @@ export function MealTimesScreen({ api, onBack }: { api: FoodApi; onBack: () => v
               ‹ Food
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="bell">
             Meal reminders
-          </Hero>
+          </Titled>
         </View>
 
         <Card pad={8}>
@@ -770,9 +770,9 @@ export function FastingScreen({ api, onBack }: { api: FoodApi; onBack: () => voi
               ‹ Food
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="clock">
             Fasting
-          </Hero>
+          </Titled>
         </View>
 
         <Card pad={8}>
@@ -836,9 +836,9 @@ export function TargetsScreen({ api, weightKg, onBack, backLabel = 'Food' }: { a
               ‹ {backLabel}
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="target">
             Daily targets
-          </Hero>
+          </Titled>
         </View>
 
         <View style={{ gap: 10 }}>
@@ -961,9 +961,9 @@ export function PlanScreen({
               ‹ Food
             </T>
           </Pressable>
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="food">
             Meal plan
-          </Hero>
+          </Titled>
         </View>
 
         <Card bg={color.yellow} pad={20} radius={28} style={{ gap: 6 }}>

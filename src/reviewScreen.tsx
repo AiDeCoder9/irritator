@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { sleepText } from './healthCore';
 import type { Review } from './reviewCore';
 import { color } from './theme';
-import { Card, Hero, LinkButton, T, topInset } from './ui';
+import { Card, Hero, LinkButton, T, topInset, Titled } from './ui';
 
 const nice = (ymd: string) => {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -36,9 +36,9 @@ export function ReviewScreen({ r, onBack }: { r: Review; onBack: () => void }) {
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
         <View>
           <LinkButton label="‹ Progress" onPress={onBack} />
-          <Hero size={32} tint={color.text}>
+          <Titled size={32} art="chart">
             Your week
-          </Hero>
+          </Titled>
           <T size={14} tint={color.text2}>{`${nice(r.from)} to ${nice(r.to)}`}</T>
         </View>
 

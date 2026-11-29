@@ -27,7 +27,7 @@ import {
 import { useTimePicker } from './timePicker';
 import { Walker } from './art';
 import { color } from './theme';
-import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset } from './ui';
+import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset, Titled } from './ui';
 
 const DAY = 86_400_000;
 const page = { paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 } as const;
@@ -126,9 +126,9 @@ export function StarterScreen({
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={page}>
-        <Hero size={36} tint={color.text}>
+        <Titled size={36} art="walker">
           Move today
-        </Hero>
+        </Titled>
 
         <Card bg={color.yellow} pad={22} radius={28} style={{ gap: 8, overflow: 'hidden' }}>
           <View pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: -6 }}>
@@ -243,9 +243,9 @@ export function StarterSettingsScreen({ api, onBack, onPermissions }: { api: Sta
       <ScrollView contentContainerStyle={{ ...page, gap: 18 }}>
         <View>
           <LinkButton label="‹ Settings" onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="walker">
             Starter mode
-          </Hero>
+          </Titled>
         </View>
         <T size={15} tint={color.text2}>
           For starting from zero. No morning alarm. A short walk a few days a week, a reminder in the evening, and a goal that grows slowly. Your gym alarms stay as they are; turn them off in Schedule if you do not want them.

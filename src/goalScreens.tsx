@@ -5,7 +5,7 @@ import { GOAL_LABEL, isMinor, type Food, type Targets } from './foodCore';
 import { dateText, milestones, bmiBand, BMI_NOTE, bmiOf, goalLine, goalPlan, goalProblem, HEALTH_FLAGS, safetyOf, type HealthFlag } from './goalCore';
 import { Flag } from './art';
 import { color, font } from './theme';
-import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset } from './ui';
+import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset, Titled } from './ui';
 import { goalOf, mlText, type Water } from './waterCore';
 import { statsOf } from './progressCore';
 import type { State } from './store';
@@ -64,9 +64,9 @@ export function SafetyScreen({ api, onBack, first }: { api: Api; onBack: () => v
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         {first ? null : <LinkButton label="‹ Back" onPress={onBack} tint={color.text2} />}
-        <Hero size={34} tint={color.text}>
+        <Titled size={34} art="shield">
           Health and safety
-        </Hero>
+        </Titled>
         <T size={15} tint={color.text2}>
           This app gives calorie numbers and a fasting timer. Do any of these apply to you? Pick all that do. The answer stays on your phone.
         </T>
@@ -172,9 +172,9 @@ export function GoalsScreen({
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <View>
           <LinkButton label="‹ Progress" onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="mountain">
             Goals
-          </Hero>
+          </Titled>
         </View>
 
         <Card bg={color.yellow} pad={20} radius={28} style={{ gap: 4 }}>

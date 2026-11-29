@@ -12,7 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { TabIcon } from './art';
+import { Drop, Glyph, GlyphTile, Mountain, TabIcon, Walker, type GlyphName } from './art';
 import { color, font } from './theme';
 
 export function useNow(intervalMs = 1000) {
@@ -60,6 +60,20 @@ export function Hero({
   );
 }
 
+/** A screen title with a small picture on the right. `art` is a glyph name, or mountain, walker, drop. */
+export function Titled({ children, size = 34, art }: { children: ReactNode; size?: number; art: GlyphName | 'mountain' | 'walker' | 'drop' }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Hero size={size} tint={color.text}>
+          {children}
+        </Hero>
+      </View>
+      {art === 'mountain' ? <Mountain w={72} /> : art === 'walker' ? <Walker size={56} tint={color.yellow} /> : art === 'drop' ? <Drop pct={60} w={40} /> : <GlyphTile name={art} size={48} />}
+    </View>
+  );
+}
+
 export function T({
   children,
   size = 16,
@@ -85,6 +99,26 @@ export function Card({ children, bg = color.surface, pad = 20, radius = 24, styl
   return <View style={[{ backgroundColor: bg, borderRadius: radius, padding: pad, gap: 12 }, style]}>{children}</View>;
 }
 
+const ROW_ICON: Record<string, GlyphName> = {
+  Schedule: 'calendar',
+  Places: 'pin',
+  'Days in a row': 'bolt',
+  'Prove my workout': 'shield',
+  'Check my location': 'pin',
+  'Sunday review': 'chart',
+  'Bedtime reminder': 'moon',
+  'Sleep you want': 'moon',
+  'Keep the alarm reliable': 'bell',
+  'Health Connect': 'heart',
+  'Backup and restore': 'backup',
+  'Starter mode': 'walk',
+  'Health and safety': 'shield',
+  'Run setup again': 'gear',
+  'App updates': 'download',
+  Goals: 'target',
+  'Weekly review': 'chart',
+};
+
 /** A row inside a Card with pad 8. Hairline above every row but the first. */
 export function Row({
   title,
@@ -99,8 +133,10 @@ export function Row({
   onPress?: () => void;
   first?: boolean;
 }) {
+  const icon = ROW_ICON[title];
   const body = (
     <>
+      {icon ? <GlyphTile name={icon} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <T size={17} weight="semibold">
           {title}

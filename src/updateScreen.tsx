@@ -7,7 +7,7 @@ import { Platform, ScrollView, View } from 'react-native';
 
 import { compare, installedBuild, type Latest, mbText, pickLatest, RELEASES_URL } from './updateCore';
 import { color } from './theme';
-import { Button, Card, Hero, LinkButton, T, topInset } from './ui';
+import { Button, Card, Hero, LinkButton, T, topInset, Titled } from './ui';
 import { FillBar } from './viz';
 
 const APK_TYPE = 'application/vnd.android.package-archive';
@@ -100,9 +100,9 @@ export function UpdateScreen({ onBack }: { onBack: () => void }) {
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <View>
           <LinkButton label="‹ Settings" onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="download">
             App updates
-          </Hero>
+          </Titled>
         </View>
 
         <Card pad={18} style={{ gap: 4 }}>

@@ -247,3 +247,45 @@ export function Flag({ size = 96 }: { size?: number }) {
     </View>
   );
 }
+
+const GLYPHS = {
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  backup: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 17v-6M9 13l3-3 3 3',
+  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  chart: 'M4 19V9M10 19V5M16 19v-7M21 19H3',
+  clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
+  target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  moon: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
+  bolt: 'M13 3L5 13h6l-1 8 8-11h-6z',
+  shield: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',
+  dumbbell: 'M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12',
+  food: 'M5 3v8a2 2 0 0 0 2 2v8M9 3v6M3 3v6M17 3c-2 2-2 8 0 10v8',
+  drop: 'M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z',
+  bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4',
+  walk: 'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 8l-2 5 3 2 1 6M11 8l4 2 3 1M9 13l-3 6',
+} as const;
+export type GlyphName = keyof typeof GLYPHS;
+export const hasGlyph = (n: string): n is GlyphName => n in GLYPHS;
+
+/** A small line icon. */
+export function Glyph({ name, size = 22, tint = color.yellow }: { name: GlyphName; size?: number; tint?: string }) {
+  return (
+    <View {...hide}>
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d={GLYPHS[name]} stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+/** A rounded dark tile with a glyph: the icon used on rows and next to screen titles. */
+export function GlyphTile({ name, size = 40 }: { name: GlyphName; size?: number }) {
+  return (
+    <View {...hide} style={{ width: size, height: size, borderRadius: size * 0.36, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Glyph name={name} size={size * 0.55} />
+    </View>
+  );
+}

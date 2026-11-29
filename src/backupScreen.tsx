@@ -5,7 +5,7 @@ import { ScrollView, Share, TextInput, View } from 'react-native';
 import { applyBackup, backupText, parseBackup, type Parsed } from './backup';
 import { dateText } from './goalCore';
 import { color, font } from './theme';
-import { Button, Card, Hero, LinkButton, T, topInset } from './ui';
+import { Button, Card, Hero, LinkButton, T, topInset, Titled } from './ui';
 
 const input = { minHeight: 120, borderRadius: 16, backgroundColor: color.surface2, color: color.text, fontFamily: font.body, fontSize: 14, padding: 14, textAlignVertical: 'top' } as const;
 
@@ -48,9 +48,9 @@ export function BackupScreen({ onBack }: { onBack: () => void }) {
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }} keyboardShouldPersistTaps="handled">
         <View>
           <LinkButton label="‹ Settings" onPress={onBack} />
-          <Hero size={34} tint={color.text}>
+          <Titled size={34} art="backup">
             Backup and restore
-          </Hero>
+          </Titled>
         </View>
 
         {done ? (
