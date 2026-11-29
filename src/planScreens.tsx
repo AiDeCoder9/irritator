@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Dumbbell } from './viz';
-import { AVOID_LABEL, defaultInput, type Avoid, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, type PlanGoal, type PlanInput, loadPlan, makePlan, savePlan, scheduleOf, sessionsFor, type Saved } from './plan';
+import { ABS_LABEL, applyTrouble, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chip, LinkButton, T, Titled, topInset } from './ui';
@@ -11,6 +11,8 @@ import { DAY_NAMES } from './phase';
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const MINUTES = [30, 45, 60, 90, 120, 150, 180];
+const fmt = (m: number) => (m >= 90 ? `${m / 60 === Math.round(m / 60) ? m / 60 : (m / 60).toFixed(1)} h` : `${m}`);
 
 function Option({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
@@ -46,18 +48,23 @@ export type PlanApi = ReturnType<typeof usePlan>;
 export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; ctx: PlanContext; onBack: () => void; onDone: () => void }) {
   const prev = api.saved?.input;
   const [experience, setExperience] = useState<Experience>(prev?.experience ?? 'new');
-  const [days, setDays] = useState<number>(prev?.days ?? Math.max(2, Math.min(6, ctx.scheduled || 3)));
+  const [trainDays, setTrainDays] = useState<number[]>(prev?.trainDays ?? defaultDays(ctx.scheduled));
   const [equipment, setEquipment] = useState<Equipment>(prev?.equipment ?? 'gym');
-  const [minutes, setMinutes] = useState<20 | 40 | 60>(prev?.minutes ?? 40);
+  const [minutes, setMinutes] = useState<number>(prev?.minutes ?? 45);
+  const [split, setSplit] = useState<SplitStyle>(prev?.split ?? 'auto');
+  const [abs, setAbs] = useState<AbsMode>(prev?.abs ?? 'off');
+  const [flex, setFlex] = useState<FlexMode>(prev?.flex ?? 'finisher');
+  const [small, setSmall] = useState<boolean>(prev?.small ?? false);
   const [avoid, setAvoid] = useState<Avoid[]>(prev?.avoid ?? []);
 
   const toggle = (a: Avoid) => setAvoid((x) => (x.includes(a) ? x.filter((y) => y !== a) : [...x, a]));
+  const toggleDay = (d: number) => setTrainDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
   const make = () => {
-    const input: PlanInput = { goal: ctx.goal, experience, days, equipment, minutes, avoid, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
-    api.change((cur) => ({ input, plan: makePlan(input), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null }));
+    if (!trainDays.length) return;
+    const input: PlanInput = { ...defaultInput, ...prev, goal: ctx.goal, experience, trainDays, equipment, minutes, split, abs, flex, small, avoid, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
+    api.change((cur) => ({ input, tune: noTune, plan: makePlan(input), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null }));
     onDone();
   };
-  const cap = sessionsFor({ ...defaultInput, experience, days });
 
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -75,6 +82,59 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
         )}
 
         <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Which days do you train? The rest are your rest days.</T>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {ORDER.map((d) => (
+              <Chip key={d} label={LETTERS[d]} a11y={DAY_NAMES[d]} on={trainDays.includes(d)} onPress={() => toggleDay(d)} />
+            ))}
+          </View>
+          {!trainDays.length ? <T size={14} tint={color.yellow}>Pick at least one day.</T> : null}
+          {experience === 'new' && trainDays.length > 5 ? <T size={14} tint={color.yellow}>That is a lot for someone new. Keep some sessions light.</T> : null}
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Minutes per session</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {MINUTES.slice(0, 4).map((m) => (
+              <Chip key={m} label={fmt(m)} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {MINUTES.slice(4).map((m) => (
+              <Chip key={m} label={fmt(m)} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
+            ))}
+          </View>
+          {minutes > 90 ? <T size={14} tint={color.text2}>Long sessions get more exercises for every muscle.</T> : null}
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>How do you split your training?</T>
+          {(Object.keys(SPLIT_LABEL) as SplitStyle[]).map((k) => (
+            <Option key={k} label={SPLIT_LABEL[k]} on={split === k} onPress={() => setSplit(k)} />
+          ))}
+          <T size={14} tint={color.text2}>You can still change any single day on the plan.</T>
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Abs</T>
+          {(Object.keys(ABS_LABEL) as AbsMode[]).map((k) => (
+            <Option key={k} label={ABS_LABEL[k]} on={abs === k} onPress={() => setAbs(k)} />
+          ))}
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Flexibility and mobility</T>
+          {(Object.keys(FLEX_LABEL) as FlexMode[]).map((k) => (
+            <Option key={k} label={FLEX_LABEL[k]} on={flex === k} onPress={() => setFlex(k)} />
+          ))}
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Small muscles</T>
+          <Option label="Train forearms, calves, traps and rear shoulders" on={small} onPress={() => setSmall((v) => !v)} />
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
           <T size={14} weight="semibold" tint={color.text2}>How much have you trained?</T>
           {(Object.keys(EXPERIENCE_LABEL) as Experience[]).map((e) => (
             <Option key={e} label={EXPERIENCE_LABEL[e]} on={experience === e} onPress={() => setExperience(e)} />
@@ -82,29 +142,10 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
         </Card>
 
         <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Days a week you can really train</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {[2, 3, 4, 5, 6].map((n) => (
-              <Chip key={n} label={String(n)} a11y={`${n} days`} on={days === n} onPress={() => setDays(n)} />
-            ))}
-          </View>
-          {cap < days ? <T size={14} tint={color.yellow}>{`For your level the plan uses ${cap} days.`}</T> : null}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
           <T size={14} weight="semibold" tint={color.text2}>What do you have?</T>
           {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((e) => (
             <Option key={e} label={EQUIPMENT_LABEL[e]} on={equipment === e} onPress={() => setEquipment(e)} />
           ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Minutes per session</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {([20, 40, 60] as const).map((m) => (
-              <Chip key={m} label={`${m}`} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
-            ))}
-          </View>
         </Card>
 
         <Card pad={18} style={{ gap: 10 }}>
@@ -120,17 +161,61 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
   );
 }
 
+function defaultDays(scheduled: number): number[] {
+  const n = Math.max(2, Math.min(6, scheduled || 3));
+  return ({ 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] } as Record<number, number[]>)[n];
+}
+
+const TROUBLES: { id: Trouble; label: string }[] = [
+  { id: 'time', label: 'I do not have the time' },
+  { id: 'tired', label: 'I am tired or sore' },
+  { id: 'bored', label: 'I am bored of these exercises' },
+  { id: 'hurts', label: 'Something hurts' },
+  { id: 'easy', label: 'It is too easy' },
+];
+
 export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void }) {
   const saved = api.saved;
   const [open, setOpen] = useState<number | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const [trouble, setTrouble] = useState(false);
+  const [hurt, setHurt] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
   if (!saved) return null;
-  const { plan } = saved;
+  const { plan, input, tune } = saved;
   const sched = scheduleOf(plan);
   const same = s.days.every((d, i) => d === sched.days[i]) && s.kinds.every((k, i) => !s.days[i] || k === sched.kinds[i]);
   const today = new Date().getDay();
+  const last = tune.log[tune.log.length - 1];
+
+  /** Saves new answers or tuning, rebuilds, and keeps the alarm schedule in step if the plan was already the schedule. */
+  const commit = (nextInput: PlanInput, nextTune: typeof tune) => {
+    const nextPlan = makePlan(nextInput, nextTune);
+    api.change((cur) => (cur ? { ...cur, input: nextInput, tune: nextTune, plan: nextPlan } : cur));
+    if (saved.appliedAt) {
+      const n = scheduleOf(nextPlan);
+      onApply({ days: n.days, kinds: n.kinds });
+    }
+  };
   const apply = () => {
     onApply({ days: sched.days, kinds: sched.kinds });
     api.change((cur) => (cur ? { ...cur, appliedAt: Date.now() } : cur));
+  };
+  const trouble1 = (why: Trouble, joint?: Avoid) => {
+    const r = applyTrouble(input, tune, why, joint);
+    commit(r.input, r.tune);
+    setMsg(r.text);
+    setTrouble(false);
+    setHurt(false);
+  };
+  const setDay = (d: number, f: Focus | null) => {
+    const days = input.trainDays.filter((x) => x !== d);
+    const overrides = { ...input.overrides };
+    delete overrides[d];
+    if (f == null) commit({ ...input, overrides }, tune);
+    else if (f === 'rest') commit({ ...input, trainDays: days, overrides }, tune);
+    else commit({ ...input, overrides: { ...overrides, [d]: f } }, tune);
+    setPick(null);
   };
 
   return (
@@ -150,15 +235,29 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi;
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
             {ORDER.map((d) => {
               const k = plan.days[d].kind;
+              const f = plan.days[d].focus;
               return (
-                <View key={d} accessible accessibilityLabel={`${DAY_NAMES[d]}: ${k}`} style={{ flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: k === 'rest' ? color.yellowDeep : color.ink, borderWidth: d === today ? 2 : 0, borderColor: color.ink }}>
+                <View key={d} accessible accessibilityLabel={`${DAY_NAMES[d]}: ${plan.days[d].title}`} style={{ flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: k === 'rest' ? color.yellowDeep : color.ink, borderWidth: d === today ? 2 : 0, borderColor: color.ink }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 14, color: k === 'rest' ? color.inkSoft : color.yellow }}>{LETTERS[d]}</Text>
-                  <Text style={{ fontFamily: font.semibold, fontSize: 11, color: k === 'rest' ? color.inkSoft : color.yellow }}>{k === 'rest' ? 'Off' : k === 'run' ? 'Run' : 'Gym'}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: 11, color: k === 'rest' ? color.inkSoft : color.yellow }}>{k === 'rest' ? 'Off' : f === 'run' ? 'Run' : f === 'mobility' ? 'Flex' : 'Gym'}</Text>
                 </View>
               );
             })}
           </View>
         </Card>
+
+        {last ? (
+          <Card pad={16} style={{ gap: 8 }}>
+            <T size={15} weight="bold" tint={color.yellow}>Plan adjusted</T>
+            <T size={15}>{last.text}</T>
+            <LinkButton label="Undo" onPress={() => commit(input, undoTune(tune))} tint={color.yellow} />
+          </Card>
+        ) : null}
+        {msg ? (
+          <Card pad={16}>
+            <T size={15}>{msg}</T>
+          </Card>
+        ) : null}
 
         {plan.why.map((w) => (
           <T key={w} size={15} tint={color.text2}>{w}</T>
@@ -176,8 +275,8 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi;
           const day = plan.days[d];
           const isOpen = open === d || (open == null && d === today && day.kind !== 'rest');
           return (
-            <Pressable key={d} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? -1 : d)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-              <Card pad={18} style={{ gap: 10 }}>
+            <Card key={d} pad={18} style={{ gap: 10 }}>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? -1 : d)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flex: 1 }}>
                     <T size={14} weight="semibold" tint={d === today ? color.yellow : color.text2}>{d === today ? `${DAY_NAMES[d]}, today` : DAY_NAMES[d]}</T>
@@ -185,20 +284,55 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit }: { api: PlanApi;
                   </View>
                   <T size={14} tint={color.text2}>{day.kind === 'rest' ? '' : `${day.minutes} min`}</T>
                 </View>
-                {isOpen
-                  ? day.lines.map((l, i) => (
-                      <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
-                        <View style={{ flex: 1 }}>
-                          <T size={16} weight="semibold">{l.name}</T>
-                        </View>
-                        <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
+              </Pressable>
+              {isOpen
+                ? day.lines.map((l, i) => (
+                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <T size={16} weight="semibold">{l.name}</T>
                       </View>
-                    ))
-                  : null}
-              </Card>
-            </Pressable>
+                      <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
+                    </View>
+                  ))
+                : null}
+              {isOpen ? <LinkButton label={pick === d ? 'Close' : 'Change this day'} onPress={() => setPick(pick === d ? null : d)} tint={color.yellow} /> : null}
+              {isOpen && pick === d ? (
+                <View style={{ gap: 8 }}>
+                  {FOCUS_CHOICES.map((f) => (
+                    <Option key={f} label={FOCUS_LABEL[f]} on={f === 'rest' ? day.kind === 'rest' : input.overrides[d] === f} onPress={() => setDay(d, f)} />
+                  ))}
+                  {input.overrides[d] ? <LinkButton label="Back to the automatic plan for this day" onPress={() => setDay(d, null)} /> : null}
+                </View>
+              ) : null}
+            </Card>
           );
         })}
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>How is this plan feeling?</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Chip label="Too much" a11y="Too much" on={tune.feedback === 'much'} onPress={() => trouble1('tired')} />
+            <Chip label="Just right" a11y="Just right" on={tune.feedback === 'right'} onPress={() => { commit(input, { ...tune, feedback: 'right' }); setMsg('Good. I will keep it as it is.'); }} />
+            <Chip label="Too easy" a11y="Too easy" on={tune.feedback === 'easy'} onPress={() => trouble1('easy')} />
+          </View>
+          <T size={14} tint={color.text2}>The plan also checks your last two weeks and eases off or moves a day you keep missing. You can undo it.</T>
+          <LinkButton label={trouble ? 'Close' : "This plan doesn't work for me"} onPress={() => { setTrouble((v) => !v); setHurt(false); }} tint={color.yellow} />
+          {trouble ? (
+            <View style={{ gap: 8 }}>
+              {TROUBLES.map((t) => (
+                <Option key={t.id} label={t.label} on={t.id === 'hurts' && hurt} onPress={() => (t.id === 'hurts' ? setHurt(true) : trouble1(t.id))} />
+              ))}
+              {hurt ? (
+                <View style={{ gap: 8 }}>
+                  <T size={14} tint={color.text2}>Where?</T>
+                  {(Object.keys(AVOID_LABEL) as Avoid[]).map((a) => (
+                    <Option key={a} label={AVOID_LABEL[a]} on={input.avoid.includes(a)} onPress={() => trouble1('hurts', a)} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </Card>
 
         {plan.notes.map((n) => (
           <T key={n} size={13} tint={color.text2}>{n}</T>

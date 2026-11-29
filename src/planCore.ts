@@ -5,15 +5,33 @@ export type Experience = 'new' | 'some' | 'experienced';
 export type Equipment = 'gym' | 'dumbbells' | 'none';
 export type Avoid = 'knees' | 'back' | 'shoulders' | 'wrists';
 export type PlanGoal = 'lose' | 'maintain' | 'build';
+export type SplitStyle = 'auto' | 'full' | 'ul' | 'ppl' | 'bodypart' | 'mix';
+export type AbsMode = 'off' | 'some' | 'every';
+export type FlexMode = 'off' | 'finisher' | 'day';
+
+export type Focus =
+  | 'fullA' | 'fullB' | 'fullC' | 'upper' | 'lower' | 'push' | 'pull' | 'legs'
+  | 'chest' | 'back' | 'shoulders' | 'arms' | 'abs' | 'quads' | 'hamsglutes' | 'shouldersArms'
+  | 'run' | 'mobility' | 'rest';
 
 export type PlanInput = {
   goal: PlanGoal;
   experience: Experience;
-  days: number; // sessions a week the person can really do, 2 to 6
+  /** Weekdays the person trains, Date.getDay() style (0 = Sunday). They choose; the plan never moves them on its own except through tune. */
+  trainDays: number[];
   equipment: Equipment;
-  minutes: 20 | 40 | 60;
+  /** Minutes per session, 20 to 180. */
+  minutes: number;
+  split: SplitStyle;
+  abs: AbsMode;
+  flex: FlexMode;
+  /** Forearms, calves, traps and rear shoulders get their own work. */
+  small: boolean;
   avoid: Avoid[];
-  /** From the health and age answers. */
+  /** The person's own choice for single weekdays. Wins over the split. */
+  overrides: Partial<Record<number, Focus>>;
+  /** Rotates which exercise is picked when the person asks for something different. */
+  shuffle: number;
   minor: boolean;
   heart: boolean;
   /** Eating-disorder answer: the plan never talks about weight. */
@@ -21,86 +39,228 @@ export type PlanInput = {
 };
 
 export type Line = { name: string; dose: string };
-export type DayPlan = { weekday: number; kind: Kind | 'rest'; title: string; minutes: number; lines: Line[] };
-export type Plan = {
-  days: DayPlan[]; // always seven, Sunday first like Date.getDay()
-  sessions: number;
-  headline: string;
-  why: string[];
-  notes: string[];
+export type DayPlan = { weekday: number; kind: Kind | 'rest'; focus: Focus; title: string; minutes: number; lines: Line[] };
+export type Plan = { days: DayPlan[]; sessions: number; headline: string; why: string[]; notes: string[] };
+
+/** Small automatic changes made after looking at how the weeks went. Level 0 is the plan as asked. */
+export type Tune = {
+  level: number; // -3 to +2
+  moved: Record<number, number>; // weekday you kept missing -> weekday it moved to
+  feedback: 'much' | 'right' | 'easy' | null;
+  checkedOn: string | null;
+  log: { at: number; text: string; prevLevel: number; prevMoved: Record<number, number> }[];
+};
+export const noTune: Tune = { level: 0, moved: {}, feedback: null, checkedOn: null, log: [] };
+
+export const defaultInput: PlanInput = {
+  goal: 'maintain', experience: 'new', trainDays: [1, 3, 5], equipment: 'gym', minutes: 45, split: 'auto', abs: 'off', flex: 'off',
+  small: false, avoid: [], overrides: {}, shuffle: 0, minor: false, heart: false, hideWeight: false,
 };
 
-export const defaultInput: PlanInput = { goal: 'maintain', experience: 'new', days: 3, equipment: 'gym', minutes: 40, avoid: [], minor: false, heart: false, hideWeight: false };
+/* ---------- exercise library ---------- */
 
-const MAX_DAYS: Record<Experience, number> = { new: 4, some: 5, experienced: 6 };
-/** Weekdays (Date.getDay, Sunday 0) for each number of sessions, spread so hard days are rarely back to back. */
-const PATTERN: Record<number, number[]> = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
+type Group = 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'biceps' | 'triceps' | 'forearms' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'obliques' | 'lowerBack' | 'traps';
+type Ex = { name: string; group: Group; eq: Equipment[]; avoid?: Avoid[]; hold?: boolean };
+const ALL: Equipment[] = ['gym', 'dumbbells', 'none'];
+const GD: Equipment[] = ['gym', 'dumbbells'];
+const G: Equipment[] = ['gym'];
+const D: Equipment[] = ['dumbbells'];
+const N: Equipment[] = ['none'];
 
-type Slot = 'squat' | 'hinge' | 'push' | 'pull' | 'press' | 'lunge' | 'glute' | 'core' | 'arms' | 'carry' | 'side';
-type Pick = { name: string; hold?: boolean };
+const LIB: Ex[] = [
+  // chest
+  { name: 'Bench press', group: 'chest', eq: G, avoid: ['shoulders'] },
+  { name: 'Machine chest press', group: 'chest', eq: G },
+  { name: 'Incline dumbbell press', group: 'chest', eq: GD, avoid: ['shoulders'] },
+  { name: 'Dumbbell floor press', group: 'chest', eq: GD },
+  { name: 'Dumbbell or cable fly', group: 'chest', eq: GD, avoid: ['shoulders'] },
+  { name: 'Push-ups', group: 'chest', eq: ALL, avoid: ['wrists'] },
+  { name: 'Push-ups on fists or handles', group: 'chest', eq: ALL },
+  { name: 'Incline push-up', group: 'chest', eq: ALL, avoid: ['wrists'] },
+  { name: 'Decline push-up', group: 'chest', eq: N, avoid: ['shoulders', 'wrists'] },
+  // back
+  { name: 'Seated cable row', group: 'back', eq: G },
+  { name: 'Lat pulldown', group: 'back', eq: G },
+  { name: 'Pull-ups or assisted pull-ups', group: 'back', eq: G, avoid: ['shoulders'] },
+  { name: 'One-arm dumbbell row', group: 'back', eq: GD, avoid: ['back'] },
+  { name: 'Chest-supported row', group: 'back', eq: GD },
+  { name: 'T-bar or barbell row', group: 'back', eq: G, avoid: ['back'] },
+  { name: 'Backpack or towel row', group: 'back', eq: N },
+  { name: 'Prone Y raise', group: 'back', eq: ALL },
+  // shoulders
+  { name: 'Dumbbell shoulder press', group: 'shoulders', eq: GD, avoid: ['shoulders'] },
+  { name: 'Lateral raise, light', group: 'shoulders', eq: GD },
+  { name: 'Arnold press', group: 'shoulders', eq: GD, avoid: ['shoulders'] },
+  { name: 'Front raise, light', group: 'shoulders', eq: GD, avoid: ['shoulders'] },
+  { name: 'Pike push-up', group: 'shoulders', eq: N, avoid: ['shoulders', 'wrists'] },
+  { name: 'Wall slides', group: 'shoulders', eq: ALL },
+  // rear shoulders
+  { name: 'Reverse fly', group: 'rearDelts', eq: GD },
+  { name: 'Face pull', group: 'rearDelts', eq: G },
+  { name: 'Prone T raise', group: 'rearDelts', eq: ALL },
+  // biceps
+  { name: 'Biceps curl', group: 'biceps', eq: GD },
+  { name: 'Hammer curl', group: 'biceps', eq: GD },
+  { name: 'Cable curl', group: 'biceps', eq: G },
+  { name: 'Chin-up', group: 'biceps', eq: G, avoid: ['shoulders'] },
+  { name: 'Backpack curl', group: 'biceps', eq: ALL },
+  // triceps
+  { name: 'Triceps pushdown', group: 'triceps', eq: G },
+  { name: 'Overhead triceps extension', group: 'triceps', eq: GD, avoid: ['shoulders'] },
+  { name: 'Dumbbell kickback', group: 'triceps', eq: GD },
+  { name: 'Bench dips', group: 'triceps', eq: ALL, avoid: ['shoulders', 'wrists'] },
+  { name: 'Close-grip push-up', group: 'triceps', eq: N, avoid: ['wrists'] },
+  { name: 'Table triceps press, hands on a table', group: 'triceps', eq: ALL },
+  // forearms
+  { name: 'Wrist curl', group: 'forearms', eq: GD, avoid: ['wrists'] },
+  { name: 'Reverse wrist curl', group: 'forearms', eq: GD, avoid: ['wrists'] },
+  { name: 'Reverse curl', group: 'forearms', eq: GD },
+  { name: 'Dead hang', group: 'forearms', eq: G, hold: true, avoid: ['shoulders'] },
+  { name: 'Farmer carry, 30 seconds', group: 'forearms', eq: GD, hold: true },
+  { name: 'Towel squeeze, rolled towel', group: 'forearms', eq: ALL, hold: true },
+  // quads
+  { name: 'Goblet squat', group: 'quads', eq: GD, avoid: ['knees'] },
+  { name: 'Leg press', group: 'quads', eq: G, avoid: ['knees'] },
+  { name: 'Leg extension', group: 'quads', eq: G, avoid: ['knees'] },
+  { name: 'Bodyweight squat', group: 'quads', eq: N, avoid: ['knees'] },
+  { name: 'Split squat', group: 'quads', eq: ALL, avoid: ['knees'] },
+  { name: 'Step-up to a low step', group: 'quads', eq: ALL, avoid: ['knees'] },
+  { name: 'Box squat to a high box', group: 'quads', eq: ALL },
+  { name: 'Sit to stand from a chair', group: 'quads', eq: ALL },
+  { name: 'Wall sit', group: 'quads', eq: N, hold: true, avoid: ['knees'] },
+  // hamstrings
+  { name: 'Romanian deadlift', group: 'hamstrings', eq: G, avoid: ['back'] },
+  { name: 'Dumbbell Romanian deadlift', group: 'hamstrings', eq: D, avoid: ['back'] },
+  { name: 'Leg curl', group: 'hamstrings', eq: G },
+  { name: 'Hip hinge, hands behind head', group: 'hamstrings', eq: N, avoid: ['back'] },
+  { name: 'Single-leg glute bridge', group: 'hamstrings', eq: ALL },
+  // glutes
+  { name: 'Hip thrust', group: 'glutes', eq: G },
+  { name: 'Dumbbell glute bridge', group: 'glutes', eq: D },
+  { name: 'Glute bridge', group: 'glutes', eq: ALL },
+  { name: 'Cable kickback', group: 'glutes', eq: G },
+  { name: 'Donkey kick', group: 'glutes', eq: ALL },
+  // calves
+  { name: 'Standing calf raise', group: 'calves', eq: ALL },
+  { name: 'Seated calf raise', group: 'calves', eq: G },
+  { name: 'Single-leg calf raise', group: 'calves', eq: ALL },
+  // abs
+  { name: 'Plank', group: 'abs', eq: ALL, hold: true, avoid: ['wrists'] },
+  { name: 'Forearm plank', group: 'abs', eq: ALL, hold: true },
+  { name: 'Dead bug', group: 'abs', eq: ALL },
+  { name: 'Crunch', group: 'abs', eq: ALL, avoid: ['back'] },
+  { name: 'Reverse crunch', group: 'abs', eq: ALL },
+  { name: 'Hanging knee raise', group: 'abs', eq: G, avoid: ['shoulders'] },
+  { name: 'Cable crunch', group: 'abs', eq: G },
+  { name: 'Bicycle crunch', group: 'abs', eq: ALL },
+  { name: 'Hollow hold', group: 'abs', eq: ALL, hold: true, avoid: ['back'] },
+  { name: 'Ab wheel rollout', group: 'abs', eq: G, avoid: ['back', 'shoulders', 'wrists'] },
+  // obliques
+  { name: 'Forearm side plank', group: 'obliques', eq: ALL, hold: true },
+  { name: 'Russian twist', group: 'obliques', eq: ALL, avoid: ['back'] },
+  { name: 'Cable woodchop', group: 'obliques', eq: G },
+  { name: 'Suitcase carry, 30 seconds', group: 'obliques', eq: GD, hold: true },
+  // lower back
+  { name: 'Bird dog', group: 'lowerBack', eq: ALL },
+  { name: 'Superman hold', group: 'lowerBack', eq: ALL, hold: true, avoid: ['back'] },
+  { name: 'Back extension', group: 'lowerBack', eq: G, avoid: ['back'] },
+  // traps
+  { name: 'Dumbbell shrug', group: 'traps', eq: GD },
+  { name: 'Backpack shrug', group: 'traps', eq: ALL },
+  { name: 'Farmer carry, heavy, 30 seconds', group: 'traps', eq: GD, hold: true },
+];
 
-/** One exercise per slot, by equipment, with a swap for each joint the person wants to protect. */
-function pick(slot: Slot, eq: Equipment, avoid: Avoid[]): Pick {
-  const has = (a: Avoid) => avoid.includes(a);
-  switch (slot) {
-    case 'squat':
-      if (has('knees')) return { name: eq === 'none' ? 'Sit to stand from a chair' : 'Box squat to a high box' };
-      return { name: eq === 'gym' ? 'Goblet squat or leg press' : eq === 'dumbbells' ? 'Goblet squat' : 'Bodyweight squat' };
-    case 'hinge':
-      if (has('back')) return { name: 'Glute bridge' };
-      return { name: eq === 'gym' ? 'Romanian deadlift' : eq === 'dumbbells' ? 'Dumbbell Romanian deadlift' : 'Hip hinge, hands behind head' };
-    case 'push':
-      if (has('wrists')) return { name: eq === 'none' ? 'Push-ups on fists or handles' : eq === 'gym' ? 'Machine chest press' : 'Dumbbell floor press' };
-      if (has('shoulders')) return { name: eq === 'none' ? 'Incline push-up' : 'Floor press, elbows tucked' };
-      return { name: eq === 'gym' ? 'Bench press or machine chest press' : eq === 'dumbbells' ? 'Dumbbell floor press' : 'Push-ups, knees down if needed' };
-    case 'pull':
-      if (has('back')) return { name: eq === 'gym' ? 'Chest-supported row' : eq === 'dumbbells' ? 'Chest-supported dumbbell row' : 'Prone Y raise', hold: false };
-      return { name: eq === 'gym' ? 'Seated cable row or lat pulldown' : eq === 'dumbbells' ? 'One-arm dumbbell row' : 'Backpack or towel row' };
-    case 'press':
-      if (has('shoulders')) return { name: eq === 'none' ? 'Wall slides' : 'Lateral raise, light' };
-      return { name: eq === 'none' ? 'Pike push-up' : 'Dumbbell shoulder press' };
-    case 'lunge':
-      if (has('knees')) return { name: 'Glute bridge, one leg' };
-      return { name: eq === 'dumbbells' ? 'Split squat with dumbbells' : 'Split squat' };
-    case 'glute':
-      return { name: eq === 'gym' ? 'Hip thrust' : eq === 'dumbbells' ? 'Dumbbell glute bridge' : 'Glute bridge' };
-    case 'core':
-      if (has('back')) return { name: 'Dead bug' };
-      return { name: has('wrists') ? 'Forearm plank' : 'Plank', hold: true };
-    case 'side':
-      return { name: 'Side plank', hold: true };
-    case 'arms':
-      return { name: eq === 'gym' ? 'Biceps curl and triceps pushdown' : eq === 'dumbbells' ? 'Biceps curl and triceps extension' : 'Backpack curl' };
-    case 'carry':
-      return { name: eq === 'none' ? 'Backpack carry, 30 seconds' : 'Farmer carry, 30 seconds', hold: true };
+/** Stretches. Each is held about 30 seconds a side. */
+const STRETCH: Record<'upper' | 'lower' | 'both', { name: string; avoid?: Avoid[] }[]> = {
+  upper: [
+    { name: 'Doorway chest stretch' }, { name: 'Cross-body shoulder stretch' }, { name: 'Overhead triceps stretch' },
+    { name: 'Lat stretch, hands on a wall' }, { name: 'Forearm and wrist stretch', avoid: ['wrists'] }, { name: 'Thread the needle' },
+  ],
+  lower: [
+    { name: 'Hip flexor stretch', avoid: ['knees'] }, { name: 'Standing hamstring stretch' }, { name: 'Quad stretch' },
+    { name: 'Calf stretch against a wall' }, { name: 'Figure-four glute stretch' }, { name: 'Seated butterfly stretch' },
+  ],
+  both: [
+    { name: "Child's pose" }, { name: 'Cat-cow' }, { name: 'Hip flexor stretch', avoid: ['knees'] }, { name: 'Standing hamstring stretch' },
+    { name: 'Doorway chest stretch' }, { name: 'Thread the needle' }, { name: 'Figure-four glute stretch' }, { name: 'Cross-body shoulder stretch' },
+    { name: 'Calf stretch against a wall' }, { name: 'Seated spinal twist' },
+  ],
+};
+
+/* ---------- focus definitions ---------- */
+
+const GROUPS: Record<Exclude<Focus, 'run' | 'mobility' | 'rest'>, Group[]> = {
+  fullA: ['quads', 'chest', 'back', 'hamstrings', 'shoulders', 'abs', 'biceps', 'triceps'],
+  fullB: ['glutes', 'back', 'chest', 'quads', 'biceps', 'triceps', 'shoulders', 'abs'],
+  fullC: ['hamstrings', 'shoulders', 'back', 'quads', 'chest', 'abs', 'glutes', 'biceps'],
+  upper: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'rearDelts', 'abs'],
+  lower: ['quads', 'hamstrings', 'glutes', 'calves', 'abs', 'obliques', 'lowerBack'],
+  push: ['chest', 'shoulders', 'triceps', 'chest', 'shoulders', 'triceps'],
+  pull: ['back', 'rearDelts', 'biceps', 'back', 'traps', 'forearms'],
+  legs: ['quads', 'hamstrings', 'glutes', 'calves', 'quads', 'hamstrings'],
+  chest: ['chest', 'chest', 'chest', 'chest', 'chest', 'triceps'],
+  back: ['back', 'back', 'back', 'rearDelts', 'back', 'lowerBack'],
+  shoulders: ['shoulders', 'shoulders', 'rearDelts', 'shoulders', 'rearDelts', 'traps'],
+  arms: ['biceps', 'triceps', 'biceps', 'triceps', 'forearms', 'forearms'],
+  abs: ['abs', 'obliques', 'abs', 'obliques', 'lowerBack', 'abs'],
+  quads: ['quads', 'quads', 'quads', 'calves', 'quads', 'calves'],
+  hamsglutes: ['hamstrings', 'glutes', 'hamstrings', 'glutes', 'calves', 'lowerBack'],
+  shouldersArms: ['shoulders', 'shoulders', 'rearDelts', 'biceps', 'triceps', 'forearms'],
+};
+/** Extra groups for "every muscle": added from the fifth exercise on. */
+const SMALL: Partial<Record<Focus, Group[]>> = {
+  fullA: ['forearms', 'calves'], fullB: ['rearDelts', 'calves'], fullC: ['traps', 'forearms'],
+  upper: ['forearms', 'traps'], lower: ['lowerBack'], push: ['rearDelts'], pull: [], legs: ['lowerBack'],
+  chest: ['forearms'], back: ['forearms', 'traps'], shoulders: ['forearms'], arms: [], abs: [], quads: ['lowerBack'], hamsglutes: [], shouldersArms: ['traps', 'calves'],
+};
+
+export const FOCUS_LABEL: Record<Focus, string> = {
+  fullA: 'Full body A', fullB: 'Full body B', fullC: 'Full body C', upper: 'Upper body', lower: 'Lower body', push: 'Push', pull: 'Pull', legs: 'Legs',
+  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms and forearms', abs: 'Abs and core', quads: 'Quads and calves', hamsglutes: 'Hamstrings and glutes',
+  shouldersArms: 'Shoulders and arms', run: 'Run', mobility: 'Flexibility', rest: 'Rest',
+};
+/** Focus choices the person can give a single day. */
+export const FOCUS_CHOICES: Focus[] = ['fullA', 'upper', 'lower', 'push', 'pull', 'legs', 'chest', 'back', 'shoulders', 'arms', 'abs', 'quads', 'hamsglutes', 'run', 'mobility', 'rest'];
+
+const BODYPART: Record<number, Focus[]> = {
+  1: ['fullA'], 2: ['fullA', 'fullB'], 3: ['push', 'pull', 'legs'], 4: ['chest', 'back', 'legs', 'shouldersArms'],
+  5: ['chest', 'back', 'shoulders', 'arms', 'legs'], 6: ['chest', 'back', 'shoulders', 'arms', 'legs', 'abs'], 7: ['chest', 'back', 'shoulders', 'arms', 'quads', 'hamsglutes', 'abs'],
+};
+
+export function sequenceFor(split: SplitStyle, n: number): Focus[] {
+  const cyc = (list: Focus[]) => Array.from({ length: n }, (_, i) => list[i % list.length]);
+  if (n < 1) return [];
+  switch (split) {
+    case 'full': return cyc(['fullA', 'fullB', 'fullC']);
+    case 'ul': return n === 1 ? ['fullA'] : cyc(['upper', 'lower']);
+    case 'ppl': return n < 3 ? sequenceFor('auto', n) : cyc(['push', 'pull', 'legs']);
+    case 'bodypart': return BODYPART[Math.min(7, n)];
+    case 'mix': return n === 1 ? ['fullA'] : n === 2 ? ['fullA', 'fullB'] : n === 3 ? ['fullA', 'upper', 'lower'] : ['fullA', ...BODYPART[Math.min(7, n - 1)]];
+    default:
+      if (n <= 3) return (['fullA', 'fullB', 'fullC'] as Focus[]).slice(0, n);
+      if (n === 4) return ['upper', 'lower', 'upper', 'lower'];
+      if (n === 5) return ['push', 'pull', 'legs', 'upper', 'lower'];
+      if (n === 6) return ['push', 'pull', 'legs', 'push', 'pull', 'legs'];
+      return ['push', 'pull', 'legs', 'push', 'pull', 'legs', 'abs'];
   }
 }
 
-type Split = 'fullA' | 'fullB' | 'fullC' | 'upper' | 'lower' | 'push' | 'pull' | 'legs';
-const SLOTS: Record<Split, Slot[]> = {
-  fullA: ['squat', 'push', 'pull', 'hinge', 'core', 'glute', 'arms', 'carry'],
-  fullB: ['lunge', 'press', 'pull', 'glute', 'push', 'core', 'hinge', 'carry'],
-  fullC: ['squat', 'pull', 'push', 'hinge', 'carry', 'core', 'press', 'glute'],
-  upper: ['push', 'pull', 'press', 'arms', 'core', 'carry', 'side', 'glute'],
-  lower: ['squat', 'hinge', 'lunge', 'glute', 'core', 'carry', 'side', 'arms'],
-  push: ['push', 'press', 'arms', 'core', 'side', 'carry', 'glute', 'pull'],
-  pull: ['pull', 'hinge', 'arms', 'core', 'carry', 'side', 'glute', 'push'],
-  legs: ['squat', 'lunge', 'glute', 'hinge', 'core', 'side', 'carry', 'arms'],
-};
-const TITLE: Record<Split, string> = { fullA: 'Full body A', fullB: 'Full body B', fullC: 'Full body C', upper: 'Upper body', lower: 'Lower body', push: 'Push', pull: 'Pull', legs: 'Legs' };
+/* ---------- building ---------- */
 
-function splitsFor(n: number): Split[] {
-  if (n <= 3) return (['fullA', 'fullB', 'fullC'] as Split[]).slice(0, n);
-  if (n === 4) return ['upper', 'lower', 'upper', 'lower'];
-  if (n === 5) return ['push', 'pull', 'legs', 'upper', 'lower'];
-  return ['push', 'pull', 'legs', 'push', 'pull', 'legs'];
+const rank = (wd: number) => (wd + 6) % 7; // Monday first
+const byWeek = (a: number, b: number) => rank(a) - rank(b);
+
+/** Exercises per session from its length. A long session simply gets more. */
+export function countFor(minutes: number): number {
+  return Math.max(4, Math.min(22, Math.round(minutes / 8)));
 }
 
-const COUNT: Record<20 | 40 | 60, number> = { 20: 4, 40: 6, 60: 8 };
+const SMALL_GROUPS: Group[] = ['abs', 'obliques', 'calves', 'forearms', 'traps', 'rearDelts', 'lowerBack'];
 
-/** Sets and reps for one exercise. Gentler for new lifters, minors and a heart answer. */
-export function dose(i: PlanInput, hold: boolean): string {
-  if (hold) return i.experience === 'new' || i.heart || i.minor ? '2 × 20–30 seconds' : '3 × 30–45 seconds';
+export function dose(i: PlanInput, ex: { group: Group; hold?: boolean }): string {
+  const soft = i.experience === 'new' || i.heart || i.minor;
+  if (ex.hold) return soft ? '2 × 20–30 seconds' : '3 × 30–45 seconds';
+  if (SMALL_GROUPS.includes(ex.group)) return soft ? '2 × 12–15' : '3 × 15–20';
   if (i.heart || i.minor) return '2 × 12–15, easy';
   if (i.experience === 'new') return '2 × 10–12';
   if (i.goal === 'build') return i.experience === 'experienced' ? '4 × 6–10' : '3 × 8–12';
@@ -108,82 +268,331 @@ export function dose(i: PlanInput, hold: boolean): string {
   return '3 × 8–12';
 }
 
+function eligible(group: Group, i: PlanInput): Ex[] {
+  return LIB.filter((e) => e.group === group && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
+}
+
+type Used = Partial<Record<Group, number>>;
+
+function strength(focus: keyof typeof GROUPS, count: number, i: PlanInput, used: Used): Line[] {
+  const base = GROUPS[focus];
+  const extra = i.small ? SMALL[focus] ?? [] : [];
+  const groups = extra.length && base.length > 4 ? [...base.slice(0, 4), ...extra, ...base.slice(4)] : [...base, ...extra];
+  const lines: Line[] = [];
+  const seen = new Set<string>();
+  for (let round = 0; round < count * 3 && lines.length < count; round++) {
+    const g = groups[round % groups.length];
+    const list = eligible(g, i);
+    for (let k = 0; k < list.length; k++) {
+      const c = list[((used[g] ?? 0) + i.shuffle + k) % list.length];
+      if (seen.has(c.name)) continue;
+      seen.add(c.name);
+      used[g] = (used[g] ?? 0) + k + 1;
+      lines.push({ name: c.name, dose: dose(i, c) });
+      break;
+    }
+    if (round >= groups.length * 4) break;
+  }
+  // A narrow day with joints to protect can run short. Fill it with core and calf work so it is never a thin session.
+  for (const g of ['abs', 'obliques', 'calves', 'lowerBack'] as Group[]) {
+    if (lines.length >= Math.min(count, 4)) break;
+    const c = eligible(g, i).find((e) => !seen.has(e.name));
+    if (c) {
+      seen.add(c.name);
+      lines.push({ name: c.name, dose: dose(i, c) });
+    }
+  }
+  return lines;
+}
+
+function absBlock(count: number, i: PlanInput, used: Used, skip: Set<string>): Line[] {
+  const out: Line[] = [];
+  const groups: Group[] = ['abs', 'obliques', 'abs'];
+  for (let r = 0; r < groups.length && out.length < count; r++) {
+    const list = eligible(groups[r], i);
+    for (let k = 0; k < list.length; k++) {
+      const c = list[((used[groups[r]] ?? 0) + i.shuffle + k) % list.length];
+      if (skip.has(c.name) || out.some((l) => l.name === c.name)) continue;
+      used[groups[r]] = (used[groups[r]] ?? 0) + k + 1;
+      out.push({ name: c.name, dose: dose(i, c) });
+      break;
+    }
+  }
+  return out;
+}
+
+const UPPER_F: Focus[] = ['upper', 'push', 'pull', 'chest', 'back', 'shoulders', 'arms', 'shouldersArms'];
+const LOWER_F: Focus[] = ['lower', 'legs', 'quads', 'hamsglutes', 'run'];
+
+function stretches(side: 'upper' | 'lower' | 'both', count: number, i: PlanInput): Line[] {
+  const list = STRETCH[side].filter((s) => !(s.avoid ?? []).some((a) => i.avoid.includes(a)));
+  return list.slice(0, count).map((s) => ({ name: s.name, dose: '2 × 30 seconds' }));
+}
+
 function runLines(i: PlanInput): Line[] {
   if (i.experience === 'new') {
     const n = Math.max(4, Math.min(10, Math.round(i.minutes / 3)));
     return [{ name: 'Walk 2 minutes, jog 1 minute', dose: `repeat ${n} times` }, { name: 'Easy walk to cool down', dose: '5 minutes' }];
   }
-  const lines: Line[] = [{ name: 'Easy pace, you can still talk', dose: `${i.minutes} minutes` }];
+  const lines: Line[] = [{ name: 'Easy pace, you can still talk', dose: `${Math.min(i.minutes, 90)} minutes` }];
   if (i.experience === 'experienced' && i.minutes >= 40 && !i.heart && !i.minor) lines.push({ name: 'Strides, relaxed and fast', dose: '4 × 20 seconds' });
   return lines;
 }
 
-export function sessionsFor(i: PlanInput): number {
-  return Math.max(2, Math.min(i.days, MAX_DAYS[i.experience], 6));
-}
-
 /** How many of the sessions are runs. Strength is the base for every goal. */
 export function runsFor(i: PlanInput, sessions: number): number {
+  if (i.split === 'bodypart') return 0;
   if (i.hideWeight) return sessions >= 4 ? 1 : 0;
   if (i.goal === 'lose') return sessions >= 5 && i.experience !== 'new' ? 2 : sessions >= 3 ? 1 : 0;
   if (i.goal === 'maintain') return sessions >= 4 ? 1 : 0;
   return 0;
 }
 
-export function makePlan(input: PlanInput): Plan {
-  // The eating-disorder answer removes every weight framing: train for general fitness.
-  const i: PlanInput = input.hideWeight ? { ...input, goal: 'maintain' } : input;
-  const sessions = sessionsFor(i);
-  const weekdays = PATTERN[sessions];
-  const splits = splitsFor(sessions);
-  const runs = runsFor(i, sessions);
-  const days: DayPlan[] = Array.from({ length: 7 }, (_, d) => ({ weekday: d, kind: 'rest' as const, title: 'Rest', minutes: 0, lines: [{ name: 'Walk 20 minutes if you feel like it', dose: 'optional' }] }));
-  const count = COUNT[i.minutes];
-  let strength = 0;
-  weekdays.forEach((wd, idx) => {
-    const fromEnd = sessions - 1 - idx;
-    if (fromEnd < runs) {
-      days[wd] = { weekday: wd, kind: 'run', title: 'Run', minutes: i.minutes, lines: runLines(i) };
-      return;
-    }
-    const sp = splits[strength++ % splits.length];
-    const seen = new Set<string>();
-    const lines: Line[] = [];
-    for (const slot of SLOTS[sp]) {
-      const p = pick(slot, i.equipment, i.avoid);
-      if (seen.has(p.name)) continue;
-      seen.add(p.name);
-      lines.push({ name: p.name, dose: dose(i, !!p.hold) });
-      if (lines.length >= count) break;
-    }
-    if (i.goal === 'lose' && !i.hideWeight) lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
-    days[wd] = { weekday: wd, kind: 'gym', title: TITLE[sp], minutes: i.minutes, lines };
-  });
+/* ---------- tuning ---------- */
 
-  const names = weekdays.map((wd) => days[wd].title.toLowerCase());
+/** The gap, in days, from this weekday to its nearest other training day. */
+function gap(wd: number, days: number[]): number {
+  let best = 7;
+  for (const o of days) if (o !== wd) best = Math.min(best, Math.abs(rank(o) - rank(wd)), 7 - Math.abs(rank(o) - rank(wd)));
+  return best;
+}
+
+/** The person's answers with the automatic changes applied. */
+export function effective(input: PlanInput, tune: Tune = noTune): PlanInput {
+  let days = [...new Set(input.trainDays)].sort(byWeek);
+  for (const [from, to] of Object.entries(tune.moved)) {
+    const f = Number(from);
+    if (days.includes(f) && !days.includes(to)) days = days.map((d) => (d === f ? to : d)).sort(byWeek);
+  }
+  let minutes = input.minutes;
+  let bump = 0;
+  const lv = tune.level;
+  if (lv < 0) {
+    minutes = Math.max(20, Math.round((minutes * (lv === -1 ? 0.8 : lv === -2 ? 0.65 : 0.5)) / 5) * 5);
+    const target = lv === -1 ? days.length : lv === -2 ? Math.max(2, days.length - 1) : Math.min(3, Math.max(2, days.length - 2));
+    while (days.length > target) {
+      const worst = [...days].sort((a, b) => gap(a, days) - gap(b, days) || byWeek(b, a))[0];
+      days = days.filter((d) => d !== worst);
+    }
+  } else if (lv > 0) {
+    minutes = Math.min(180, Math.round((minutes * (1 + 0.12 * lv)) / 5) * 5);
+    bump = lv;
+    if (lv >= 2 && days.length < 6) {
+      const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => !days.includes(d));
+      const best = free.sort((a, b) => gap(b, days) - gap(a, days) || byWeek(a, b))[0];
+      if (best != null && gap(best, days) >= 2) days = [...days, best].sort(byWeek);
+    }
+  }
+  const out: PlanInput = { ...input, trainDays: days, minutes };
+  (out as PlanInput & { bump?: number }).bump = bump;
+  return out;
+}
+
+const emptyDay = (wd: number): DayPlan => ({ weekday: wd, kind: 'rest', focus: 'rest', title: 'Rest', minutes: 0, lines: [{ name: 'Walk 20 minutes if you feel like it', dose: 'optional' }] });
+
+export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
+  // The eating-disorder answer removes every weight framing: train for general fitness.
+  const input: PlanInput = raw.hideWeight ? { ...raw, goal: 'maintain' } : raw;
+  const i = effective(input, tune);
+  const bump = (i as PlanInput & { bump?: number }).bump ?? 0;
+  const count = countFor(i.minutes) + bump;
+  const days: DayPlan[] = Array.from({ length: 7 }, (_, d) => emptyDay(d));
+
+  const over = (wd: number) => i.overrides[wd];
+  const planned = [...i.trainDays].filter((d) => over(d) == null).sort(byWeek);
+  const seq = sequenceFor(i.split, planned.length);
+  const runs = runsFor(i, planned.length);
+  const used: Used = {};
+  const built: { wd: number; focus: Focus }[] = [];
+
+  planned.forEach((wd, idx) => {
+    const fromEnd = planned.length - 1 - idx;
+    built.push({ wd, focus: fromEnd < runs ? 'run' : seq[idx - 0] });
+  });
+  // Runs take the last slots, so the strength sequence runs over the days that are left.
+  const strengthDays = built.filter((b) => b.focus !== 'run');
+  const sseq = sequenceFor(i.split, strengthDays.length);
+  strengthDays.forEach((b, k) => (b.focus = sseq[k]));
+  for (const [k, f] of Object.entries(i.overrides)) {
+    const wd = Number(k);
+    if (f && f !== 'rest') built.push({ wd, focus: f });
+  }
+  built.sort((a, b) => byWeek(a.wd, b.wd));
+
+  // Which strength sessions get an abs block when the person wants "some".
+  const strengthOnly = built.filter((b) => b.focus !== 'run' && b.focus !== 'mobility' && b.focus !== 'abs');
+  const absAt = new Set<number>();
+  if (i.abs === 'every') strengthOnly.forEach((b) => absAt.add(b.wd));
+  if (i.abs === 'some' && strengthOnly.length) {
+    absAt.add(strengthOnly[Math.min(1, strengthOnly.length - 1)].wd);
+    if (strengthOnly.length >= 4) absAt.add(strengthOnly[strengthOnly.length - 1].wd);
+  }
+  const absCount = i.minutes <= 45 ? 2 : 3;
+  const flexCount = i.minutes <= 45 ? 3 : i.minutes <= 90 ? 4 : 5;
+
+  for (const b of built) {
+    const { wd, focus } = b;
+    if (focus === 'run') {
+      const lines = runLines(i);
+      if (i.flex === 'finisher') lines.push(...stretches('lower', 3, i));
+      days[wd] = { weekday: wd, kind: 'run', focus, title: FOCUS_LABEL.run, minutes: i.minutes, lines };
+      continue;
+    }
+    if (focus === 'mobility') {
+      days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL.mobility, minutes: 30, lines: stretches('both', 10, i) };
+      continue;
+    }
+    const lines = strength(focus as keyof typeof GROUPS, count, i, used);
+    if (absAt.has(wd)) {
+      const have = new Set(lines.map((l) => l.name));
+      lines.push(...absBlock(absCount, i, used, have));
+    }
+    if (i.goal === 'lose' && !i.hideWeight && focus !== 'abs') lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
+    if (i.flex === 'finisher') lines.push(...stretches(UPPER_F.includes(focus) ? 'upper' : LOWER_F.includes(focus) ? 'lower' : 'both', flexCount, i));
+    days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
+  }
+
+  // A flexibility day goes on a rest day, best after a leg day.
+  let flexDayNote = false;
+  if (i.flex === 'day') {
+    const rest = days.filter((d) => d.kind === 'rest' && over(d.weekday) == null).map((d) => d.weekday).sort(byWeek);
+    const after = rest.find((d) => ['legs', 'lower', 'quads', 'hamsglutes', 'run'].includes(days[(d + 6) % 7].focus));
+    const wd = after ?? rest.find((d) => days[(d + 6) % 7].kind !== 'rest') ?? rest[0];
+    if (wd != null) days[wd] = { weekday: wd, kind: 'gym', focus: 'mobility', title: FOCUS_LABEL.mobility, minutes: 30, lines: stretches('both', 10, i) };
+    else flexDayNote = true;
+  }
+
+  const trainingDays = days.filter((d) => d.kind !== 'rest');
+  const sessions = trainingDays.length;
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => days[d].kind !== 'rest');
+  const headline = sessions ? `${sessions} day${sessions === 1 ? '' : 's'} a week: ${order.map((d) => days[d].title.toLowerCase()).join(', ')}` : 'No training days chosen';
+
   const why: string[] = [];
-  if (sessions < i.days) why.push(`${sessions} days is plenty for ${i.experience === 'new' ? 'someone starting out' : 'your level'}. More days would cut into recovery.`);
+  if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo that below.');
+  if (i.experience === 'new' && sessions > 5) why.push('That is a lot of days for someone starting out. Keep a day or two light and listen to your body.');
   if (i.goal === 'lose') why.push(runs ? 'Strength keeps your muscle while you lose fat. The run adds steady effort on top.' : 'Strength keeps your muscle while you lose fat. Add walking on rest days.');
   else if (i.goal === 'build') why.push('Heavier sets with enough rest build muscle. Sleep and protein do the rest.');
   else why.push('A balanced week that keeps you strong and fit.');
+  if (i.minutes > 90) why.push('Long sessions: drink and snack during them, and cut a few exercises on a tired day. Quality beats volume.');
   if (!input.hideWeight) why.push('Weight changes come mostly from food. Training protects muscle and fitness. Use Daily targets for calories.');
 
   const notes = ['This is a general plan, not medical advice. Stop if anything hurts, and start lighter than you think.', 'Add a little weight or one rep only when every set feels easy two sessions in a row.'];
   if (i.heart) notes.unshift('You listed a heart condition. Ask your doctor before starting, and keep every session easy.');
   if (i.minor) notes.unshift('Under 18: use light weights and good form, and ask a coach or doctor first.');
   if (i.avoid.length) notes.push(`Moves were swapped to go easier on your ${i.avoid.join(', ')}.`);
+  if (flexDayNote) notes.push('Every day is a training day, so stretching is added at the end of sessions instead.');
 
-  return { days, sessions, headline: `${sessions} days a week: ${names.join(', ')}`, why, notes };
+  return { days, sessions, headline, why, notes };
 }
 
-/** The schedule this plan implies: which weekdays ring the alarm, and whether each is a gym or run day. Index like Date.getDay(). */
+/** The schedule this plan implies. Index like Date.getDay(). */
 export function scheduleOf(plan: Plan): { days: boolean[]; kinds: Kind[] } {
   return { days: plan.days.map((d) => d.kind !== 'rest'), kinds: plan.days.map((d) => (d.kind === 'run' ? 'run' : 'gym')) };
+}
+
+/* ---------- automatic adjustment ---------- */
+
+export type CellLike = { date: string; state: string };
+
+const weekdayOf = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay();
+};
+
+/** Done and missed planned days in the cells, overall and by weekday. Excused and untracked days are ignored. */
+export function adherence(cells: CellLike[]) {
+  const by: Record<number, { done: number; missed: number }> = {};
+  let done = 0;
+  let missed = 0;
+  for (const c of cells) {
+    if (c.state !== 'done' && c.state !== 'skipped' && c.state !== 'empty') continue;
+    const wd = weekdayOf(c.date);
+    by[wd] ??= { done: 0, missed: 0 };
+    if (c.state === 'done') {
+      done++;
+      by[wd].done++;
+    } else {
+      missed++;
+      by[wd].missed++;
+    }
+  }
+  return { done, missed, planned: done + missed, by };
+}
+
+const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Looks at the last two weeks and returns a small change, or null. Runs at most once a day and at most once a week for an actual change. */
+export function autoAdjust(input: PlanInput, tune: Tune, cells: CellLike[], now: number, today: string): { tune: Tune; text: string } | null {
+  if (tune.checkedOn === today) return null;
+  const last = tune.log[tune.log.length - 1];
+  const recent = last && now - last.at < 7 * 86_400_000;
+  const stamp = (t: Tune): Tune => ({ ...t, checkedOn: today });
+  if (recent) return { tune: stamp(tune), text: '' };
+  const a = adherence(cells);
+  if (a.planned < 4) return { tune: stamp(tune), text: '' };
+  const rate = a.done / a.planned;
+  const eff = effective(input, tune);
+  const entry = (text: string, t: Partial<Tune>) => ({ ...tune, ...t, checkedOn: today, log: [...tune.log, { at: now, text, prevLevel: tune.level, prevMoved: tune.moved }].slice(-10) });
+
+  if (rate < 0.5 && tune.level > -3) {
+    const text = `You made ${a.done} of ${a.planned} planned sessions in two weeks, so I made the plan lighter.`;
+    return { tune: entry(text, { level: tune.level - 1, feedback: null }), text };
+  }
+  // One weekday that keeps getting missed while the rest go well: move it.
+  const bad = Object.entries(a.by).find(([wd, v]) => v.missed >= 2 && v.done === 0 && eff.trainDays.includes(Number(wd)));
+  if (bad && rate >= 0.6) {
+    const from = Number(bad[0]);
+    const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => !eff.trainDays.includes(d) && d !== from);
+    const to = free.sort((x, y) => gap(y, eff.trainDays.filter((d) => d !== from)) - gap(x, eff.trainDays.filter((d) => d !== from)) || Math.abs(rank(x) - rank(from)) - Math.abs(rank(y) - rank(from)))[0];
+    if (to != null) {
+      const origin = Object.entries(tune.moved).find(([, v]) => v === from);
+      const key = origin ? Number(origin[0]) : from;
+      const text = `You skipped ${dayName[from]} twice, so training moves to ${dayName[to]}.`;
+      return { tune: entry(text, { moved: { ...tune.moved, [key]: to } }), text };
+    }
+  }
+  if (rate >= 0.9 && a.planned >= 6 && tune.level < 2 && tune.feedback !== 'much') {
+    const text = `You made ${a.done} of ${a.planned} planned sessions, so I made the plan a little harder.`;
+    return { tune: entry(text, { level: tune.level + 1 }), text };
+  }
+  return { tune: stamp(tune), text: '' };
+}
+
+export function undoTune(tune: Tune): Tune {
+  const last = tune.log[tune.log.length - 1];
+  if (!last) return tune;
+  return { ...tune, level: last.prevLevel, moved: last.prevMoved, log: tune.log.slice(0, -1), checkedOn: tune.checkedOn };
+}
+
+/** What a person can say when the plan does not work. Each returns the change to their answers and tune. */
+export type Trouble = 'time' | 'tired' | 'bored' | 'hurts' | 'easy';
+export function applyTrouble(input: PlanInput, tune: Tune, why: Trouble, joint?: Avoid): { input: PlanInput; tune: Tune; text: string } {
+  const lvl = (n: number) => Math.max(-3, Math.min(2, tune.level + n));
+  switch (why) {
+    case 'time': return { input, tune: { ...tune, level: lvl(-1), feedback: 'much' }, text: 'Shorter sessions and fewer days. Add or remove days under Change my answers if you want it your way.' };
+    case 'tired': return { input, tune: { ...tune, level: lvl(-1), feedback: 'much' }, text: 'Lighter week. Sleep and food matter as much as the plan.' };
+    case 'bored': return { input: { ...input, shuffle: input.shuffle + 1 }, tune, text: 'Swapped in different exercises for the same muscles.' };
+    case 'hurts': {
+      const j = joint ?? 'back';
+      return { input: { ...input, avoid: input.avoid.includes(j) ? input.avoid : [...input.avoid, j] }, tune, text: `Swapped moves that load your ${j}. If the pain stays, see a doctor or physio.` };
+    }
+    case 'easy': return { input, tune: { ...tune, level: lvl(1), feedback: 'easy' }, text: 'Made the plan a little harder.' };
+  }
 }
 
 export const EXPERIENCE_LABEL: Record<Experience, string> = { new: 'New to training', some: 'Some experience', experienced: 'Experienced' };
 export const EQUIPMENT_LABEL: Record<Equipment, string> = { gym: 'A full gym', dumbbells: 'Dumbbells at home', none: 'No equipment' };
 export const AVOID_LABEL: Record<Avoid, string> = { knees: 'Knees', back: 'Lower back', shoulders: 'Shoulders', wrists: 'Wrists' };
+export const SPLIT_LABEL: Record<SplitStyle, string> = {
+  auto: 'Let the app choose',
+  full: 'Full body every session',
+  ul: 'Upper body and lower body',
+  ppl: 'Push, pull, legs',
+  bodypart: 'One muscle group a day',
+  mix: 'One full body day, then muscle groups',
+};
+export const ABS_LABEL: Record<AbsMode, string> = { off: 'No extra abs', some: 'Abs on two days', every: 'Abs at the end of every session' };
+export const FLEX_LABEL: Record<FlexMode, string> = { off: 'No stretching, thanks', finisher: 'Stretch at the end of sessions', day: 'A flexibility day on a rest day' };
 
 /** Today's planned workout for a Today card, or null on a rest day. */
 export function todayOf(plan: Plan | null | undefined, now: number): { title: string; minutes: number; lines: string[] } | null {

@@ -56,7 +56,7 @@ import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, 
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen } from './src/progressScreen';
 import { bumpsFor, goalOf, mlText, setWeight, totalOf } from './src/waterCore';
-import { ymd } from './src/progressCore';
+import { lastDays, ymd } from './src/progressCore';
 import { weekReview } from './src/reviewCore';
 import { ReviewScreen } from './src/reviewScreen';
 import { suggestedRestKcal } from './src/food';
@@ -64,7 +64,7 @@ import { goalPlan, goalProblem, goalSkipLine, safetyOf } from './src/goalCore';
 import { BackupScreen } from './src/backupScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
-import { todayOf } from './src/planCore';
+import { autoAdjust, makePlan, scheduleOf, todayOf } from './src/planCore';
 import { StarterScreen, StarterSettingsScreen, useStarter } from './src/starterScreens';
 import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
@@ -187,6 +187,24 @@ export default function App() {
     },
     [update],
   );
+
+  // Once a day, if the training plan is your alarm schedule, look at the last two weeks and ease or move it if it is not working.
+  const planChange = plan.change;
+  const planSaved = plan.saved;
+  const historyLen = state.history.length;
+  useEffect(() => {
+    if (!planSaved || !planSaved.appliedAt) return;
+    const t = Date.now();
+    const r = autoAdjust(planSaved.input, planSaved.tune, lastDays(state.history, state.days, t, 14), t, ymd(t));
+    if (!r || r.tune === planSaved.tune) return;
+    const next = makePlan(planSaved.input, r.tune);
+    planChange((cur) => (cur ? { ...cur, tune: r.tune, plan: next } : cur));
+    if (r.text) {
+      const sc = scheduleOf(next);
+      update({ days: sc.days, kinds: sc.kinds });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planSaved?.appliedAt, historyLen, planChange]);
 
   // Copy the week plan into the water goal bumps, so the notification handler can know today's goal with the app closed.
   const bumps = bumpsFor(state.days, state.kinds);
