@@ -5,7 +5,7 @@ import type { DayPlan } from './plan';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { Button, Card, LinkButton, T, Titled, topInset } from './ui';
-import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, startSession, toggleDone, type Session, type Workouts } from './workout';
+import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -47,6 +47,8 @@ export function WorkoutScreen({ api, day, onBack }: { api: WorkoutApi; day: DayP
   const stored = api.w.sessions[date];
   const [open, setOpen] = useState<number | null>(null);
   const [name, setName] = useState('');
+  // A logged workout opens as a summary. Editing is a deliberate step.
+  const [editing, setEditing] = useState(false);
   const s: Session = stored ?? startSession(date, day);
   const prs = api.w.prs;
 
@@ -64,6 +66,29 @@ export function WorkoutScreen({ api, day, onBack }: { api: WorkoutApi; day: DayP
           <Titled art="dumbbell">Log workout</Titled>
         </View>
 
+        {finished && !editing ? (
+          <>
+            <Card pad={20} style={{ gap: 6 }}>
+              <T size={14} weight="bold" tint={color.ok}>✓ Logged today</T>
+              <T size={22} weight="bold">{s.title}</T>
+              <T size={15} tint={color.text2}>{`${done} of ${s.exercises.length} exercises done`}</T>
+              {s.newPRs.map((p) => <T key={p} size={15} weight="bold" tint={color.yellow}>{`New PR  ${p}`}</T>)}
+            </Card>
+            <Card pad={18} style={{ gap: 10 }}>
+              {s.exercises.map((e, i) => (
+                <View key={e.name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, ...(i ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 } : {}) }}>
+                  <View style={{ flex: 1 }}>
+                    <T size={15} weight="semibold" tint={e.done ? color.text : color.text2}>{e.name}</T>
+                    {!e.planned ? <T size={12} tint={color.text2}>Extra</T> : null}
+                  </View>
+                  <T size={14} weight="bold" tint={e.done ? color.yellow : color.text2}>{e.done ? setsText(e.sets) : 'Skipped'}</T>
+                </View>
+              ))}
+            </Card>
+            <Button label="Edit workout" onPress={() => setEditing(true)} bg={color.surface2} fg={color.text} />
+          </>
+        ) : (
+          <>
         <Card bg={finished ? color.surface : color.yellow} pad={20} style={{ gap: 6 }}>
           <T size={14} weight="bold" tint={finished ? color.ok : color.inkSoft}>{finished ? '✓ Logged today' : s.title}</T>
           <T size={22} weight="bold" tint={finished ? color.text : color.ink}>{`${done} of ${s.exercises.length} exercises done`}</T>
@@ -123,7 +148,10 @@ export function WorkoutScreen({ api, day, onBack }: { api: WorkoutApi; day: DayP
           <Button label="Add exercise" height={52} disabled={!name.trim()} bg={color.surface2} fg={color.text} onPress={() => { save(addExtra(s, name, prs)); setName(''); }} />
         </Card>
 
-        <Button label={finished ? 'Update workout' : 'Finish workout'} disabled={done === 0} onPress={() => api.change((x) => finish(x, s, Date.now()))} />
+        <Button label={finished ? 'Save changes' : 'Finish workout'} disabled={done === 0} onPress={() => { api.change((x) => finish(x, s, Date.now())); setEditing(false); setOpen(null); }} />
+
+          </>
+        )}
 
         {records.length ? (
           <Card pad={18} style={{ gap: 10 }}>

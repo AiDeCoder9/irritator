@@ -92,3 +92,11 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
 }
 
 export const doneCount = (s: Session) => s.exercises.filter((e) => e.done).length;
+
+/** "3 × 40 kg × 8" for equal sets, "40 kg × 8, 42.5 kg × 6" when they differ. */
+export function setsText(sets: SetLog[]): string {
+  if (!sets.length) return '';
+  const one = (x: SetLog) => (x.kg > 0 ? `${x.kg} kg × ${x.reps}` : `${x.reps} reps`);
+  const same = sets.every((x) => x.kg === sets[0].kg && x.reps === sets[0].reps);
+  return same ? `${sets.length} × ${one(sets[0])}` : sets.map(one).join(', ');
+}

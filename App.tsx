@@ -303,7 +303,7 @@ export default function App() {
     };
   }, [visitAt, visitGym, state.gyms, state.gymRadius, state.activeGymId, loggedToday, wChange]);
   const gymNow = (() => {
-    if (!visit) return null;
+    if (!visit || loggedToday) return null;
     const sess = todaySession ?? startSession(todayKey, planToday);
     const t = planToday && planToday.kind !== 'rest' ? planToday : null;
     return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
@@ -748,7 +748,7 @@ export default function App() {
           burned={hd?.activeKcal ?? null}
           water={{ text: `${mlText(totalOf(water.w, now))} of ${mlText(goalOf(water.w, now))}`, pct: (totalOf(water.w, now) / Math.max(1, goalOf(water.w, now))) * 100 }}
           onWater={() => setRoute('water')}
-          train={todayOf(plan.saved?.plan, now)}
+          train={loggedToday ? null : todayOf(plan.saved?.plan, now)}
           onTrain={() => setRoute('train')}
         />
       );
