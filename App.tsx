@@ -65,8 +65,10 @@ import { ReviewScreen } from './src/reviewScreen';
 import { suggestedRestKcal } from './src/food';
 import { goalPlan, goalProblem, goalSkipLine, safetyOf } from './src/goalCore';
 import { BackupScreen } from './src/backupScreen';
+import { PrivacyScreen } from './src/privacyScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
+import { askBackground, syncGeofences } from './src/geofence';
 import { useWorkouts, WorkoutScreen } from './src/workoutScreen';
 import { activeVisit, doneCount, endVisit, startVisit, startSession, syncWithPlan } from './src/workout';
 import { cancelLogReminder, notifyLeftGym, scheduleLogReminder } from './src/workoutNotify';
@@ -76,7 +78,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library';
+type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -195,6 +197,17 @@ export default function App() {
     },
     [update],
   );
+
+  // Notice leaving with the app closed: keep the watched places in step with the saved ones.
+  useEffect(() => {
+    syncGeofences(state).catch(() => {});
+  }, [state.bgLeave, state.home, state.gyms, state.gymRadius]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleBgLeave = () =>
+    run(async () => {
+      if (state.bgLeave) return { bgLeave: false };
+      if (!(await askBackground())) throw new Error('Location must be allowed "All the time". Open the app settings, Permissions, Location, and choose All the time, then try again.');
+      return { bgLeave: true };
+    });
 
   // Once a day, if the training plan is your alarm schedule, look at the last two weeks and ease or move it if it is not working.
   const planChange = plan.change;
@@ -594,6 +607,8 @@ export default function App() {
         <ExerciseLibraryScreen onBack={() => setRoute('settings')} onOpen={(n) => { setExName(n); go('exercise', 'library'); }} />
       ) : route === 'updates' ? (
         <UpdateScreen onBack={() => setRoute('settings')} />
+      ) : route === 'privacy' ? (
+        <PrivacyScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (
         <BackupScreen onBack={() => setRoute('settings')} />
       ) : route === 'starterSettings' ? (
@@ -616,6 +631,8 @@ export default function App() {
           onPlaces={() => go('places', 'settings')}
           onSetup={() => setSetup(true)}
           onBattery={() => run(async () => openBatterySettings())}
+          onBgLeave={toggleBgLeave}
+          onPrivacy={() => setRoute('privacy')}
           onHealth={() => setRoute('health')}
           onSafety={() => setRoute('safety')}
           onStarter={() => setRoute('starterSettings')}

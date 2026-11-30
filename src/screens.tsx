@@ -484,6 +484,8 @@ export function SettingsScreen({
   onSchedule,
   onPlaces,
   onBattery,
+  onBgLeave,
+  onPrivacy,
   onSetup,
   onHealth,
   onSafety,
@@ -498,6 +500,8 @@ export function SettingsScreen({
   onSchedule: () => void;
   onPlaces: () => void;
   onBattery: () => void;
+  onBgLeave?: () => void;
+  onPrivacy?: () => void;
   onSetup: () => void;
   onHealth: () => void;
   onSafety: () => void;
@@ -525,6 +529,7 @@ export function SettingsScreen({
             right={<Chevron />}
             onPress={onPlaces}
           />
+          {onBgLeave ? <Row title="Notice when I leave" sub={s.bgLeave ? 'On, even with the app closed' : 'Off. Works only while the app is open'} right={<Toggle on={s.bgLeave} onPress={onBgLeave} label="Notice when I leave" />} onPress={onBgLeave} /> : null}
           <Row title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
         </Card>
 
@@ -650,6 +655,7 @@ export function SettingsScreen({
         <Card pad={8}>
           <Row first title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
           <Row title="Backup and restore" sub="Keep your streak if you lose this phone" right={<Chevron />} onPress={onBackup} />
+          {onPrivacy ? <Row title="Privacy" sub="What stays on the phone and what is asked for" right={<Chevron />} onPress={onPrivacy} /> : null}
           <Row title="Run setup again" right={<Chevron />} onPress={onSetup} />
         </Card>
       </ScrollView>

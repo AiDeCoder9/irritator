@@ -167,6 +167,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
                 <T size={14} tint={color.text2}>Watch a video below to check your form.</T>
               </Card>
             )}
+            <T size={12} tint={color.text2}>General coaching tips, not medical advice. Stop if something hurts, and ask a trainer to check your form on heavy lifts.</T>
             <Button label="Watch how on YouTube" bg={color.surface2} fg={color.text} height={52} onPress={() => Linking.openURL(youtubeLink(name)).catch(() => {})} />
           </>
         ) : null}

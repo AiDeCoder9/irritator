@@ -2,7 +2,7 @@
   "expo": {
     "name": "IRRITATOR",
     "slug": "irritator",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -32,7 +32,10 @@
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
         "android.permission.health.READ_HEART_RATE",
-        "android.permission.REQUEST_INSTALL_PACKAGES"
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "plugins": [
@@ -50,7 +53,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "IRRITATOR checks that you are at your gym when you tap I'm at the gym."
+          "locationWhenInUsePermission": "IRRITATOR checks that you are at your gym when you tap I'm at the gym.",
+          "locationAlwaysAndWhenInUsePermission": "IRRITATOR notices when you leave home or the gym, even with the app closed, so it can stop nagging and remind you to log your workout.",
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       "./plugins/withLockScreen"

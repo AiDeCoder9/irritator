@@ -2,6 +2,7 @@ import { registerRootComponent } from 'expo';
 import notifee, { Event, EventType } from 'react-native-notify-kit';
 
 import App from './App';
+import './src/geofence';
 import { emitRoute } from './src/nav';
 import { handleWaterAction } from './src/water';
 
