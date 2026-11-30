@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import * as Haptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { DayPlan } from './plan';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
-import { Button, Card, LinkButton, T, Titled, topInset } from './ui';
+import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
+import { cancelTimer, scheduleTimer } from './timerNotify';
+import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
 import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
@@ -41,6 +45,8 @@ function Stepper({ label, value, step, unit, onChange }: { label: string; value:
   );
 }
 
+let activeTimer: HoldTimer | null = null;
+
 /** Log today's workout: tick what you did, change sets, reps and weight, add extras, and see your records. */
 export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void }) {
   const date = ymd(Date.now());
@@ -51,6 +57,28 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
   const [editing, setEditing] = useState(false);
   const s: Session = stored ? syncWithPlan(stored, day) : startSession(date, day);
   const prs = api.w.prs;
+  const [timer, setTimerState] = useState<HoldTimer | null>(activeTimer && activeTimer.endAt > Date.now() - 60_000 ? activeTimer : null);
+  const now = useNow(timer ? 250 : 60_000);
+  const setTimer = (t: HoldTimer | null) => { activeTimer = t; setTimerState(t); };
+  const startTimer = (exercise: string, set: number, seconds: number) => {
+    const t = { exercise, set, seconds, endAt: Date.now() + seconds * 1000 };
+    setTimer(t);
+    scheduleTimer(t.endAt, exercise, set + 1);
+  };
+  const stopTimer = () => { setTimer(null); cancelTimer(); };
+  const running = timer != null && now < timer.endAt;
+  useEffect(() => {
+    if (!running) return;
+    activateKeepAwakeAsync('hold-timer').catch(() => {});
+    return () => { deactivateKeepAwake('hold-timer').catch(() => {}); };
+  }, [running]);
+  const buzzed = timer?.endAt;
+  useEffect(() => {
+    if (!buzzed) return;
+    const wait = Math.max(0, buzzed - Date.now());
+    const id = setTimeout(() => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }, wait);
+    return () => clearTimeout(id);
+  }, [buzzed]);
 
   const save = (next: Session) => api.change((x) => ({ ...x, sessions: { ...x.sessions, [date]: next } }));
   const done = doneCount(s);
@@ -94,9 +122,18 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
 
         {s.exercises.some((e) => !e.done) ? <Button label="I did all of it" onPress={() => save(markAllDone(s))} bg={color.surface2} fg={color.text} height={52} /> : null}
 
+        {timer ? (
+          <Card pad={18} style={{ gap: 10, backgroundColor: running ? color.yellow : color.okBg }}>
+            <T size={14} weight="bold" tint={running ? color.ink : color.ok}>{running ? `${timer.exercise}, set ${timer.set + 1}` : 'Time is up'}</T>
+            <T size={64} weight="bold" tint={running ? color.ink : color.ok}>{running ? mmss(timeLeft(timer, now)) : 'Done'}</T>
+            <Button label={running ? 'Stop timer' : 'Close'} height={52} onPress={stopTimer} bg={running ? color.ink : color.surface2} fg={running ? color.yellow : color.text} />
+          </Card>
+        ) : null}
+
         {s.exercises.map((e, i) => {
           const isOpen = open === i;
           const pr = prs[e.name];
+          const timed = isTimed(e.name, e.dose);
           return (
             <Card key={e.name} pad={16} style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -107,6 +144,11 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
                   <T size={16} weight="semibold">{e.name}</T>
                   <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'}${pr ? `  ·  PR ${prText(pr)}` : ''}`}</T>
                 </Pressable>
+                {timed && !finished ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Timer for ${e.name}`} onPress={() => setOpen(i)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <T size={13} weight="semibold" tint={color.yellow}>Timer</T>
+                  </Pressable>
+                ) : null}
                 {onExercise ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${e.name}`} onPress={() => onExercise(e.name)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                     <T size={13} weight="semibold" tint={color.yellow}>How</T>
@@ -120,8 +162,9 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
                       <T size={13} weight="semibold" tint={color.text2}>{`Set ${k + 1}`}</T>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Stepper label="Weight" value={x.kg} step={2.5} unit="kg" onChange={(v) => save(setSet(s, i, k, { kg: v }))} />
-                        <Stepper label="Reps" value={x.reps} step={1} unit="reps" onChange={(v) => save(setSet(s, i, k, { reps: v }))} />
+                        <Stepper label={timed ? 'Seconds' : 'Reps'} value={x.reps} step={timed ? 5 : 1} unit={timed ? 'sec' : 'reps'} onChange={(v) => save(setSet(s, i, k, { reps: v }))} />
                       </View>
+                      {timed && x.reps > 0 ? <Button label={`Start ${x.reps} second timer`} height={48} bg={color.surface2} fg={color.yellow} onPress={() => startTimer(e.name, k, x.reps)} /> : null}
                     </View>
                   ))}
                   <View style={{ flexDirection: 'row', gap: 16 }}>
