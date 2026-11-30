@@ -68,7 +68,7 @@ import { BackupScreen } from './src/backupScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
 import { useWorkouts, WorkoutScreen } from './src/workoutScreen';
-import { activeVisit, doneCount, endVisit, startVisit, startSession } from './src/workout';
+import { activeVisit, doneCount, endVisit, startVisit, startSession, syncWithPlan } from './src/workout';
 import { cancelLogReminder, notifyLeftGym, scheduleLogReminder } from './src/workoutNotify';
 import { autoAdjust, makePlan, scheduleOf, todayOf } from './src/planCore';
 import { StarterScreen, StarterSettingsScreen, useStarter } from './src/starterScreens';
@@ -307,7 +307,7 @@ export default function App() {
   }, [visitAt, visitGym, state.gyms, state.gymRadius, state.activeGymId, loggedToday, wChange]);
   const gymNow = (() => {
     if (!visit || loggedToday) return null;
-    const sess = todaySession ?? startSession(todayKey, planToday);
+    const sess = todaySession ? syncWithPlan(todaySession, planToday) : startSession(todayKey, planToday);
     const t = planToday && planToday.kind !== 'rest' ? planToday : null;
     return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
   })();

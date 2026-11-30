@@ -40,6 +40,26 @@ export function startSession(date: string, day: DayPlan | null | undefined): Ses
   };
 }
 
+/** Today's unfinished workout follows the plan if it was edited after the session began. Logged work is kept. */
+export function syncWithPlan(s: Session, day: DayPlan | null | undefined): Session {
+  if (s.finishedAt != null) return s;
+  const fresh = startSession(s.date, day);
+  const key = (n: string) => n.toLowerCase();
+  const old = new Map(s.exercises.map((e) => [key(e.name), e]));
+  const used = new Set<string>();
+  const exercises = fresh.exercises.map((f) => {
+    const o = old.get(key(f.name));
+    if (!o) return f;
+    used.add(key(f.name));
+    const touched = o.done || o.sets.some((x) => x.kg > 0);
+    return touched ? { ...o, dose: f.dose, planned: true } : f;
+  });
+  // Anything else already logged or added by hand stays, as an extra.
+  const rest = s.exercises.filter((e) => !used.has(key(e.name)) && (!e.planned || e.done || e.sets.some((x) => x.kg > 0))).map((e) => ({ ...e, planned: false }));
+  const same = exercises.length + rest.length === s.exercises.length && [...exercises, ...rest].every((e, i) => e === s.exercises[i] || JSON.stringify(e) === JSON.stringify(s.exercises[i])) && fresh.title === s.title;
+  return same ? s : { ...s, title: fresh.title, exercises: [...exercises, ...rest] };
+}
+
 const patch = (s: Session, i: number, f: (e: ExLog) => ExLog): Session => ({ ...s, exercises: s.exercises.map((e, k) => (k === i ? f(e) : e)) });
 
 export const toggleDone = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, done: !e.done }));

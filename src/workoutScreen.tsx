@@ -5,7 +5,7 @@ import type { DayPlan } from './plan';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { Button, Card, LinkButton, T, Titled, topInset } from './ui';
-import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, toggleDone, type Session, type Workouts } from './workout';
+import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -49,7 +49,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
   const [name, setName] = useState('');
   // A logged workout opens as a summary. Editing is a deliberate step.
   const [editing, setEditing] = useState(false);
-  const s: Session = stored ?? startSession(date, day);
+  const s: Session = stored ? syncWithPlan(stored, day) : startSession(date, day);
   const prs = api.w.prs;
 
   const save = (next: Session) => api.change((x) => ({ ...x, sessions: { ...x.sessions, [date]: next } }));
