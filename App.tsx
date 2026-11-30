@@ -64,6 +64,7 @@ import { weekReview } from './src/reviewCore';
 import { ReviewScreen } from './src/reviewScreen';
 import { suggestedRestKcal } from './src/food';
 import { goalPlan, goalProblem, goalSkipLine, safetyOf } from './src/goalCore';
+import { useTimePicker } from './src/timePicker';
 import { BackupScreen } from './src/backupScreen';
 import { PrivacyScreen } from './src/privacyScreen';
 import { UpdateScreen } from './src/updateScreen';
@@ -369,7 +370,7 @@ export default function App() {
   const phase = phaseOf(state, now);
   // Yellow screens need dark status bar icons. Everything else is black.
   const yellowScreen = !skipping && !excusing && !runDone && ['countdown', 'late', 'onway'].includes(phase);
-  const idle = phase === 'idle' || phase === 'waiting';
+  const idle = phase === 'idle' || phase === 'waiting' || phase === 'later';
   const showTabs = idle && state.onboarded && !setup && (route === 'today' || route === 'settings' || route === 'water' || route === 'progress' || route === 'food');
   const go = (r: Route, back: Route) => {
     setFrom(back);
@@ -408,6 +409,23 @@ export default function App() {
       setError(`Countdown started, but the reminders could not be scheduled: ${message(e)}`);
     }
   };
+
+  // "I'll train later today": move the countdown to a time you pick. Reminders restart from there.
+  const laterPicker = useTimePicker('Leave home at');
+  const setLater = (h: number, m: number) =>
+    run(async () => {
+      const leaveBy = new Date();
+      leaveBy.setHours(h, m, 0, 0);
+      if (leaveBy.getTime() < Date.now() + 5 * 60_000) throw new Error('Pick a time later today.');
+      const dismissedAt = leaveBy.getTime() - state.countdownMin * 60_000;
+      await dismissAlarm({ ...state, dismissedAt });
+      return { dismissedAt, leftHomeAt: null };
+    });
+  const askLater = () => {
+    const d = new Date(Date.now() + 4 * 3_600_000);
+    laterPicker.open(Math.min(21, d.getHours()), 0, setLater);
+  };
+  const laterNow = () => onDismiss();
 
   // Check-in only counts when you are at the gym (unless the check is switched off in Settings).
   const verifiedCheckIn = async (note?: string) => {
@@ -516,6 +534,7 @@ export default function App() {
           onPickGym={(id) => update({ activeGymId: id })}
           day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
           onHideGear={update}
+          onLater={askLater}
         />
       );
       break;
@@ -545,6 +564,7 @@ export default function App() {
           onPickGym={(id) => update({ activeGymId: id })}
           day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
           onHideGear={update}
+          onLater={askLater}
         />
       );
       break;
@@ -765,6 +785,8 @@ export default function App() {
           onTest={onTest}
           onSchedule={() => go('schedule', 'today')}
           onPlaces={() => go('places', 'today')}
+          onLaterChange={askLater}
+          onLaterNow={laterNow}
           food={safety.hideFood ? undefined : { eaten: foodToday.kcal, target: foodTarget.kcal, day: foodDay }}
           onFood={() => setRoute('food')}
           safetyPrompt={!food.f.targets.healthAsked}
@@ -827,6 +849,7 @@ export default function App() {
           </Text>
         </Pressable>
       ) : null}
+      {laterPicker.sheet}
     </View>
   );
 }

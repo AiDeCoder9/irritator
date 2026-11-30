@@ -9,7 +9,7 @@ import { levelAt, messageFor } from './motivation';
 import { formOf, skipLine } from './formCore';
 import { gearFor } from './gearCore';
 import type { DayPlan } from './planCore';
-import { clockText, DAY_NAMES, dayName, inText, leaveByOf, leftHomeOf, pad, time12, timeOnDay, timeText } from './phase';
+import { clockText, DAY_NAMES, dayName, inText, laterLeaveBy, leaveByOf, leftHomeOf, pad, time12, timeOnDay, timeText } from './phase';
 import { Places } from './places';
 import { WeekPlan } from './weekPlan';
 import { useTimePicker } from './timePicker';
@@ -97,6 +97,8 @@ export function TodayScreen({
   burned,
   train,
   onTrain,
+  onLaterChange,
+  onLaterNow,
 }: {
   s: State;
   now: number;
@@ -116,11 +118,14 @@ export function TodayScreen({
   onTrain?: () => void;
   burned?: number | null;
   onWater?: () => void;
+  onLaterChange?: () => void;
+  onLaterNow?: () => void;
   onToggle: () => void;
   onTest: () => void;
   onSchedule: () => void;
   onPlaces: () => void;
 }) {
+  const laterBy = laterLeaveBy(s, now);
   const on = s.alarmAt != null;
   const shown = on ? new Date(s.alarmAt!) : null;
   const [hour12, ampm] = (shown ? time12(shown.getHours(), shown.getMinutes()) : time12(s.alarmHour, s.alarmMinute)).split(' ');
@@ -143,6 +148,18 @@ export function TodayScreen({
           </View>
         </View>
 
+        {laterBy != null ? (
+          <Card bg={color.black} pad={20} style={{ gap: 10, borderWidth: 2, borderColor: color.yellow }}>
+            <T size={13} weight="bold" tint={color.yellow}>Training later today</T>
+            <T size={28} weight="bold">{`Leave home at ${timeText(laterBy)}`}</T>
+            <T size={14} tint={color.text2}>{`The countdown starts ${inText(laterBy - s.countdownMin * 60_000 - now)}. No reminders until then.`}</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {onLaterChange ? <View style={{ flex: 1 }}><Button label="Change time" height={48} bg={color.surface2} fg={color.text} onPress={onLaterChange} /></View> : null}
+              {onLaterNow ? <View style={{ flex: 1 }}><Button label="Go now" height={48} onPress={onLaterNow} /></View> : null}
+            </View>
+          </Card>
+        ) : null}
+
         <Card bg={on ? color.yellow : color.surface} pad={24} radius={32} style={{ gap: 10, overflow: 'hidden' }}>
           <Sunrise tint={on ? color.ink : color.yellow} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -159,7 +176,7 @@ export function TodayScreen({
           </View>
           {on ? (
             <T size={15} weight="semibold" tint={color.inkSoft}>
-              Rings {inText(s.alarmAt! - now)}.
+              {laterBy != null ? 'Moved to later today.' : `Rings ${inText(s.alarmAt! - now)}.`}
             </T>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -778,9 +795,10 @@ function GymChips({ s, onPick, tone }: { s: State; onPick: (id: string) => void;
   );
 }
 
-function SkipLink({ onPress, onExcuse }: { onPress: () => void; onExcuse: () => void }) {
+function SkipLink({ onPress, onExcuse, onLater }: { onPress: () => void; onExcuse: () => void; onLater?: () => void }) {
   return (
     <View>
+      {onLater ? <LinkButton label="I'll train later today" onPress={onLater} tint={color.ink} /> : null}
       <LinkButton label="Can't today? Injured, sick or travelling" onPress={onExcuse} tint={color.ink} />
       <LinkButton label="Skip today (resets your streak to 0)" onPress={onPress} tint={color.ink} />
     </View>
@@ -798,6 +816,7 @@ export function CountdownScreen({
   onPickGym,
   day,
   onHideGear,
+  onLater,
 }: {
   s: State;
   now: number;
@@ -807,6 +826,7 @@ export function CountdownScreen({
   onPickGym: (id: string) => void;
   day?: DayPlan | null;
   onHideGear?: (p: Partial<State>) => void;
+  onLater?: () => void;
 }) {
   useKeepAwake();
   const leaveBy = leaveByOf(s)!;
@@ -851,7 +871,7 @@ export function CountdownScreen({
       <View style={{ flex: 1, minHeight: 4 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
-      <SkipLink onPress={onSkip} onExcuse={onExcuse} />
+      <SkipLink onPress={onSkip} onExcuse={onExcuse} onLater={onLater} />
     </ScrollView>
   );
 }
@@ -867,6 +887,7 @@ export function OnWayScreen({
   onPickGym,
   day,
   onHideGear,
+  onLater,
 }: {
   s: State;
   now: number;
@@ -876,6 +897,7 @@ export function OnWayScreen({
   onPickGym: (id: string) => void;
   day?: DayPlan | null;
   onHideGear?: (p: Partial<State>) => void;
+  onLater?: () => void;
 }) {
   useKeepAwake();
   const left = leftHomeOf(s)!;
@@ -907,7 +929,7 @@ export function OnWayScreen({
       <View style={{ flex: 1 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
-      <SkipLink onPress={onSkip} onExcuse={onExcuse} />
+      <SkipLink onPress={onSkip} onExcuse={onExcuse} onLater={onLater} />
     </ScrollView>
   );
 }

@@ -2,7 +2,7 @@ import { TAKEOVER_AFTER_MIN } from './theme';
 import type { State } from './store';
 import { isActive } from './verifyCore';
 
-export type Phase = 'idle' | 'waiting' | 'ringing' | 'countdown' | 'late' | 'takeover' | 'onway' | 'verifying' | 'cleared';
+export type Phase = 'idle' | 'waiting' | 'later' | 'ringing' | 'countdown' | 'late' | 'takeover' | 'onway' | 'verifying' | 'cleared';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -29,6 +29,12 @@ export function leaveByOf(s: State): number | null {
   return d == null ? null : d + s.countdownMin * MIN;
 }
 
+/** When you chose to train later today, the time you plan to leave home. Null otherwise. */
+export function laterLeaveBy(s: State, now: number): number | null {
+  const d = validDismissedAt(s);
+  return d != null && now < d ? d + s.countdownMin * MIN : null;
+}
+
 function sameDay(a: number, b: number) {
   return new Date(a).toDateString() === new Date(b).toDateString();
 }
@@ -43,6 +49,7 @@ export function phaseOf(s: State, now: number): Phase {
   if (isActive(s.verify, now)) return 'verifying';
   const leaveBy = leaveByOf(s);
   if (leaveBy == null) return 'ringing';
+  if (laterLeaveBy(s, now) != null) return 'later';
   if (leftHomeOf(s) != null) return 'onway';
   if (now < leaveBy) return 'countdown';
   if (now < leaveBy + TAKEOVER_AFTER_MIN * MIN) return 'late';
