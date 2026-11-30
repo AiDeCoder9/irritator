@@ -27,7 +27,8 @@ export const MUSCLES: Muscle[] = [
 export type Vec = { x: number; y: number };
 export type HandShape = 'fist' | 'flat';
 export type AnchorPart =
-  | 'hip' | 'gripR' | 'gripL' | 'wristR' | 'wristL' | 'elbowR' | 'elbowL' | 'ankleR' | 'ankleL' | 'toeR' | 'toeL';
+  | 'hip' | 'gripR' | 'gripL' | 'wristR' | 'wristL' | 'elbowR' | 'elbowL' | 'ankleR' | 'ankleL' | 'toeR' | 'toeL'
+  | 'kneeR' | 'kneeL' | 'heelR' | 'heelL' | 'shoulderR' | 'shoulderL';
 
 export interface Pose {
   root: Vec;            // hip joint, px
@@ -41,6 +42,10 @@ export interface Pose {
   ankleL: number; ankleR: number;
   /** projected upper-arm length 0..1 when the arm swings out of the view plane (bench, front rack). */
   armReachL?: number; armReachR?: number;
+  /** projected forearm + hand length 0..1 (arm pointing at the camera, e.g. lateral raise). */
+  foreReachL?: number; foreReachR?: number;
+  /** shoulder elevation along the spine, head units (shrugs). */
+  shrug?: number;
   handL?: HandShape; handR?: HandShape;
   /** If set, the whole figure is translated so this part lands exactly at (x, y). */
   anchor?: { part: AnchorPart; x: number; y: number };
@@ -127,7 +132,7 @@ export function ik(base: Vec, target: Vec, l1: number, l2: number, bend: 1 | -1,
 // ---------- forward kinematics ----------
 export interface Side {
   hip: Vec; shoulder: Vec; elbow: Vec; wrist: Vec; grip: Vec; knee: Vec; ankle: Vec; toe: Vec; heel: Vec;
-  aUpper: number; aFore: number; aHand: number; aThigh: number; aCalf: number; aFoot: number; reach: number; hand: HandShape;
+  aUpper: number; aFore: number; aHand: number; aThigh: number; aCalf: number; aFoot: number; reach: number; fore: number; hand: HandShape;
 }
 export interface Joints {
   f: number; U: number; hip: Vec; up: Vec; front: Vec; neckBase: Vec; atlas: Vec; headUp: Vec; headFront: Vec;
@@ -143,12 +148,13 @@ function solveSide(p: Pose, side: 'L' | 'R', hip: Vec, shoulder: Vec, f: number,
   const g = (k: string) => (p as unknown as Record<string, number>)[k + side] ?? 0;
   const reach = (side === 'L' ? p.armReachL : p.armReachR) ?? 1;
   const hand = (side === 'L' ? p.handL : p.handR) ?? 'fist';
+  const fore = (side === 'L' ? p.foreReachL : p.foreReachR) ?? 1;
   const aUpper = -p.torso + g('shoulder');
   const elbow = add(shoulder, mul(dir(aUpper, f), LEN.upperArm * reach * U));
   const aFore = aUpper + g('elbow');
-  const wrist = add(elbow, mul(dir(aFore, f), LEN.forearm * U));
+  const wrist = add(elbow, mul(dir(aFore, f), LEN.forearm * fore * U));
   const aHand = aFore + g('wrist');
-  const grip = add(wrist, mul(dir(aHand, f), LEN.grip * U));
+  const grip = add(wrist, mul(dir(aHand, f), LEN.grip * fore * U));
   const aThigh = -p.torso + g('hip');
   const knee = add(hip, mul(dir(aThigh, f), LEN.thigh * U));
   const aCalf = aThigh - g('knee');
@@ -157,7 +163,7 @@ function solveSide(p: Pose, side: 'L' | 'R', hip: Vec, shoulder: Vec, f: number,
   const fx = dir(aFoot, f), fy = dir(aFoot + 90, f);
   const toe = add(ankle, add(mul(fx, 0.8 * U), mul(fy, -0.26 * U)));
   const heel = add(ankle, add(mul(fx, -0.2 * U), mul(fy, -0.3 * U)));
-  return { hip, shoulder, elbow, wrist, grip, knee, ankle, toe, heel, aUpper, aFore, aHand, aThigh, aCalf, aFoot, reach, hand };
+  return { hip, shoulder, elbow, wrist, grip, knee, ankle, toe, heel, aUpper, aFore, aHand, aThigh, aCalf, aFoot, reach, fore, hand };
 }
 
 export function solveFigure(p: Pose, U = 24): Joints {
@@ -165,7 +171,7 @@ export function solveFigure(p: Pose, U = 24): Joints {
   const build = (root: Vec): Joints => {
     const { up, front } = torsoAxes(p.torso, f);
     const tp = (along: number, fwd: number) => add(root, add(mul(up, along * U), mul(front, fwd * U)));
-    const sh = tp(LEN.shoulderAlong, LEN.shoulderFwd);
+    const sh = tp(LEN.shoulderAlong + (p.shrug ?? 0), LEN.shoulderFwd);
     const D = mul(DEPTH, U);
     const tn = p.torso + p.neck;
     const neckBase = tp(LEN.torso, 0.02);
@@ -347,7 +353,11 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   if (RM) {
     const base = j.torsoPoint(0.25, -0.5);
     const bk = mul(j.front, -1);
-    const feather = (th: number, L: number, wd: number, droop: number, c1: string, c2: string) => {
+    // lying on the back (or leaning far back): the tail folds away under the body instead of poking through the floor
+    const tailK = clamp((0.5 - bk.y) / 0.3, 0, 1);
+    const feather = (th: number, L0: number, wd: number, droop: number, c1: string, c2: string) => {
+      if (tailK < 0.05) return;
+      const L = L0 * tailK;
       const d = add(mul(bk, Math.cos(th * DEG)), mul(j.up, Math.sin(th * DEG)));
       const nrm = V(-d.y, d.x);
       const tip = add(add(base, mul(d, L * U)), V(0, droop * U));
@@ -400,6 +410,14 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     }
     const fo = seg('forearm', s.elbow, s.aFore, frontN(s.aFore, f));
     const hand = shapeAt(s.wrist, dir(s.aHand, f), frontN(s.aHand, f), s.hand === 'fist' ? FIST : FLAT, 0.16);
+    if (s.fore !== 1) { // forearm and hand foreshortened too
+      const k = s.fore;
+      const sq = (o: Vec, a: number) => (q: Vec) => { const d = sub(q, o); const ax = dir(a, f); const along = d.x * ax.x + d.y * ax.y; return add(q, mul(ax, along * (k - 1))); };
+      const sf = sq(s.elbow, s.aFore), sh = sq(s.wrist, s.aHand);
+      fo.pts = fo.pts.map(q => ({ p: sf(q.p), c: sf(q.c) }));
+      fo.muscles = fo.muscles.map(m => ({ m: m.m, pts: m.pts.map(q => ({ p: sf(q.p), c: sf(q.c) })) }));
+      hand.pts = hand.pts.map(q => ({ p: sh(q.p), c: sh(q.c) }));
+    }
     return [up, fo, hand];
   };
   const leg = (s: Side): Part[] => [
@@ -476,6 +494,9 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   for (const k of KEYS) (o as unknown as Record<string, number>)[k] = L(a[k], b[k]);
   o.armReachL = L(a.armReachL ?? 1, b.armReachL ?? 1);
   o.armReachR = L(a.armReachR ?? 1, b.armReachR ?? 1);
+  o.foreReachL = L(a.foreReachL ?? 1, b.foreReachL ?? 1);
+  o.foreReachR = L(a.foreReachR ?? 1, b.foreReachR ?? 1);
+  o.shrug = L(a.shrug ?? 0, b.shrug ?? 0);
   if (a.anchor && b.anchor) o.anchor = { part: a.anchor.part, x: L(a.anchor.x, b.anchor.x), y: L(a.anchor.y, b.anchor.y) };
   return o;
 }

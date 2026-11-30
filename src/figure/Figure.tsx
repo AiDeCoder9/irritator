@@ -32,10 +32,13 @@ export function Els({ els }: { els: El[] }) {
 export const figureIds = () => EXERCISES.map((e) => e.id);
 
 const CYCLE_MS = 2800;
+
+/** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
+type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
 const FRAME_MS = 70;
 
 /** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
-function Figure2({ id, label }: { id: string; label: string }) {
+function Figure2({ id, label, primary, secondary }: FigureProps) {
   const ex = useMemo(() => EXERCISES.find((e) => e.id === id), [id]);
   const [t, setT] = useState(0);
   useEffect(() => {
@@ -53,7 +56,7 @@ function Figure2({ id, label }: { id: string; label: string }) {
   }, []);
   if (!ex) return null;
   const pose = t <= 0 ? ex.start : t >= 1 ? ex.end : poseAt(ex, t);
-  const els = renderFigure(pose, { unit: FRAME.unit, primary: ex.primary, secondary: ex.secondary, head: 'rooster', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
+  const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'rooster', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
   return (
     <Svg width="100%" viewBox={`0 0 ${FRAME.w} ${FRAME.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME.w / FRAME.h }}>
       <Rect x={0} y={FRAME.floor} width={FRAME.w} height={FRAME.h - FRAME.floor} fill="#2C2C31" />
@@ -88,8 +91,8 @@ function Figure3({ label }: { label: string }) {
 }
 
 /** Bench press uses the new three-quarter figure; every other exercise keeps the side-view one. */
-export function Figure({ id, label }: { id: string; label: string }) {
-  return id === 'bench-press' ? <Figure3 label={label} /> : <Figure2 id={id} label={label} />;
+export function Figure(p: FigureProps) {
+  return p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
 }
 
 /** Front and back view with the working muscles tinted. */

@@ -1,5 +1,6 @@
 import type { Muscle } from './figure/mannequin';
 import { libraryGroups } from './planCore';
+import { FIGURE_FOR } from './figure/figureMap';
 
 export type Mistake = { wrong: string; fix: string };
 export type Info = {
@@ -126,7 +127,7 @@ const E: Record<string, Entry> = {
     mistakes: [m('Swinging the body', 'Brace the belly and keep the back still'), m('Elbows drifting forward', 'Pin the elbows to your sides'), m('Dropping the weight fast', 'Lower for two to three seconds'), m('Wrists curling in', 'Keep the wrist in line with the forearm')],
   },
   Plank: {
-    figure: 'plank', primary: ['abs'], secondary: ['obliques', 'frontDelt', 'glutes', 'quads'],
+    figure: 'high-plank', primary: ['abs'], secondary: ['obliques', 'frontDelt', 'glutes', 'quads'],
     steps: ['Hands under the shoulders, body in a straight line.', 'Squeeze the glutes, brace the belly, push the floor away.', 'Breathe steadily and hold.'],
     mistakes: [m('Hips sagging', 'Squeeze the glutes and tuck the ribs down'), m('Hips too high', 'Lower them until the body is one line'), m('Holding your breath', 'Breathe slowly in and out'), m('Looking forward', 'Look at the floor between the hands')],
   },
@@ -304,9 +305,9 @@ export const muscleList = (ms: Muscle[]) => ms.map((x) => MUSCLE_LABEL[x]).join(
 /** Guide for an exercise name. Falls back to the muscle group's guide, then to an empty guide for names we do not know. */
 export function infoFor(name: string): Info {
   const e = E[name];
-  if (e) return { ...e, generic: false };
+  if (e) return { ...e, figure: e.figure ?? FIGURE_FOR[name], generic: false };
   const g = GROUP_OF[name];
-  if (g) return { primary: GROUP_MUSCLES[g].primary, secondary: GROUP_MUSCLES[g].secondary, steps: GENERIC[g].steps, mistakes: GENERIC[g].mistakes, generic: true };
+  if (g) return { figure: FIGURE_FOR[name], primary: GROUP_MUSCLES[g].primary, secondary: GROUP_MUSCLES[g].secondary, steps: GENERIC[g].steps, mistakes: GENERIC[g].mistakes, generic: true };
   return { primary: [], secondary: [], steps: [], mistakes: [], generic: true };
 }
 

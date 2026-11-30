@@ -69,7 +69,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
           <>
             {info.figure ? (
               <Card pad={12} bg={color.surface}>
-                <Figure id={info.figure} label={`${name} demonstration`} />
+                <Figure id={info.figure} label={`${name} demonstration`} primary={info.primary} secondary={info.secondary} />
               </Card>
             ) : null}
             {info.primary.length ? (
