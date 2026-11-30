@@ -29,6 +29,8 @@ export type State = {
   /** Every gym you go to. Check-in works at any of them. */
   /** Your own extras to bring, comma separated: boxing gloves, belt. */
   bring: string;
+  /** Suggested items you said you do not need. */
+  bringOff: string[];
   /** Notice you leaving home or the gym even when the app is closed. Needs location "all the time". */
   bgLeave: boolean;
   gyms: Gym[];
@@ -69,6 +71,7 @@ export const defaults: State = {
   dismissedAt: null,
   checkedInAt: null,
   bring: '',
+  bringOff: [],
   bgLeave: false,
   gyms: [],
   activeGymId: null,

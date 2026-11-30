@@ -541,18 +541,19 @@ export function SettingsScreen({
           {onExercises ? <Row title="Exercise library" sub="See how every exercise is done" right={<Chevron />} onPress={onExercises} /> : null}
           <View style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 6 }}>
             <T size={16} weight="semibold">
-              Also bring
+              Extra things to bring
             </T>
             <T size={13} tint={color.text2}>
-              Shown on the screen when you leave home. Separate with commas.
+              The app already suggests gear from today's exercises. Add your own, separated by commas.
             </T>
             <TextInput
               value={s.bring ?? ''}
               onChangeText={(t) => onChange({ bring: t })}
-              placeholder="Boxing gloves, belt"
+              placeholder="Boxing gloves, protein shaker"
               placeholderTextColor={color.text2}
               style={{ borderRadius: 14, backgroundColor: color.surface2, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.body, fontSize: 16, color: color.text }}
             />
+            {(s.bringOff ?? []).length ? <LinkButton label={`Show the ${s.bringOff.length} hidden suggestion${s.bringOff.length > 1 ? 's' : ''} again`} onPress={() => onChange({ bringOff: [] })} tint={color.yellow} /> : null}
           </View>
           <Row
             title="Prove my workout"
@@ -717,10 +718,10 @@ export function RingingScreen({ s, now, onDismiss }: { s: State; now: number; on
 /* ---------- Countdown and late (yellow) ---------- */
 
 /** Which session today is, and what to bring for it. Fills the empty middle of the leave-home screens. */
-function TodayBring({ s, day }: { s: State; day: DayPlan | null | undefined }) {
+function TodayBring({ s, day, onChange }: { s: State; day: DayPlan | null | undefined; onChange?: (p: Partial<State>) => void }) {
   if (!day) return null;
   const rest = day.kind === 'rest';
-  const gear = gearFor(day, s.bring ?? '');
+  const gear = gearFor(day, s.bring ?? '', s.bringOff ?? []);
   return (
     <View style={{ borderRadius: 24, backgroundColor: color.yellowDeep, padding: 18, gap: 10 }}>
       <T size={13} weight="bold" tint={color.inkSoft}>
@@ -736,19 +737,29 @@ function TodayBring({ s, day }: { s: State; day: DayPlan | null | undefined }) {
         </T>
       ) : null}
       {gear.length ? (
-        <View style={{ gap: 6, marginTop: 4 }}>
+        <View style={{ gap: 8, marginTop: 4 }}>
           <T size={13} weight="bold" tint={color.inkSoft}>
             Bring
           </T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {gear.map((g) => (
-              <View key={g} style={{ borderRadius: 14, backgroundColor: color.yellow, paddingHorizontal: 12, paddingVertical: 7 }}>
-                <T size={14} weight="semibold" tint={color.ink}>
-                  {g}
+          {gear.map((g) => (
+            <View key={g.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: color.yellow, paddingLeft: 14, paddingVertical: 8 }}>
+              <View style={{ flex: 1 }}>
+                <T size={15} weight="bold" tint={color.ink}>
+                  {g.name}
+                </T>
+                <T size={12} tint={color.inkSoft}>
+                  {g.why}
                 </T>
               </View>
-            ))}
-          </View>
+              {onChange ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`I do not need ${g.name}`} onPress={() => onChange({ bringOff: [...(s.bringOff ?? []), g.name] })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <T size={18} weight="bold" tint={color.inkSoft}>
+                    ×
+                  </T>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
         </View>
       ) : null}
     </View>
@@ -786,6 +797,7 @@ export function CountdownScreen({
   onExcuse,
   onPickGym,
   day,
+  onHideGear,
 }: {
   s: State;
   now: number;
@@ -794,6 +806,7 @@ export function CountdownScreen({
   onExcuse: () => void;
   onPickGym: (id: string) => void;
   day?: DayPlan | null;
+  onHideGear?: (p: Partial<State>) => void;
 }) {
   useKeepAwake();
   const leaveBy = leaveByOf(s)!;
@@ -834,7 +847,7 @@ export function CountdownScreen({
         </T>
       </Card>
 
-      <TodayBring s={s} day={day} />
+      <TodayBring s={s} day={day} onChange={onHideGear} />
       <View style={{ flex: 1, minHeight: 4 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
@@ -853,6 +866,7 @@ export function OnWayScreen({
   onExcuse,
   onPickGym,
   day,
+  onHideGear,
 }: {
   s: State;
   now: number;
@@ -861,6 +875,7 @@ export function OnWayScreen({
   onExcuse: () => void;
   onPickGym: (id: string) => void;
   day?: DayPlan | null;
+  onHideGear?: (p: Partial<State>) => void;
 }) {
   useKeepAwake();
   const left = leftHomeOf(s)!;
@@ -888,7 +903,7 @@ export function OnWayScreen({
         </T>
       </View>
 
-      <TodayBring s={s} day={day} />
+      <TodayBring s={s} day={day} onChange={onHideGear} />
       <View style={{ flex: 1 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />

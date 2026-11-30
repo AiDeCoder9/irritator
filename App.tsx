@@ -515,6 +515,7 @@ export default function App() {
           onExcuse={() => setExcusing(true)}
           onPickGym={(id) => update({ activeGymId: id })}
           day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
+          onHideGear={update}
         />
       );
       break;
@@ -543,6 +544,7 @@ export default function App() {
           onExcuse={() => setExcusing(true)}
           onPickGym={(id) => update({ activeGymId: id })}
           day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
+          onHideGear={update}
         />
       );
       break;
