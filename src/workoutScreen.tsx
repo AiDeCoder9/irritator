@@ -9,7 +9,7 @@ import { color, font } from './theme';
 import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
-import { addExtra, addSet, doneCount, finish, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
+import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -131,6 +131,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
         ) : null}
 
         {s.exercises.map((e, i) => {
+          if (e.circuit) return null;
           const isOpen = open === i;
           const pr = prs[e.name];
           const timed = isTimed(e.name, e.dose);
@@ -177,6 +178,49 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
             </Card>
           );
         })}
+
+        {circuitItems(s).length ? (() => {
+          const items = circuitItems(s);
+          const total = circuitRounds(s);
+          const allDone = items.every((x) => x.e.done);
+          const rounds = allDone ? total : Math.min(total, s.rounds ?? 0);
+          return (
+            <Card pad={18} style={{ gap: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <T size={18} weight="bold">Core circuit</T>
+                <T size={14} weight="bold" tint={allDone ? color.ok : color.yellow}>{allDone ? `${total} of ${total} rounds done` : `Round ${rounds + 1} of ${total}`}</T>
+              </View>
+              <T size={13} tint={color.text2}>One of each, then go round again. No weights needed.</T>
+              {items.map(({ e }, n) => {
+                const timed = isTimed(e.name, e.dose);
+                const amount = e.sets[0]?.reps ?? 10;
+                return (
+                  <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
+                    <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <T size={13} weight="bold" tint={color.text2}>{String(n + 1)}</T>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <T size={16} weight="semibold">{e.name}</T>
+                      <T size={13} tint={color.text2}>{timed ? `${amount} seconds` : `${amount} reps`}</T>
+                    </View>
+                    {timed && !allDone ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Start ${amount} second timer for ${e.name}`} onPress={() => startTimer(e.name, rounds, amount)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                        <T size={13} weight="semibold" tint={color.yellow}>Timer</T>
+                      </Pressable>
+                    ) : null}
+                    {onExercise ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${e.name}`} onPress={() => onExercise(e.name)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                        <T size={13} weight="semibold" tint={color.yellow}>How</T>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })}
+              {!allDone ? <Button label={`Finish round ${rounds + 1}`} height={52} onPress={() => save(finishRound(s))} /> : null}
+              {rounds > 0 || allDone ? <LinkButton label="Undo last round" onPress={() => save(undoRound(allDone ? { ...s, rounds: total } : s))} /> : null}
+            </Card>
+          );
+        })() : null}
 
         <Card pad={16} style={{ gap: 10 }}>
           <T size={14} weight="semibold" tint={color.text2}>Did something extra? Add it.</T>

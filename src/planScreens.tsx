@@ -1,3 +1,4 @@
+import { perRound, splitCircuit } from './circuitCore';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -288,7 +289,12 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
                 </View>
               </Pressable>
               {isOpen
-                ? day.lines.map((l, i) => (
+                ? [...splitCircuit(day.lines).main, ...(splitCircuit(day.lines).core.length ? [{ name: `__core__`, dose: '' }] : []), ...splitCircuit(day.lines).core].map((l, i) => l.name === '__core__' ? (
+                    <View key={i} style={{ borderTopWidth: 1, borderColor: color.line, paddingTop: 10, gap: 2 }}>
+                      <T size={16} weight="bold" tint={color.yellow}>{`Core circuit, ${splitCircuit(day.lines).rounds} rounds`}</T>
+                      <T size={13} tint={color.text2}>One of each, then go round again.</T>
+                    </View>
+                  ) : (
                     <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
                       <View style={{ flex: 1 }}>
                         <T size={16} weight="semibold">{l.name}</T>
@@ -298,7 +304,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
                           </Pressable>
                         ) : null}
                       </View>
-                      <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
+                      <T size={15} weight="bold" tint={color.yellow}>{splitCircuit(day.lines).core.some((c) => c.name === l.name) ? perRound(l.dose) : l.dose}</T>
                     </View>
                   ))
                 : null}

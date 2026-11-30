@@ -1,9 +1,10 @@
 /** Pure logic for logging workouts and personal records. No storage and no React. */
+import { splitCircuit } from './circuitCore';
 import type { DayPlan } from './planCore';
 
 export type SetLog = { reps: number; kg: number };
-export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[] };
-export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[] };
+export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean };
+export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** Core circuit rounds finished so far. */ rounds?: number };
 export type PR = { kg: number; reps: number; date: string };
 /** A gym visit that has started. Today shows the workout while it lasts. */
 export type Visit = { at: number; gymId: string | null; left: boolean };
@@ -31,10 +32,16 @@ const defaultSets = (dose: string): SetLog[] => {
 /** The workout for a date, from the plan's day. Rest days start empty so extras can still be logged. */
 export function startSession(date: string, day: DayPlan | null | undefined): Session {
   const planned = day && day.kind !== 'rest' ? day.lines : [];
+  const { main, core, rounds } = splitCircuit(planned);
   return {
     date,
     title: day && day.kind !== 'rest' ? day.title : 'Extra training',
-    exercises: planned.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, sets: defaultSets(l.dose) })),
+    exercises: [
+      ...main.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, sets: defaultSets(l.dose) })),
+      // One set per round, each with the reps or seconds for a single round.
+      ...core.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, circuit: true, sets: Array.from({ length: rounds }, () => ({ reps: parseDose(l.dose).reps, kg: 0 })) })),
+    ],
+    rounds: 0,
     finishedAt: null,
     newPRs: [],
   };
@@ -52,12 +59,12 @@ export function syncWithPlan(s: Session, day: DayPlan | null | undefined): Sessi
     if (!o) return f;
     used.add(key(f.name));
     const touched = o.done || o.sets.some((x) => x.kg > 0);
-    return touched ? { ...o, dose: f.dose, planned: true } : f;
+    return touched ? { ...o, dose: f.dose, planned: true, circuit: f.circuit } : f;
   });
   // Anything else already logged or added by hand stays, as an extra.
   const rest = s.exercises.filter((e) => !used.has(key(e.name)) && (!e.planned || e.done || e.sets.some((x) => x.kg > 0))).map((e) => ({ ...e, planned: false }));
   const same = exercises.length + rest.length === s.exercises.length && [...exercises, ...rest].every((e, i) => e === s.exercises[i] || JSON.stringify(e) === JSON.stringify(s.exercises[i])) && fresh.title === s.title;
-  return same ? s : { ...s, title: fresh.title, exercises: [...exercises, ...rest] };
+  return same ? s : { ...s, title: fresh.title, rounds: s.rounds ?? 0, exercises: [...exercises, ...rest] };
 }
 
 const patch = (s: Session, i: number, f: (e: ExLog) => ExLog): Session => ({ ...s, exercises: s.exercises.map((e, k) => (k === i ? f(e) : e)) });
@@ -141,3 +148,14 @@ export function clearRecord(w: Workouts, name: string): Workouts {
   const { [name]: _gone, ...rest } = w.prs;
   return { ...w, prs: rest };
 }
+
+export const circuitItems = (s: Session) => s.exercises.map((e, i) => ({ e, i })).filter((x) => x.e.circuit);
+export const circuitRounds = (s: Session) => Math.max(0, ...circuitItems(s).map((x) => x.e.sets.length));
+
+/** One more round of the circuit. When the last round is done every move in it counts as done. */
+export function finishRound(s: Session): Session {
+  const total = circuitRounds(s);
+  const rounds = Math.min(total, (s.rounds ?? 0) + 1);
+  return { ...s, rounds, exercises: s.exercises.map((e) => (e.circuit ? { ...e, done: rounds >= total } : e)) };
+}
+export const undoRound = (s: Session): Session => ({ ...s, rounds: Math.max(0, (s.rounds ?? 0) - 1), exercises: s.exercises.map((e) => (e.circuit ? { ...e, done: false } : e)) });
