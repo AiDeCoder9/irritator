@@ -4,6 +4,8 @@ import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-n
 
 import { ease, renderFigure, type El, type Muscle } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
+import { ease as ease3 } from '../figure3d/mannequin3d';
+import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -33,7 +35,7 @@ const CYCLE_MS = 2800;
 const FRAME_MS = 70;
 
 /** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
-export function Figure({ id, label }: { id: string; label: string }) {
+function Figure2({ id, label }: { id: string; label: string }) {
   const ex = useMemo(() => EXERCISES.find((e) => e.id === id), [id]);
   const [t, setT] = useState(0);
   useEffect(() => {
@@ -58,6 +60,36 @@ export function Figure({ id, label }: { id: string; label: string }) {
       <Els els={els} />
     </Svg>
   );
+}
+
+const STEPS = 30;
+
+/** Three-quarter view of the bench press. Frames are drawn once, then played back. */
+function Figure3({ label }: { label: string }) {
+  const frames = useMemo(() => Array.from({ length: STEPS + 1 }, (_, i) => renderExercise3(benchPress3, ease3(i / STEPS))), []);
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    let still = false;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => (still = v)).catch(() => {});
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (still) return setK(0);
+      const p = ((Date.now() - t0) % CYCLE_MS) / CYCLE_MS;
+      const tri = p < 0.5 ? p * 2 : 2 - p * 2;
+      setK(Math.round(Math.min(1, Math.max(0, (tri - 0.08) / 0.84)) * STEPS));
+    }, FRAME_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <Svg width="100%" viewBox={`0 0 ${FRAME3.w} ${FRAME3.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME3.w / FRAME3.h }}>
+      <Els els={frames[k]} />
+    </Svg>
+  );
+}
+
+/** Bench press uses the new three-quarter figure; every other exercise keeps the side-view one. */
+export function Figure({ id, label }: { id: string; label: string }) {
+  return id === 'bench-press' ? <Figure3 label={label} /> : <Figure2 id={id} label={label} />;
 }
 
 /** Front and back view with the working muscles tinted. */
