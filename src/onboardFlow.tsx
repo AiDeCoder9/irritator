@@ -162,6 +162,8 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
   const [health, setHealth] = useState<HealthFlag[]>(tg.health);
   const [travel, setTravel] = useState(20);
   const [saved, setSaved] = useState<string | null>(s.gyms[0]?.label ?? null);
+  // The gym this setup made (or the first one already saved). Saving again replaces it instead of adding another.
+  const [madeId, setMadeId] = useState<string | null>(s.gyms[0]?.id ?? null);
   const [typing, setTyping] = useState(false);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
@@ -235,8 +237,10 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
   };
 
   const addGym = (label: string, lat: number, lng: number) => {
-    const id = `g${Date.now()}`;
-    onChange({ gyms: [...s.gyms, { id, label, lat, lng, travelMin: travel }], activeGymId: s.activeGymId ?? id });
+    const id = madeId && s.gyms.some((g) => g.id === madeId) ? madeId : `g${Date.now()}`;
+    const gym = { id, label, lat, lng, travelMin: travel };
+    onChange({ gyms: s.gyms.some((g) => g.id === id) ? s.gyms.map((g) => (g.id === id ? gym : g)) : [...s.gyms, gym], activeGymId: s.activeGymId ?? id });
+    setMadeId(id);
     setSaved(label);
     setTyping(false);
   };

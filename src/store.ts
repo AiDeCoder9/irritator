@@ -27,6 +27,8 @@ export type State = {
   dismissedAt: number | null;
   checkedInAt: number | null;
   /** Every gym you go to. Check-in works at any of them. */
+  /** Your own extras to bring, comma separated: boxing gloves, belt. */
+  bring: string;
   gyms: Gym[];
   /** The gym you are heading to today. */
   activeGymId: string | null;
@@ -64,6 +66,7 @@ export const defaults: State = {
   alarmAt: null,
   dismissedAt: null,
   checkedInAt: null,
+  bring: '',
   gyms: [],
   activeGymId: null,
   home: null,
@@ -98,6 +101,20 @@ export function loadState(): State {
         },
       ];
       saved.activeGymId = 'g1';
+    }
+    // Setup used to add the same gym again each time it was saved. Keep one of each name.
+    if (Array.isArray(saved.gyms)) {
+      const seen = new Set<string>();
+      const gyms = saved.gyms.filter((g: { label: string }) => {
+        const k = String(g.label).trim().toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      if (gyms.length !== saved.gyms.length) {
+        saved.gyms = gyms;
+        if (!gyms.some((g: { id: string }) => g.id === saved.activeGymId)) saved.activeGymId = gyms[0]?.id ?? null;
+      }
     }
     return { ...defaults, ...saved };
   } catch {

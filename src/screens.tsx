@@ -7,6 +7,8 @@ import { activeGym, travelOf } from './gym';
 import { kindOf } from './kinds';
 import { levelAt, messageFor } from './motivation';
 import { formOf, skipLine } from './formCore';
+import { gearFor } from './gearCore';
+import type { DayPlan } from './planCore';
 import { clockText, DAY_NAMES, dayName, inText, leaveByOf, leftHomeOf, pad, time12, timeOnDay, timeText } from './phase';
 import { Places } from './places';
 import { WeekPlan } from './weekPlan';
@@ -532,9 +534,24 @@ export function SettingsScreen({
         <Card pad={8}>
           <Row first title="Training plan" sub="A week of workouts from your goal" right={<Chevron />} onPress={onTrain} />
           {onExercises ? <Row title="Exercise library" sub="See how every exercise is done" right={<Chevron />} onPress={onExercises} /> : null}
+          <View style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 6 }}>
+            <T size={16} weight="semibold">
+              Also bring
+            </T>
+            <T size={13} tint={color.text2}>
+              Shown on the screen when you leave home. Separate with commas.
+            </T>
+            <TextInput
+              value={s.bring ?? ''}
+              onChangeText={(t) => onChange({ bring: t })}
+              placeholder="Boxing gloves, belt"
+              placeholderTextColor={color.text2}
+              style={{ borderRadius: 14, backgroundColor: color.surface2, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.body, fontSize: 16, color: color.text }}
+            />
+          </View>
           <Row
             title="Prove my workout"
-            sub="Gym days: stay 20 minutes and take 100 steps"
+            sub="Gym days: stay 20 minutes at the gym"
             right={<Toggle on={s.verifyWorkout} onPress={() => onChange({ verifyWorkout: !s.verifyWorkout })} label="Prove my workout" />}
           />
           <Row
@@ -693,6 +710,45 @@ export function RingingScreen({ s, now, onDismiss }: { s: State; now: number; on
 
 /* ---------- Countdown and late (yellow) ---------- */
 
+/** Which session today is, and what to bring for it. Fills the empty middle of the leave-home screens. */
+function TodayBring({ s, day }: { s: State; day: DayPlan | null | undefined }) {
+  if (!day) return null;
+  const rest = day.kind === 'rest';
+  const gear = gearFor(day, s.bring ?? '');
+  return (
+    <View style={{ borderRadius: 24, backgroundColor: color.yellowDeep, padding: 18, gap: 10 }}>
+      <T size={13} weight="bold" tint={color.inkSoft}>
+        {"Today's session"}
+      </T>
+      <T size={24} weight="bold" tint={color.ink}>
+        {rest ? 'Rest day' : day.title}
+      </T>
+      {!rest ? (
+        <T size={14} weight="semibold" tint={color.inkSoft}>
+          {day.lines.slice(0, 4).map((l) => l.name).join(', ')}
+          {day.lines.length > 4 ? ` and ${day.lines.length - 4} more` : ''}
+        </T>
+      ) : null}
+      {gear.length ? (
+        <View style={{ gap: 6, marginTop: 4 }}>
+          <T size={13} weight="bold" tint={color.inkSoft}>
+            Bring
+          </T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {gear.map((g) => (
+              <View key={g} style={{ borderRadius: 14, backgroundColor: color.yellow, paddingHorizontal: 12, paddingVertical: 7 }}>
+                <T size={14} weight="semibold" tint={color.ink}>
+                  {g}
+                </T>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function GymChips({ s, onPick, tone }: { s: State; onPick: (id: string) => void; tone: 'dark' | 'yellow' }) {
   if (s.gyms.length < 2) return null;
   const current = activeGym(s)?.id;
@@ -723,6 +779,7 @@ export function CountdownScreen({
   onSkip,
   onExcuse,
   onPickGym,
+  day,
 }: {
   s: State;
   now: number;
@@ -730,6 +787,7 @@ export function CountdownScreen({
   onSkip: () => void;
   onExcuse: () => void;
   onPickGym: (id: string) => void;
+  day?: DayPlan | null;
 }) {
   useKeepAwake();
   const leaveBy = leaveByOf(s)!;
@@ -770,6 +828,7 @@ export function CountdownScreen({
         </T>
       </Card>
 
+      <TodayBring s={s} day={day} />
       <View style={{ flex: 1, minHeight: 4 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
@@ -787,6 +846,7 @@ export function OnWayScreen({
   onSkip,
   onExcuse,
   onPickGym,
+  day,
 }: {
   s: State;
   now: number;
@@ -794,6 +854,7 @@ export function OnWayScreen({
   onSkip: () => void;
   onExcuse: () => void;
   onPickGym: (id: string) => void;
+  day?: DayPlan | null;
 }) {
   useKeepAwake();
   const left = leftHomeOf(s)!;
@@ -821,6 +882,7 @@ export function OnWayScreen({
         </T>
       </View>
 
+      <TodayBring s={s} day={day} />
       <View style={{ flex: 1 }} />
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />

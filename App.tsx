@@ -501,6 +501,7 @@ export default function App() {
           onSkip={() => setSkipping(true)}
           onExcuse={() => setExcusing(true)}
           onPickGym={(id) => update({ activeGymId: id })}
+          day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
         />
       );
       break;
@@ -528,6 +529,7 @@ export default function App() {
           onSkip={() => setSkipping(true)}
           onExcuse={() => setExcusing(true)}
           onPickGym={(id) => update({ activeGymId: id })}
+          day={plan.saved?.plan.days[new Date(now).getDay()] ?? null}
         />
       );
       break;

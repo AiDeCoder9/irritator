@@ -1,4 +1,4 @@
-// Workout check: after "I'm at the gym" the day only clears once you have stayed 20 minutes and taken 100 steps.
+// Workout check: after "I'm at the gym" the day only clears once you have stayed 20 minutes at the gym.
 // Pure logic so it can be tested alone.
 
 export const VERIFY_MIN = 20;
@@ -35,19 +35,9 @@ export function judge(v: Verify, now: number, steps: number | null, atGym: boole
   if (atGym === false) {
     return { ok: false, reason: 'left', message: 'You are not at the gym any more. Go back, then finish the check.', canFallback: false };
   }
-  if (steps != null && steps < STEPS_MIN && !fallback) {
-    const late = now - endsAt(v) >= FALLBACK_AFTER_MIN * MIN;
-    return {
-      ok: false,
-      reason: 'steps',
-      message: `${steps} of ${STEPS_MIN} steps. Keep moving, then check again. Steps can arrive a few minutes late.`,
-      canFallback: late,
-    };
-  }
+  // Steps are no longer required: time at the gym and location are the check.
   const mins = Math.max(v.minutes, Math.floor((now - v.startAt) / MIN));
-  if (steps == null) return { ok: true, note: `Checked: ${mins} min at the gym (steps not available)` };
-  if (steps < STEPS_MIN) return { ok: true, note: `Checked: ${mins} min at the gym, steps not synced (${steps})` };
-  return { ok: true, note: `Checked: ${mins} min at the gym, ${steps} steps` };
+  return { ok: true, note: `Checked: ${mins} min at the gym` };
 }
 
 /** "14:32" until the timer ends, then "Done". */
