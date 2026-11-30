@@ -68,7 +68,7 @@ export function useWater() {
   return { w, change, drink, undo, status };
 }
 
-type WaterApi = ReturnType<typeof useWater>;
+export type WaterApi = ReturnType<typeof useWater>;
 
 export function WaterScreen({ api, now, onSettings }: { api: WaterApi; now: number; onSettings: () => void }) {
   const { w, drink, undo, status } = api;

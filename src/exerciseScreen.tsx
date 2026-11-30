@@ -6,7 +6,7 @@ import { Figure, MuscleMap } from './figure/Figure';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { Button, Card, LinkButton, T, Titled, topInset } from './ui';
-import { clearRecord, historyOf, prText, setRecord, setsText } from './workoutCore';
+import { clearRecord, historyOf, prText, setRecord, setsText, suggestFor } from './workoutCore';
 import type { WorkoutApi } from './workoutScreen';
 
 type Tab = 'summary' | 'history' | 'how';
@@ -38,6 +38,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
   const [tab, setTab] = useState<Tab>('summary');
   const info = infoFor(name);
   const pr = api.w.prs[name];
+  const next = suggestFor(api.w, name, "3 × 8–12");
   const hist = historyOf(api.w, name);
   const [kg, setKg] = useState(pr?.kg ?? 0);
   const [reps, setReps] = useState(pr?.reps ?? 8);
@@ -79,6 +80,14 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
                   <T size={15} weight="semibold">{`Works most: ${muscleList(info.primary)}`}</T>
                   {info.secondary.length ? <T size={14} tint={color.text2}>{`Also helps: ${muscleList(info.secondary)}`}</T> : null}
                 </View>
+              </Card>
+            ) : null}
+
+            {next ? (
+              <Card pad={18} style={{ gap: 6 }}>
+                <T size={13} weight="semibold" tint={color.text2}>Next time</T>
+                <T size={26} weight="bold" tint={color.yellow}>{`${Math.max(...next.kgs)} kg`}</T>
+                <T size={14} tint={color.text2}>{next.why}</T>
               </Card>
             ) : null}
 

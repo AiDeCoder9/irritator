@@ -307,7 +307,7 @@ export default function App() {
   }, [visitAt, visitGym, state.gyms, state.gymRadius, state.activeGymId, loggedToday, wChange]);
   const gymNow = (() => {
     if (!visit || loggedToday) return null;
-    const sess = todaySession ? syncWithPlan(todaySession, planToday) : startSession(todayKey, planToday);
+    const sess = todaySession ? syncWithPlan(todaySession, planToday, workouts.w) : startSession(todayKey, planToday, workouts.w);
     const t = planToday && planToday.kind !== 'rest' ? planToday : null;
     return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
   })();
@@ -587,7 +587,7 @@ export default function App() {
       ) : route === 'train' ? (
         plan.saved ? <TrainScreen api={plan} s={state} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
       ) : route === 'workout' ? (
-        <WorkoutScreen api={workouts} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
+        <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (
         <ExerciseScreen name={exName} api={workouts} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : 'Training plan'} />
       ) : route === 'library' ? (

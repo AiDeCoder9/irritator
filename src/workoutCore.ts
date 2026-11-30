@@ -1,10 +1,11 @@
 /** Pure logic for logging workouts and personal records. No storage and no React. */
 import { splitCircuit } from './circuitCore';
+import { isTimed } from './timerCore';
 import type { DayPlan } from './planCore';
 
 export type SetLog = { reps: number; kg: number };
-export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean };
-export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** Core circuit rounds finished so far. */ rounds?: number };
+export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; why: string } };
+export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number };
 export type PR = { kg: number; reps: number; date: string };
 /** A gym visit that has started. Today shows the workout while it lasts. */
 export type Visit = { at: number; gymId: string | null; left: boolean };
@@ -24,20 +25,54 @@ export function parseDose(dose: string): { sets: number; reps: number } {
   return m ? { sets: Number(m[1]), reps: Number(m[2]) } : { sets: 3, reps: 10 };
 }
 
+/** "3 × 8–12" gives 8 to 12 reps. "3 × 8" gives 8 to 8. */
+export function repRange(dose: string): { min: number; max: number } {
+  const m = dose.match(/×\s*(\d+)(?:\s*[–-]\s*(\d+))?/);
+  return m ? { min: Number(m[1]), max: Number(m[2] ?? m[1]) } : { min: 8, max: 12 };
+}
+
+const stepFor = (kg: number) => Math.max(1.25, Math.round((kg * 0.05) / 1.25) * 1.25);
+const tidy = (kg: number) => Math.round(kg * 100) / 100;
+
+/**
+ * Double progression: do every set at the top of the rep range, then add weight. Two bad sessions in a row
+ * (most sets below the bottom of the range) lowers it a little. Each set keeps its own weight, so pyramids stay.
+ * Uses only logged sessions before `before`, so today's draft never changes today's target.
+ */
+export function suggestFor(w: Workouts, name: string, dose: string, before?: string): { kgs: number[]; why: string } | null {
+  if (isTimed(name, dose)) return null;
+  const hist = historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 2);
+  const last = hist[0]?.sets;
+  if (!last || !last.some((x) => x.kg > 0)) return null;
+  const { min, max } = repRange(dose);
+  const poor = (sets: SetLog[]) => sets.filter((x) => x.reps < min).length * 2 >= sets.length;
+  if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), why: `You did ${max} reps on every set last time. Go a little heavier.` };
+  if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), why: 'The reps came up short twice. Take a little off and build back up.' };
+  return { kgs: last.map((x) => x.kg), why: `Same as last time. Get ${max} reps on every set, then go up.` };
+}
+
+const setsFor = (dose: string, target: { kgs: number[] } | null): SetLog[] => {
+  const { sets, reps } = parseDose(dose);
+  return Array.from({ length: sets }, (_, k) => ({ reps, kg: target ? (target.kgs[k] ?? target.kgs[target.kgs.length - 1] ?? 0) : 0 }));
+};
+
 const defaultSets = (dose: string): SetLog[] => {
   const { sets, reps } = parseDose(dose);
   return Array.from({ length: sets }, () => ({ reps, kg: 0 }));
 };
 
 /** The workout for a date, from the plan's day. Rest days start empty so extras can still be logged. */
-export function startSession(date: string, day: DayPlan | null | undefined): Session {
+export function startSession(date: string, day: DayPlan | null | undefined, w?: Workouts): Session {
   const planned = day && day.kind !== 'rest' ? day.lines : [];
   const { main, core, rounds } = splitCircuit(planned);
   return {
     date,
     title: day && day.kind !== 'rest' ? day.title : 'Extra training',
     exercises: [
-      ...main.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, sets: defaultSets(l.dose) })),
+      ...main.map((l) => {
+        const target = w ? suggestFor(w, l.name, l.dose, date) : null;
+        return { name: l.name, dose: l.dose, planned: true, done: false, sets: setsFor(l.dose, target), ...(target ? { target } : {}) };
+      }),
       // One set per round, each with the reps or seconds for a single round.
       ...core.map((l) => ({ name: l.name, dose: l.dose, planned: true, done: false, circuit: true, sets: Array.from({ length: rounds }, () => ({ reps: parseDose(l.dose).reps, kg: 0 })) })),
     ],
@@ -48,9 +83,9 @@ export function startSession(date: string, day: DayPlan | null | undefined): Ses
 }
 
 /** Today's unfinished workout follows the plan if it was edited after the session began. Logged work is kept. */
-export function syncWithPlan(s: Session, day: DayPlan | null | undefined): Session {
+export function syncWithPlan(s: Session, day: DayPlan | null | undefined, w?: Workouts): Session {
   if (s.finishedAt != null) return s;
-  const fresh = startSession(s.date, day);
+  const fresh = startSession(s.date, day, w);
   const key = (n: string) => n.toLowerCase();
   const old = new Map(s.exercises.map((e) => [key(e.name), e]));
   const used = new Set<string>();
@@ -58,11 +93,13 @@ export function syncWithPlan(s: Session, day: DayPlan | null | undefined): Sessi
     const o = old.get(key(f.name));
     if (!o) return f;
     used.add(key(f.name));
-    const touched = o.done || o.sets.some((x) => x.kg > 0);
-    return touched ? { ...o, dose: f.dose, planned: true, circuit: f.circuit } : f;
+    // Touched means ticked, or weights changed from what was suggested.
+    const was = o.target ?? f.target;
+    const touched = o.done || o.sets.some((x, k) => x.kg !== (was ? (was.kgs[k] ?? was.kgs[was.kgs.length - 1] ?? 0) : 0));
+    return touched ? { ...o, dose: f.dose, planned: true, circuit: f.circuit, target: o.target ?? f.target } : f;
   });
   // Anything else already logged or added by hand stays, as an extra.
-  const rest = s.exercises.filter((e) => !used.has(key(e.name)) && (!e.planned || e.done || e.sets.some((x) => x.kg > 0))).map((e) => ({ ...e, planned: false }));
+  const rest = s.exercises.filter((e) => !used.has(key(e.name)) && (!e.planned || e.done)).map((e) => ({ ...e, planned: false }));
   const same = exercises.length + rest.length === s.exercises.length && [...exercises, ...rest].every((e, i) => e === s.exercises[i] || JSON.stringify(e) === JSON.stringify(s.exercises[i])) && fresh.title === s.title;
   return same ? s : { ...s, title: fresh.title, rounds: s.rounds ?? 0, exercises: [...exercises, ...rest] };
 }
@@ -159,3 +196,15 @@ export function finishRound(s: Session): Session {
   return { ...s, rounds, exercises: s.exercises.map((e) => (e.circuit ? { ...e, done: rounds >= total } : e)) };
 }
 export const undoRound = (s: Session): Session => ({ ...s, rounds: Math.max(0, (s.rounds ?? 0) - 1), exercises: s.exercises.map((e) => (e.circuit ? { ...e, done: false } : e)) });
+
+export const setBody = (s: Session, which: 'before' | 'after', kg: number): Session => {
+  const v = Math.min(250, Math.max(30, Math.round(kg * 10) / 10));
+  return which === 'before' ? { ...s, bodyBefore: v } : { ...s, bodyAfter: v };
+};
+
+/** Weight lost over the session, and how much to drink to replace it (about one and a half times as much). */
+export function sweatLoss(s: Session): { lossKg: number; drinkMl: number } | null {
+  if (s.bodyBefore == null || s.bodyAfter == null) return null;
+  const lossKg = Math.round((s.bodyBefore - s.bodyAfter) * 10) / 10;
+  return { lossKg, drinkMl: lossKg > 0 ? Math.round((lossKg * 1500) / 50) * 50 : 0 };
+}

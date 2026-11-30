@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { DayPlan } from './plan';
@@ -9,7 +9,9 @@ import { color, font } from './theme';
 import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
-import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setSet, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
+import { goalOf, mlText, totalOf } from './waterCore';
+import type { WaterApi } from './waterScreens';
+import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setBody, setSet, sweatLoss, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -48,14 +50,65 @@ function Stepper({ label, value, step, unit, onChange }: { label: string; value:
 let activeTimer: HoldTimer | null = null;
 
 /** Log today's workout: tick what you did, change sets, reps and weight, add extras, and see your records. */
-export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void }) {
+function WaterStrip({ water, now, compact }: { water: WaterApi; now: number; compact?: boolean }) {
+  const w = water.w;
+  const total = totalOf(w, now);
+  const goal = goalOf(w, now);
+  const last = w.drinks.length ? w.drinks[w.drinks.length - 1].t : 0;
+  const ago = last ? Math.floor((now - last) / 60_000) : null;
+  const dry = ago == null || ago >= 20;
+  const sip = w.sizeMl || 250;
+  return (
+    <Card pad={compact ? 14 : 18} style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <T size={compact ? 15 : 18} weight="bold">Water</T>
+        <T size={14} weight="bold" tint={total >= goal ? color.ok : color.yellow}>{`${mlText(total)} of ${mlText(goal)}`}</T>
+      </View>
+      <T size={13} tint={dry ? color.yellow : color.text2}>
+        {ago == null ? 'No drink yet today. Take a few sips between sets.' : ago >= 20 ? `It has been ${ago} min since your last drink. Have some now.` : `Last drink ${ago} min ago.`}
+      </T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Button label={`+${sip} ml`} height={48} bg={color.surface2} fg={color.yellow} onPress={() => water.drink(sip)} /></View>
+        <View style={{ flex: 1 }}><Button label="+500 ml" height={48} bg={color.surface2} fg={color.yellow} onPress={() => water.drink(500)} /></View>
+      </View>
+      {w.drinks.length && !compact ? <LinkButton label="Undo last drink" onPress={water.undo} /> : null}
+    </Card>
+  );
+}
+
+function BodyWeight({ s, last, onChange }: { s: Session; last: number | null; onChange: (which: 'before' | 'after', kg: number) => void }) {
+  const loss = sweatLoss(s);
+  const one = (which: 'before' | 'after', label: string, v: number | undefined) =>
+    v == null ? (
+      <View style={{ flex: 1 }}><Button label={`${label}${last ? `  ${last} kg` : ''}`} height={52} bg={color.surface2} fg={color.text} onPress={() => onChange(which, last ?? (which === 'after' && s.bodyBefore ? s.bodyBefore : 70))} /></View>
+    ) : (
+      <Stepper label={label} value={v} step={0.1} unit="kg" onChange={(x) => onChange(which, x)} />
+    );
+  return (
+    <Card pad={18} style={{ gap: 12 }}>
+      <T size={18} weight="bold">Body weight</T>
+      <T size={13} tint={color.text2}>Weigh yourself before and after. The difference is mostly sweat.</T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {one('before', 'Before', s.bodyBefore)}
+        {one('after', 'After', s.bodyAfter)}
+      </View>
+      {loss ? (
+        <T size={14} weight="semibold" tint={loss.lossKg > 0 ? color.yellow : color.text2}>
+          {loss.lossKg > 0 ? `Down ${loss.lossKg} kg. Drink about ${mlText(loss.drinkMl)} over the next few hours to replace it.` : loss.lossKg < 0 ? `Up ${Math.abs(loss.lossKg)} kg. Probably the water you drank or a meal.` : 'No change.'}
+        </T>
+      ) : null}
+    </Card>
+  );
+}
+
+export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void; water?: WaterApi }) {
   const date = ymd(Date.now());
   const stored = api.w.sessions[date];
   const [open, setOpen] = useState<number | null>(null);
   const [name, setName] = useState('');
   // A logged workout opens as a summary. Editing is a deliberate step.
   const [editing, setEditing] = useState(false);
-  const s: Session = stored ? syncWithPlan(stored, day) : startSession(date, day);
+  const s: Session = stored ? syncWithPlan(stored, day, api.w) : startSession(date, day, api.w);
   const prs = api.w.prs;
   const [timer, setTimerState] = useState<HoldTimer | null>(activeTimer && activeTimer.endAt > Date.now() - 60_000 ? activeTimer : null);
   const now = useNow(timer ? 250 : 60_000);
@@ -110,6 +163,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
                 </View>
               ))}
             </Card>
+            {water ? <BodyWeight s={s} last={water.w.weightKg ?? null} onChange={(which, kg) => save(setBody(s, which, kg))} /> : null}
             <Button label="Edit workout" onPress={() => setEditing(true)} bg={color.surface2} fg={color.text} />
           </>
         ) : (
@@ -119,6 +173,9 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
           <T size={22} weight="bold" tint={finished ? color.text : color.ink}>{`${done} of ${s.exercises.length} exercises done`}</T>
           {s.newPRs.length ? s.newPRs.map((p) => <T key={p} size={15} weight="bold" tint={color.yellow}>{`New PR  ${p}`}</T>) : null}
         </Card>
+
+        {water && !finished ? <WaterStrip water={water} now={now} /> : null}
+        {water ? <BodyWeight s={s} last={water.w.weightKg ?? null} onChange={(which, kg) => save(setBody(s, which, kg))} /> : null}
 
         {s.exercises.some((e) => !e.done) ? <Button label="I did all of it" onPress={() => save(markAllDone(s))} bg={color.surface2} fg={color.text} height={52} /> : null}
 
@@ -135,8 +192,10 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
           const isOpen = open === i;
           const pr = prs[e.name];
           const timed = isTimed(e.name, e.dose);
+          const plainCount = s.exercises.filter((x) => !x.circuit).length;
           return (
-            <Card key={e.name} pad={16} style={{ gap: 12 }}>
+            <Fragment key={e.name}>
+            <Card pad={16} style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable accessibilityRole="checkbox" accessibilityLabel={`${e.name} done`} accessibilityState={{ checked: e.done }} onPress={() => save(toggleDone(s, i))} style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: e.done ? color.yellow : color.surface2 }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.ink }}>{e.done ? '✓' : ''}</Text>
@@ -144,6 +203,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : i)} style={{ flex: 1 }}>
                   <T size={16} weight="semibold">{e.name}</T>
                   <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'}${pr ? `  ·  PR ${prText(pr)}` : ''}`}</T>
+                  {e.target && !e.done ? <T size={13} weight="semibold" tint={color.yellow}>{`Try ${Math.max(...e.target.kgs)} kg  ·  ${e.target.why}`}</T> : null}
                 </Pressable>
                 {timed && !finished ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Timer for ${e.name}`} onPress={() => setOpen(i)} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -176,6 +236,8 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
                 </View>
               ) : null}
             </Card>
+            {water && !finished && plainCount >= 5 && i === Math.floor(plainCount / 2) - 1 ? <WaterStrip water={water} now={now} compact /> : null}
+            </Fragment>
           );
         })}
 
