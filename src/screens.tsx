@@ -817,7 +817,7 @@ export function CountdownScreen({
   const run = kindOf(s) === 'run';
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.yellow, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: color.yellow }} contentContainerStyle={{ flexGrow: 1, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
       <Steps stage={1} hasHome={s.home != null} leftAt={null} fmt={timeText} run={run} />
 
       <View style={{ gap: 6, marginTop: 4 }}>
@@ -852,7 +852,7 @@ export function CountdownScreen({
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
       <SkipLink onPress={onSkip} onExcuse={onExcuse} />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -885,7 +885,7 @@ export function OnWayScreen({
   const run = kindOf(s) === 'run';
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.yellow, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: color.yellow }} contentContainerStyle={{ flexGrow: 1, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
       <Steps stage={2} hasHome leftAt={left} fmt={timeText} run={run} />
 
       <View style={{ gap: 6, marginTop: 4 }}>
@@ -908,7 +908,7 @@ export function OnWayScreen({
       <GymChips s={s} onPick={onPickGym} tone="yellow" />
       <Button label={checkInLabel(s)} onPress={onCheckIn} bg={color.ink} fg={color.yellow} height={64} />
       <SkipLink onPress={onSkip} onExcuse={onExcuse} />
-    </View>
+    </ScrollView>
   );
 }
 
