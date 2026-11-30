@@ -76,11 +76,8 @@ export function WorkoutScreen({ api, day, onBack, onExercise }: { api: WorkoutAp
             </Card>
             <Card pad={18} style={{ gap: 10 }}>
               {s.exercises.map((e, i) => (
-                <View key={e.name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, ...(i ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 } : {}) }}>
-                  <View style={{ flex: 1 }}>
-                    <T size={15} weight="semibold" tint={e.done ? color.text : color.text2}>{e.name}</T>
-                    {!e.planned ? <T size={12} tint={color.text2}>Extra</T> : null}
-                  </View>
+                <View key={e.name} style={{ gap: 4, ...(i ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 } : {}) }}>
+                  <T size={15} weight="semibold" tint={e.done ? color.text : color.text2}>{e.planned ? e.name : `${e.name}  ·  Extra`}</T>
                   <T size={14} weight="bold" tint={e.done ? color.yellow : color.text2}>{e.done ? setsText(e.sets) : 'Skipped'}</T>
                 </View>
               ))}
