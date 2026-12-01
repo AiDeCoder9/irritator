@@ -20,7 +20,7 @@ export async function rescheduleBedtime(s: State, now = Date.now()): Promise<voi
       {
         id: IDS[i],
         title: 'Bedtime',
-        body: `Alarm at ${time12(a.getHours(), a.getMinutes())}. That is ${hoursText(s.sleep.hours)} of sleep if you go now.`,
+        body: `${s.sleep.wake != null ? 'Wake-up' : 'Alarm'} at ${time12(a.getHours(), a.getMinutes())}. That is ${hoursText(s.sleep.hours)} of sleep if you go now.`,
         android: { channelId: CHANNEL, pressAction: { id: 'default' } },
       },
       { type: TriggerType.TIMESTAMP, timestamp: list[i].bedAt, alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE } },

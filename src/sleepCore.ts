@@ -1,10 +1,11 @@
 // Bedtime reminder logic: working back from the alarm. Pure, so it can be tested alone.
 import { nextOccurrenceBy, time12, timeOnDay } from './phase';
 
-export type Sleep = { enabled: boolean; hours: number };
+/** `wake` is minutes after midnight. Null means: use the workout alarm. */
+export type Sleep = { enabled: boolean; hours: number; wake?: number | null };
 export const SLEEP_MIN = 6;
 export const SLEEP_MAX = 10;
-export const sleepDefaults: Sleep = { enabled: false, hours: 8 };
+export const sleepDefaults: Sleep = { enabled: false, hours: 8, wake: null };
 
 const H = 3_600_000;
 const MIN = 60_000;
@@ -13,6 +14,16 @@ type Plan = { alarmHour: number; alarmMinute: number; dayTimes: (number | null)[
 
 /** "8 h" or "7.5 h". */
 export const hoursText = (h: number) => `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+
+/** The next wake-up: your own wake time when set, otherwise the workout alarm. */
+export function wakeAt(s: { sleep: Sleep; alarmAt: number | null }, now: number): number | null {
+  const w = s.sleep.wake;
+  if (w == null) return s.alarmAt;
+  const d = new Date(now);
+  d.setHours(Math.floor(w / 60), w % 60, 0, 0);
+  if (d.getTime() <= now + 5000) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
 
 const clock = (t: number) => {
   const d = new Date(t);
@@ -24,7 +35,21 @@ const clock = (t: number) => {
  * Anything already in the past is left out. Empty when the reminder is off or no alarm days are chosen.
  */
 export function bedtimes(s: Plan, now: number, count = 7): { alarmAt: number; bedAt: number; windDownAt: number }[] {
-  if (!s.sleep.enabled || !s.days.some(Boolean)) return [];
+  if (!s.sleep.enabled) return [];
+  const w = s.sleep.wake;
+  if (w != null) {
+    const res: { alarmAt: number; bedAt: number; windDownAt: number }[] = [];
+    for (let i = 0; i < count + 3 && res.length < count; i++) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + i);
+      d.setHours(Math.floor(w / 60), w % 60, 0, 0);
+      const alarmAt = d.getTime();
+      const bedAt = alarmAt - s.sleep.hours * H;
+      if (bedAt > now + 5000) res.push({ alarmAt, bedAt, windDownAt: bedAt - 30 * MIN });
+    }
+    return res;
+  }
+  if (!s.days.some(Boolean)) return [];
   const out: { alarmAt: number; bedAt: number; windDownAt: number }[] = [];
   let from = now;
   for (let i = 0; i < count + 3 && out.length < count; i++) {
@@ -38,10 +63,11 @@ export function bedtimes(s: Plan, now: number, count = 7): { alarmAt: number; be
 
 /** The line shown on Today. Null when the reminder is off or no alarm is set. */
 export function sleepLine(s: { sleep: Sleep; alarmAt: number | null }, now: number): string | null {
-  if (!s.sleep.enabled || s.alarmAt == null || s.alarmAt <= now) return null;
-  const bedAt = s.alarmAt - s.sleep.hours * H;
+  const at = wakeAt(s, now);
+  if (!s.sleep.enabled || at == null || at <= now) return null;
+  const bedAt = at - s.sleep.hours * H;
   if (now < bedAt) return `Bed by ${clock(bedAt)} for ${hoursText(s.sleep.hours)} of sleep.`;
-  const left = Math.floor((s.alarmAt - now) / MIN);
+  const left = Math.floor((at - now) / MIN);
   return `Past bedtime. Sleep now and you still get ${Math.floor(left / 60)} h ${left % 60} min.`;
 }
 
@@ -58,13 +84,15 @@ const spanText = (ms: number) => {
 /** What the Today sleep card shows: when to be in bed, and how last night went against your goal. Null when there is nothing to show. */
 export function sleepCard(s: { sleep: Sleep; alarmAt: number | null }, now: number, sleptMin: number | null): SleepCardModel | null {
   let bed: SleepCardModel['bed'] = null;
-  if (s.sleep.enabled && s.alarmAt != null && s.alarmAt > now) {
-    const bedAt = s.alarmAt - s.sleep.hours * H;
-    const alarm = clock(s.alarmAt);
-    if (now < bedAt) bed = { title: `Bed by ${clock(bedAt)}`, detail: `For ${hoursText(s.sleep.hours)} of sleep before your ${alarm} alarm. That is in ${spanText(bedAt - now)}.`, late: false };
+  const at = wakeAt(s, now);
+  if (s.sleep.enabled && at != null && at > now) {
+    const bedAt = at - s.sleep.hours * H;
+    const alarm = clock(at);
+    const what = s.sleep.wake != null ? 'wake-up' : 'alarm';
+    if (now < bedAt) bed = { title: `Bed by ${clock(bedAt)}`, detail: `For ${hoursText(s.sleep.hours)} of sleep before your ${alarm} ${what}. That is in ${spanText(bedAt - now)}.`, late: false };
     else {
-      const left = Math.floor((s.alarmAt - now) / MIN);
-      bed = { title: 'Past bedtime', detail: `Sleep now and you still get ${Math.floor(left / 60)} h ${left % 60} min. Your alarm is at ${alarm}.`, late: true };
+      const left = Math.floor((at - now) / MIN);
+      bed = { title: 'Past bedtime', detail: `Sleep now and you still get ${Math.floor(left / 60)} h ${left % 60} min. Your ${what} is at ${alarm}.`, late: true };
     }
   }
   const goalMin = s.sleep.hours * 60;

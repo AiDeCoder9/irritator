@@ -528,6 +528,7 @@ export function SettingsScreen({
   onTrain: () => void;
   onExercises?: () => void;
 }) {
+  const tp = useTimePicker('I wake up at');
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={page} keyboardShouldPersistTaps="handled">
@@ -634,9 +635,17 @@ export function SettingsScreen({
           />
           <Row
             title="Bedtime reminder"
-            sub={s.sleep.enabled ? `Reminds you ${hoursText(s.sleep.hours)} before your alarm` : 'Works back from your alarm'}
+            sub={s.sleep.enabled ? `Reminds you ${hoursText(s.sleep.hours)} before ${s.sleep.wake != null ? 'you wake up' : 'your alarm'}` : 'Works back from when you wake up'}
             right={<Toggle on={s.sleep.enabled} onPress={() => onChange({ sleep: { ...s.sleep, enabled: !s.sleep.enabled } })} label="Bedtime reminder" />}
           />
+          {s.sleep.enabled ? (
+            <Row
+              title="I wake up at"
+              sub={s.sleep.wake == null ? 'Not set. Using your workout alarm' : 'Your workout time no longer changes bedtime'}
+              right={<T size={15} weight="semibold" tint={color.yellow}>{s.sleep.wake == null ? 'Set' : time12(Math.floor(s.sleep.wake / 60), s.sleep.wake % 60)}</T>}
+              onPress={() => tp.open(s.sleep.wake == null ? 7 : Math.floor(s.sleep.wake / 60), s.sleep.wake == null ? 0 : s.sleep.wake % 60, (h, m) => onChange({ sleep: { ...s.sleep, wake: h * 60 + m } }))}
+            />
+          ) : null}
           {s.sleep.enabled ? (
             <Row
               title="Sleep you want"
@@ -672,6 +681,7 @@ export function SettingsScreen({
           <Row title="Run setup again" right={<Chevron />} onPress={onSetup} />
         </Card>
       </ScrollView>
+      {tp.sheet}
     </View>
   );
 }
