@@ -3,6 +3,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { hasGuide, infoFor, muscleList, youtubeLink } from './exerciseInfo';
 import { Figure, MuscleMap } from './figure/Figure';
+import { ProgressChart } from './progressChart';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { Button, Card, LinkButton, T, Titled, topInset } from './ui';
@@ -119,6 +120,8 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
 
         {tab === 'history' ? (
           hist.length ? (
+            <>
+            <ProgressChart hist={hist} />
             <Card pad={18} style={{ gap: 0 }}>
               {hist.map((h, i) => (
                 <View key={h.date} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: color.line }}>
@@ -127,6 +130,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
                 </View>
               ))}
             </Card>
+            </>
           ) : (
             <Card pad={20} style={{ gap: 6 }}>
               <T size={17} weight="semibold">Nothing logged yet</T>

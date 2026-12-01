@@ -8,11 +8,11 @@ async function channel() {
   await notifee.createChannel({ id: CHANNEL, name: 'Exercise timer', importance: AndroidImportance.HIGH, visibility: AndroidVisibility.PUBLIC, sound: 'default', vibration: true });
 }
 
-export async function scheduleTimer(at: number, exercise: string, set: number): Promise<void> {
+export async function scheduleTimer(at: number, exercise: string, set: number, rest = false): Promise<void> {
   try {
     await channel();
     await notifee.createTriggerNotification(
-      { id: ID, title: 'Time is up', body: `${exercise}, set ${set} done. Rest, then the next one.`, data: { route: 'workout' }, android: { channelId: CHANNEL, sound: 'default', pressAction: { id: 'default' } } },
+      { id: ID, title: rest ? 'Rest is over' : 'Time is up', body: rest ? `Back to ${exercise}. Set ${set} is next.` : `${exercise}, set ${set} done. Rest, then the next one.`, data: { route: 'workout' }, android: { channelId: CHANNEL, sound: 'default', pressAction: { id: 'default' } } },
       { type: TriggerType.TIMESTAMP, timestamp: at, alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE } },
     );
   } catch {

@@ -8,6 +8,7 @@ import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
+import { plateText } from './liftCore';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
 import { goalOf, mlText, totalOf } from './waterCore';
 import type { WaterApi } from './waterScreens';
@@ -113,10 +114,10 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
   const [timer, setTimerState] = useState<HoldTimer | null>(activeTimer && activeTimer.endAt > Date.now() - 60_000 ? activeTimer : null);
   const now = useNow(timer ? 250 : 60_000);
   const setTimer = (t: HoldTimer | null) => { activeTimer = t; setTimerState(t); };
-  const startTimer = (exercise: string, set: number, seconds: number) => {
-    const t = { exercise, set, seconds, endAt: Date.now() + seconds * 1000 };
+  const startTimer = (exercise: string, set: number, seconds: number, rest = false) => {
+    const t = { exercise, set, seconds, endAt: Date.now() + seconds * 1000, rest };
     setTimer(t);
-    scheduleTimer(t.endAt, exercise, set + 1);
+    scheduleTimer(t.endAt, exercise, set + 1 + (rest ? 1 : 0), rest);
   };
   const stopTimer = () => { setTimer(null); cancelTimer(); };
   const running = timer != null && now < timer.endAt;
@@ -181,7 +182,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
 
         {timer ? (
           <Card pad={18} style={{ gap: 10, backgroundColor: running ? color.yellow : color.okBg }}>
-            <T size={14} weight="bold" tint={running ? color.ink : color.ok}>{running ? `${timer.exercise}, set ${timer.set + 1}` : 'Time is up'}</T>
+            <T size={14} weight="bold" tint={running ? color.ink : color.ok}>{running ? (timer.rest ? `Rest, then ${timer.exercise} set ${timer.set + 2}` : `${timer.exercise}, set ${timer.set + 1}`) : timer.rest ? 'Rest is over' : 'Time is up'}</T>
             <T size={64} weight="bold" tint={running ? color.ink : color.ok}>{running ? mmss(timeLeft(timer, now)) : 'Done'}</T>
             <Button label={running ? 'Stop timer' : 'Close'} height={52} onPress={stopTimer} bg={running ? color.ink : color.surface2} fg={running ? color.yellow : color.text} />
           </Card>
@@ -225,6 +226,19 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
                         <Stepper label="Weight" value={x.kg} step={2.5} unit="kg" onChange={(v) => save(setSet(s, i, k, { kg: v }))} />
                         <Stepper label={timed ? 'Seconds' : 'Reps'} value={x.reps} step={timed ? 5 : 1} unit={timed ? 'sec' : 'reps'} onChange={(v) => save(setSet(s, i, k, { reps: v }))} />
                       </View>
+                      {!timed && !finished ? (
+                        <View style={{ gap: 6 }}>
+                          {x.kg > 0 && plateText(x.kg) ? <T size={13} tint={color.text2}>{plateText(x.kg)}</T> : null}
+                          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                            <T size={13} tint={color.text2}>Rest</T>
+                            {[60, 90, 120, 180].map((sec) => (
+                              <Pressable key={sec} accessibilityRole="button" accessibilityLabel={`Rest ${mmss(sec)}`} onPress={() => startTimer(e.name, k, sec, true)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                                <T size={14} weight="bold" tint={color.yellow}>{mmss(sec)}</T>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      ) : null}
                       {timed && x.reps > 0 ? <Button label={`Start ${x.reps} second timer`} height={48} bg={color.surface2} fg={color.yellow} onPress={() => startTimer(e.name, k, x.reps)} /> : null}
                     </View>
                   ))}
