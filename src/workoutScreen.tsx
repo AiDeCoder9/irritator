@@ -12,7 +12,7 @@ import { plateText } from './liftCore';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
 import { goalOf, mlText, totalOf } from './waterCore';
 import type { WaterApi } from './waterScreens';
-import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setBody, setSet, sweatLoss, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
+import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setBody, RPE_VALUES, SET_TYPES, working, setSet, sweatLoss, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -160,7 +160,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
               {s.exercises.map((e, i) => (
                 <View key={e.name} style={{ gap: 4, ...(i ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 10 } : {}) }}>
                   <T size={15} weight="semibold" tint={e.done ? color.text : color.text2}>{e.planned ? e.name : `${e.name}  ·  Extra`}</T>
-                  <T size={14} weight="bold" tint={e.done ? color.yellow : color.text2}>{e.done ? setsText(e.sets) : 'Skipped'}</T>
+                  <T size={14} weight="bold" tint={e.done ? color.yellow : color.text2}>{e.done ? setsText(working(e.sets).length ? working(e.sets) : e.sets) : 'Skipped'}</T>
                 </View>
               ))}
             </Card>
@@ -221,13 +221,28 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
                 <View style={{ gap: 12 }}>
                   {e.sets.map((x, k) => (
                     <View key={k} style={{ gap: 6 }}>
-                      <T size={13} weight="semibold" tint={color.text2}>{`Set ${k + 1}`}</T>
+                      <T size={13} weight="semibold" tint={x.type === 'warmup' ? color.yellow : color.text2}>{`Set ${k + 1}${x.type ? `  ·  ${SET_TYPES.find((t) => t[0] === x.type)?.[1]}` : ''}${x.rpe ? `  ·  RPE ${x.rpe}` : ''}`}</T>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Stepper label="Weight" value={x.kg} step={2.5} unit="kg" onChange={(v) => save(setSet(s, i, k, { kg: v }))} />
                         <Stepper label={timed ? 'Seconds' : 'Reps'} value={x.reps} step={timed ? 5 : 1} unit={timed ? 'sec' : 'reps'} onChange={(v) => save(setSet(s, i, k, { reps: v }))} />
                       </View>
                       {!timed && !finished ? (
-                        <View style={{ gap: 6 }}>
+                        <View style={{ gap: 8 }}>
+                          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                            {SET_TYPES.map(([t, label]) => (
+                              <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: x.type === t }} accessibilityLabel={`${label} set`} onPress={() => save(setSet(s, i, k, { type: x.type === t ? null : t }))} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: x.type === t ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                                <T size={13} weight="bold" tint={x.type === t ? color.ink : color.text}>{label}</T>
+                              </Pressable>
+                            ))}
+                          </View>
+                          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                            <T size={13} tint={color.text2}>RPE</T>
+                            {RPE_VALUES.map((r) => (
+                              <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: x.rpe === r }} accessibilityLabel={`RPE ${r}`} onPress={() => save(setSet(s, i, k, { rpe: x.rpe === r ? null : r }))} style={({ pressed }) => ({ minWidth: 44, minHeight: 44, borderRadius: 14, backgroundColor: x.rpe === r ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                                <T size={14} weight="bold" tint={x.rpe === r ? color.ink : color.text}>{`${r}`}</T>
+                              </Pressable>
+                            ))}
+                          </View>
                           {x.kg > 0 && plateText(x.kg) ? <T size={13} tint={color.text2}>{plateText(x.kg)}</T> : null}
                           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                             <T size={13} tint={color.text2}>Rest</T>

@@ -3,7 +3,13 @@ import { splitCircuit } from './circuitCore';
 import { isTimed } from './timerCore';
 import type { DayPlan } from './planCore';
 
-export type SetLog = { reps: number; kg: number };
+/** A normal set has no type. Warm-ups never count for records, suggestions or charts. */
+export type SetType = 'warmup' | 'failure' | 'drop';
+export const SET_TYPES: [SetType, string][] = [['warmup', 'Warm-up'], ['failure', 'Failure'], ['drop', 'Drop set']];
+/** RPE is how hard it felt, 6 (easy) to 10 (nothing left). */
+export const RPE_VALUES = [6, 7, 8, 9, 10];
+export type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number };
+export const working = (sets: SetLog[]) => sets.filter((x) => x.type !== 'warmup');
 export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; why: string } };
 export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number };
 export type PR = { kg: number; reps: number; date: string };
@@ -46,6 +52,9 @@ export function suggestFor(w: Workouts, name: string, dose: string, before?: str
   if (!last || !last.some((x) => x.kg > 0)) return null;
   const { min, max } = repRange(dose);
   const poor = (sets: SetLog[]) => sets.filter((x) => x.reps < min).length * 2 >= sets.length;
+  const rpes = last.filter((x) => x.rpe).map((x) => x.rpe as number);
+  const maxed = rpes.length > 0 && rpes.reduce((a, b) => a + b, 0) / rpes.length >= 9.5;
+  if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => x.kg), why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
   if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), why: `You did ${max} reps on every set last time. Go a little heavier.` };
   if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), why: 'The reps came up short twice. Take a little off and build back up.' };
   return { kgs: last.map((x) => x.kg), why: `Same as last time. Get ${max} reps on every set, then go up.` };
@@ -108,8 +117,18 @@ const patch = (s: Session, i: number, f: (e: ExLog) => ExLog): Session => ({ ...
 
 export const toggleDone = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, done: !e.done }));
 export const markAllDone = (s: Session): Session => ({ ...s, exercises: s.exercises.map((e) => ({ ...e, done: true })) });
-export const setSet = (s: Session, i: number, k: number, v: Partial<SetLog>) =>
-  patch(s, i, (e) => ({ ...e, done: true, sets: e.sets.map((x, j) => (j === k ? { reps: Math.max(0, Math.min(500, v.reps ?? x.reps)), kg: Math.max(0, Math.min(1000, v.kg ?? x.kg)) } : x)) }));
+export const setSet = (s: Session, i: number, k: number, v: { reps?: number; kg?: number; type?: SetType | null; rpe?: number | null }) =>
+  patch(s, i, (e) => ({
+    ...e,
+    done: true,
+    sets: e.sets.map((x, j) => {
+      if (j !== k) return x;
+      const { type: _t, rpe: _r, ...rest } = x;
+      const type = v.type === undefined ? x.type : v.type ?? undefined;
+      const rpe = v.rpe === undefined ? x.rpe : v.rpe ?? undefined;
+      return { ...rest, reps: Math.max(0, Math.min(500, v.reps ?? x.reps)), kg: Math.max(0, Math.min(1000, v.kg ?? x.kg)), ...(type ? { type } : {}), ...(rpe ? { rpe } : {}) };
+    }),
+  }));
 export const addSet = (s: Session, i: number) =>
   patch(s, i, (e) => ({ ...e, sets: [...e.sets, e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 }] }));
 export const removeSet = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, sets: e.sets.length > 1 ? e.sets.slice(0, -1) : e.sets }));
@@ -128,7 +147,7 @@ export const beats = (a: SetLog, b: PR | undefined) => !b || a.kg > b.kg || (a.k
 
 export function best(sets: SetLog[]): SetLog | null {
   let top: SetLog | null = null;
-  for (const x of sets) if (x.reps > 0 && (!top || x.kg > top.kg || (x.kg === top.kg && x.reps > top.reps))) top = x;
+  for (const x of working(sets)) if (x.reps > 0 && (!top || x.kg > top.kg || (x.kg === top.kg && x.reps > top.reps))) top = x;
   return top;
 }
 
@@ -170,7 +189,8 @@ export function historyOf(w: Workouts, name: string, limit = 20): { date: string
   const out: { date: string; sets: SetLog[] }[] = [];
   for (const s of Object.values(w.sessions)) {
     const e = s.exercises.find((x) => x.name === name && x.done);
-    if (e && e.sets.some((x) => x.reps > 0)) out.push({ date: s.date, sets: e.sets.filter((x) => x.reps > 0) });
+    const sets = e ? working(e.sets).filter((x) => x.reps > 0) : [];
+    if (e && sets.length) out.push({ date: s.date, sets });
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
 }
