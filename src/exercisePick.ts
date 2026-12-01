@@ -1,5 +1,5 @@
 // Finding an exercise from our own list before anyone types a new one. Pure, so it can be tested alone.
-import { libraryGroups, type LibGroup } from './planCore';
+import { libraryGroups, libraryInfo, type Avoid, type Equipment, type LibGroup } from './planCore';
 
 export const GROUP_LABEL: Record<LibGroup, string> = {
   chest: 'Chest', back: 'Back', shoulders: 'Shoulders', rearDelts: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
@@ -30,3 +30,42 @@ export const isKnown = (q: string, mine: string[]) => {
   const n = q.trim().toLowerCase();
   return libraryGroups().some(([name]) => name.toLowerCase() === n) || mine.some((x) => x.toLowerCase() === n);
 };
+
+/** Other exercises for the same muscle that fit your equipment and joints, not already in the workout. */
+export function alternativesFor(name: string, equipment: Equipment, avoid: Avoid[], skip: string[], limit = 6): Pick[] {
+  const all = libraryInfo();
+  const me = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (!me) return [];
+  const have = new Set(skip.map((x) => x.toLowerCase()));
+  return all
+    .filter((x) => x.group === me.group && x.hold === me.hold && x.eq.includes(equipment) && !x.avoid.some((a) => avoid.includes(a)) && !have.has(x.name.toLowerCase()))
+    .slice(0, limit)
+    .map((x) => ({ name: x.name, group: GROUP_LABEL[x.group] }));
+}
+
+/** Share of the workout's sets for each muscle, in whole percent, biggest first. Adds up to 100. */
+export function muscleShare(items: { name: string; sets: number }[]): { label: string; pct: number }[] {
+  const group = new Map(libraryGroups().map(([n, g]) => [n.toLowerCase(), g]));
+  const tally = new Map<string, number>();
+  for (const it of items) {
+    const g = group.get(it.name.toLowerCase());
+    if (g && it.sets > 0) tally.set(GROUP_LABEL[g], (tally.get(GROUP_LABEL[g]) ?? 0) + it.sets);
+  }
+  const total = [...tally.values()].reduce((a, b) => a + b, 0);
+  if (!total) return [];
+  const rows = [...tally].map(([label, n]) => ({ label, raw: (n / total) * 100 })).sort((a, b) => b.raw - a.raw);
+  const out = rows.map((r) => ({ label: r.label, pct: Math.floor(r.raw) }));
+  let left = 100 - out.reduce((a, b) => a + b.pct, 0);
+  for (let i = 0; left > 0; i = (i + 1) % out.length, left--) out[i].pct++;
+  return out.filter((r) => r.pct > 0);
+}
+
+const SMALL: LibGroup[] = ['biceps', 'triceps', 'forearms', 'calves', 'abs', 'obliques', 'rearDelts'];
+const HEAVY = /squat|deadlift|bench press|hip thrust|overhead press|barbell row|pull-?up|lunge/i;
+
+/** Seconds of rest after a set when you have not chosen one: small muscles 60, big lifts 120, the rest 90. */
+export function defaultRest(name: string): number {
+  const g = new Map(libraryGroups().map(([n, x]) => [n.toLowerCase(), x])).get(name.toLowerCase());
+  if (g && SMALL.includes(g)) return 60;
+  return HEAVY.test(name) ? 120 : 90;
+}

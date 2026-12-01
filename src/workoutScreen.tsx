@@ -8,12 +8,14 @@ import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
-import { findExercises, isKnown } from './exercisePick';
+import { alternativesFor, findExercises, isKnown, muscleShare } from './exercisePick';
+import type { Avoid, Equipment } from './planCore';
+import { FillBar } from './viz';
 import { plateText } from './liftCore';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
 import { goalOf, mlText, totalOf } from './waterCore';
 import type { WaterApi } from './waterScreens';
-import { addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setBody, RPE_VALUES, SET_TYPES, working, setSet, sweatLoss, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
+import { lastNote, restFor, setNote, startWorkout, swapExercise, toggleSetOk, addExtra, addSet, circuitItems, circuitRounds, doneCount, finish, finishRound, undoRound, loadWorkouts, markAllDone, prText, removeExtra, removeSet, saveWorkouts, setBody, RPE_VALUES, SET_TYPES, working, setSet, sweatLoss, setsText, startSession, syncWithPlan, toggleDone, type Session, type Workouts } from './workout';
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
@@ -103,17 +105,26 @@ function BodyWeight({ s, last, onChange }: { s: Session; last: number | null; on
   );
 }
 
-export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void; water?: WaterApi }) {
+const clockText = (ms: number) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  return `${h ? `${h}:` : ''}${h ? String(m).padStart(2, '0') : m}:${String(sec).padStart(2, '0')}`;
+};
+
+export function WorkoutScreen({ api, day, onBack, onExercise, water, equipment, avoid }: { api: WorkoutApi; day: DayPlan | null; onBack: () => void; onExercise?: (name: string) => void; water?: WaterApi; equipment?: Equipment; avoid?: Avoid[] }) {
   const date = ymd(Date.now());
   const stored = api.w.sessions[date];
   const [open, setOpen] = useState<number | null>(null);
   const [name, setName] = useState('');
+  const [swap, setSwap] = useState<number | null>(null);
   // A logged workout opens as a summary. Editing is a deliberate step.
   const [editing, setEditing] = useState(false);
   const s: Session = stored ? syncWithPlan(stored, day, api.w) : startSession(date, day, api.w);
   const prs = api.w.prs;
   const [timer, setTimerState] = useState<HoldTimer | null>(activeTimer && activeTimer.endAt > Date.now() - 60_000 ? activeTimer : null);
-  const now = useNow(timer ? 250 : 60_000);
+  const now = useNow(timer ? 250 : s.startedAt && s.finishedAt == null ? 1000 : 60_000);
   const setTimer = (t: HoldTimer | null) => { activeTimer = t; setTimerState(t); };
   const startTimer = (exercise: string, set: number, seconds: number, rest = false) => {
     const t = { exercise, set, seconds, endAt: Date.now() + seconds * 1000, rest };
@@ -141,13 +152,42 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
   const history = Object.values(api.w.sessions).filter((x) => x.finishedAt && x.date !== date).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
   const records = Object.entries(prs).sort((a, b) => (a[1].date < b[1].date ? 1 : -1)).slice(0, 15);
 
+  const finishNow = () => { api.change((x) => finish(x, s, Date.now())); setEditing(false); setOpen(null); };
+  const barOn = !finished && !!s.startedAt;
+  const fresh = !finished && !s.startedAt && done === 0 && s.exercises.length > 0;
+  const share = muscleShare(s.exercises.map((e) => ({ name: e.name, sets: e.sets.length })));
+  const totalSets = s.exercises.reduce((a, e) => a + e.sets.length, 0);
+
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 40, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: barOn ? 120 : 40, gap: 16 }}>
         <View>
           <LinkButton label="‹ Back" onPress={onBack} />
           <Titled art="dumbbell">Log workout</Titled>
         </View>
+
+        {fresh ? (
+          <Card pad={20} style={{ gap: 12 }}>
+            <T size={14} weight="semibold" tint={color.text2}>Today's workout</T>
+            <T size={24} weight="bold">{s.title}</T>
+            <T size={15} tint={color.text2}>{`${s.exercises.length} exercises  ·  about ${Math.max(10, Math.round((totalSets * 3) / 5) * 5)} min`}</T>
+            {share.length ? (
+              <View style={{ gap: 8 }}>
+                <T size={13} weight="semibold" tint={color.text2}>Muscles worked</T>
+                {share.slice(0, 5).map((m) => (
+                  <View key={m.label} style={{ gap: 4 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <T size={15} weight="semibold">{m.label}</T>
+                      <T size={15} weight="bold" tint={color.yellow}>{`${m.pct}%`}</T>
+                    </View>
+                    <FillBar pct={m.pct} tint={color.yellow} height={8} label={`${m.label} ${m.pct} percent`} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Button label="Start workout" onPress={() => save(startWorkout(s, Date.now()))} />
+          </Card>
+        ) : null}
 
         {finished && !editing ? (
           <>
@@ -222,7 +262,12 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
                 <View style={{ gap: 12 }}>
                   {e.sets.map((x, k) => (
                     <View key={k} style={{ gap: 6 }}>
-                      <T size={13} weight="semibold" tint={x.type === 'warmup' ? color.yellow : color.text2}>{`Set ${k + 1}${x.type ? `  ·  ${SET_TYPES.find((t) => t[0] === x.type)?.[1]}` : ''}${x.rpe ? `  ·  RPE ${x.rpe}` : ''}`}</T>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <T size={13} weight="semibold" tint={x.type === 'warmup' ? color.yellow : color.text2}>{`Set ${k + 1}${x.type ? `  ·  ${SET_TYPES.find((t) => t[0] === x.type)?.[1]}` : ''}${x.rpe ? `  ·  RPE ${x.rpe}` : ''}`}</T>
+                        <Pressable accessibilityRole="checkbox" accessibilityLabel={`Set ${k + 1} done`} accessibilityState={{ checked: !!x.ok }} onPress={() => { save(toggleSetOk(s, i, k)); if (!x.ok && !timed && !finished && k < e.sets.length - 1) startTimer(e.name, k, restFor(api.w, e.name), true); }} style={({ pressed }) => ({ minWidth: 88, height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: x.ok ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                          <T size={14} weight="bold" tint={x.ok ? color.ink : color.text}>{x.ok ? '✓ Done' : 'Done'}</T>
+                        </Pressable>
+                      </View>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Stepper label="Weight" value={x.kg} step={2.5} unit="kg" onChange={(v) => save(setSet(s, i, k, { kg: v }))} />
                         <Stepper label={timed ? 'Seconds' : 'Reps'} value={x.reps} step={timed ? 5 : 1} unit={timed ? 'sec' : 'reps'} onChange={(v) => save(setSet(s, i, k, { reps: v }))} />
@@ -246,23 +291,58 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
                           </View>
                           {x.kg > 0 && plateText(x.kg) ? <T size={13} tint={color.text2}>{plateText(x.kg)}</T> : null}
                           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                            <T size={13} tint={color.text2}>Rest</T>
-                            {[60, 90, 120, 180].map((sec) => (
-                              <Pressable key={sec} accessibilityRole="button" accessibilityLabel={`Rest ${mmss(sec)}`} onPress={() => startTimer(e.name, k, sec, true)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-                                <T size={14} weight="bold" tint={color.yellow}>{mmss(sec)}</T>
-                              </Pressable>
-                            ))}
+                            <T size={13} tint={color.text2}>Rest after set</T>
+                            {[60, 90, 120, 180].map((sec) => {
+                              const chosen = restFor(api.w, e.name) === sec;
+                              return (
+                                <Pressable key={sec} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`Rest ${mmss(sec)} after each set of ${e.name}`} onPress={() => api.change((x) => ({ ...x, rest: { ...(x.rest ?? {}), [e.name]: sec } }))} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, borderRadius: 14, backgroundColor: chosen ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                                  <T size={14} weight="bold" tint={chosen ? color.ink : color.yellow}>{mmss(sec)}</T>
+                                </Pressable>
+                              );
+                            })}
                           </View>
                         </View>
                       ) : null}
                       {timed && x.reps > 0 ? <Button label={`Start ${x.reps} second timer`} height={48} bg={color.surface2} fg={color.yellow} onPress={() => startTimer(e.name, k, x.reps)} /> : null}
                     </View>
                   ))}
-                  <View style={{ flexDirection: 'row', gap: 16 }}>
+                  <View style={{ gap: 6 }}>
+                    <TextInput
+                      key={`${e.name}-note`}
+                      defaultValue={e.note ?? ''}
+                      onChangeText={(t) => save(setNote(s, i, t))}
+                      placeholder="Note, like seat 4 or felt easy"
+                      placeholderTextColor={color.text2}
+                      accessibilityLabel={`Note for ${e.name}`}
+                      multiline
+                      style={{ minHeight: 48, borderRadius: 14, backgroundColor: color.surface2, color: color.text, fontFamily: font.body, fontSize: 15, paddingHorizontal: 14, paddingVertical: 10 }}
+                    />
+                    {!e.note && lastNote(api.w, e.name, date) ? <T size={13} tint={color.text2}>{`Last time: ${lastNote(api.w, e.name, date)}`}</T> : null}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+                    {!finished && !e.circuit ? <LinkButton label={swap === i ? 'Close replace' : 'Replace exercise'} onPress={() => setSwap(swap === i ? null : i)} tint={color.yellow} /> : null}
                     <LinkButton label="Add a set" onPress={() => save(addSet(s, i))} tint={color.yellow} />
                     {e.sets.length > 1 ? <LinkButton label="Remove last set" onPress={() => save(removeSet(s, i))} /> : null}
                     {!e.planned ? <LinkButton label="Remove exercise" onPress={() => save(removeExtra(s, i))} /> : null}
                   </View>
+                  {swap === i && !finished ? (() => {
+                    const alts = alternativesFor(e.name, equipment ?? 'gym', avoid ?? [], s.exercises.map((x) => x.name));
+                    return (
+                      <View style={{ gap: 8 }}>
+                        <T size={13} weight="semibold" tint={color.text2}>Same muscle, fits your equipment</T>
+                        {alts.map((a) => (
+                          <Pressable key={a.name} accessibilityRole="button" accessibilityLabel={`Swap ${e.name} for ${a.name}`} onPress={() => { save(swapExercise(s, i, a.name, api.w)); setSwap(null); setOpen(i); }} style={({ pressed }) => ({ minHeight: 56, borderRadius: 16, backgroundColor: color.surface2, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+                            <View style={{ flex: 1 }}>
+                              <T size={16} weight="semibold">{a.name}</T>
+                              <T size={13} tint={color.text2}>{a.group}</T>
+                            </View>
+                            <T size={14} weight="bold" tint={color.yellow}>Swap</T>
+                          </Pressable>
+                        ))}
+                        {!alts.length ? <T size={14} tint={color.text2}>No other exercise for this muscle fits your equipment and joints.</T> : null}
+                      </View>
+                    );
+                  })() : null}
                 </View>
               ) : null}
             </Card>
@@ -353,7 +433,7 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
           })()}
         </Card>
 
-        <Button label={finished ? 'Save changes' : 'Finish workout'} disabled={done === 0} onPress={() => { api.change((x) => finish(x, s, Date.now())); setEditing(false); setOpen(null); }} />
+        <Button label={finished ? 'Save changes' : 'Finish workout'} disabled={done === 0} onPress={finishNow} />
 
           </>
         )}
@@ -382,6 +462,17 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
           </Card>
         ) : null}
       </ScrollView>
+      {barOn ? (
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 16, borderRadius: 28, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ paddingLeft: 8 }}>
+            <T size={12} tint={color.text2}>Workout time</T>
+            <T size={24} weight="bold" tint={color.yellow}>{clockText(now - (s.startedAt as number))}</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label={done === 0 ? 'Tick something to finish' : 'Finish'} height={52} disabled={done === 0} onPress={finishNow} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

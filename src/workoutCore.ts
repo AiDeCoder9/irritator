@@ -1,4 +1,5 @@
 /** Pure logic for logging workouts and personal records. No storage and no React. */
+import { defaultRest } from './exercisePick';
 import { splitCircuit } from './circuitCore';
 import { isTimed } from './timerCore';
 import type { DayPlan } from './planCore';
@@ -8,14 +9,14 @@ export type SetType = 'warmup' | 'failure' | 'drop';
 export const SET_TYPES: [SetType, string][] = [['warmup', 'Warm-up'], ['failure', 'Failure'], ['drop', 'Drop set']];
 /** RPE is how hard it felt, 6 (easy) to 10 (nothing left). */
 export const RPE_VALUES = [6, 7, 8, 9, 10];
-export type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number };
+export type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; /** Ticked as finished. */ ok?: boolean };
 export const working = (sets: SetLog[]) => sets.filter((x) => x.type !== 'warmup');
-export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; why: string } };
-export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number };
+export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; why: string }; /** The planned exercise this one replaced. */ swappedFrom?: string; note?: string };
+export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** When you pressed Start workout. */ startedAt?: number; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number };
 export type PR = { kg: number; reps: number; date: string };
 /** A gym visit that has started. Today shows the workout while it lasts. */
 export type Visit = { at: number; gymId: string | null; left: boolean };
-export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR>; visit?: Visit | null };
+export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR>; visit?: Visit | null; /** Rest in seconds after a set, chosen per exercise. */ rest?: Record<string, number> };
 
 export const emptyWorkouts: Workouts = { sessions: {}, prs: {}, visit: null };
 
@@ -97,8 +98,16 @@ export function syncWithPlan(s: Session, day: DayPlan | null | undefined, w?: Wo
   const fresh = startSession(s.date, day, w);
   const key = (n: string) => n.toLowerCase();
   const old = new Map(s.exercises.map((e) => [key(e.name), e]));
+  // An exercise you swapped in takes the place of the one it replaced.
+  const swaps = new Map(s.exercises.filter((e) => e.swappedFrom).map((e) => [key(e.swappedFrom as string), e]));
   const used = new Set<string>();
   const exercises = fresh.exercises.map((f) => {
+    const sw = swaps.get(key(f.name));
+    if (sw) {
+      used.add(key(sw.name));
+      used.add(key(f.name));
+      return { ...sw, dose: f.dose, planned: true, circuit: f.circuit };
+    }
     const o = old.get(key(f.name));
     if (!o) return f;
     used.add(key(f.name));
@@ -129,6 +138,31 @@ export const setSet = (s: Session, i: number, k: number, v: { reps?: number; kg?
       return { ...rest, reps: Math.max(0, Math.min(500, v.reps ?? x.reps)), kg: Math.max(0, Math.min(1000, v.kg ?? x.kg)), ...(type ? { type } : {}), ...(rpe ? { rpe } : {}) };
     }),
   }));
+export const toggleSetOk = (s: Session, i: number, k: number) =>
+  patch(s, i, (e) => ({ ...e, done: true, sets: e.sets.map((x, j) => (j === k ? (x.ok ? (({ ok: _o, ...r }) => r)(x) : { ...x, ok: true }) : x)) }));
+export const startWorkout = (s: Session, at: number): Session => (s.startedAt ? s : { ...s, startedAt: at });
+export const setNote = (s: Session, i: number, text: string) => patch(s, i, (e) => ({ ...e, note: text.trim() ? text.trim().slice(0, 300) : undefined }));
+/** The newest note you left on this exercise in an earlier session. */
+export function lastNote(w: Workouts, name: string, before: string): string | null {
+  for (const x of Object.values(w.sessions).sort((a, b) => (a.date < b.date ? 1 : -1))) {
+    if (x.date >= before) continue;
+    const e = x.exercises.find((y) => y.name === name && y.note);
+    if (e) return e.note as string;
+  }
+  return null;
+}
+/** Seconds of rest after each set: what you chose for this exercise, else a sensible default. */
+export const restFor = (w: Workouts, name: string) => w.rest?.[name] ?? defaultRest(name);
+/** Swap one exercise for another. Sets restart from the suggestion for the new exercise. */
+export function swapExercise(s: Session, i: number, newName: string, w: Workouts): Session {
+  const e = s.exercises[i];
+  if (!e || s.exercises.some((x) => x.name.toLowerCase() === newName.toLowerCase())) return s;
+  const target = suggestFor(w, newName, e.dose, s.date);
+  return patch(s, i, (o) => {
+    const { note: _n, target: _t, ...rest } = o;
+    return { ...rest, name: newName, done: false, sets: setsFor(o.dose, target), ...(target ? { target } : {}), swappedFrom: o.swappedFrom ?? o.name };
+  });
+}
 export const addSet = (s: Session, i: number) =>
   patch(s, i, (e) => ({ ...e, sets: [...e.sets, e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 }] }));
 export const removeSet = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, sets: e.sets.length > 1 ? e.sets.slice(0, -1) : e.sets }));
