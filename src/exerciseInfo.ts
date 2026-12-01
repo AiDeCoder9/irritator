@@ -1,5 +1,5 @@
 import type { Muscle } from './figure/mannequin';
-import { libraryGroups } from './planCore';
+import { libraryGroups, libraryInfo } from './planCore';
 import { FIGURE_FOR } from './figure/figureMap';
 
 export type Mistake = { wrong: string; fix: string };
@@ -316,3 +316,33 @@ export const guideNames = () => Object.keys(E);
 export const groupNames = () => Object.keys(GROUP_MUSCLES) as GroupName[];
 export const genericFor = (g: GroupName) => GENERIC[g];
 export const youtubeLink = (name: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} proper form`)}`;
+
+/** What you need for an exercise, worked out from its name and the equipment levels in the library. Never empty. */
+export function equipmentFor(name: string): string[] {
+  const n = name.toLowerCase();
+  const out: string[] = [];
+  const add = (...x: string[]) => x.forEach((y) => !out.includes(y) && out.push(y));
+  if (/^bench press$/.test(n)) add('Barbell', 'Bench');
+  else if (/machine|leg press|leg extension|leg curl|back extension/.test(n)) add('Machine');
+  else if (/cable|pushdown|pulldown|face pull|woodchop/.test(n) && !/dumbbell or cable/.test(n)) add('Cable machine');
+  else if (/pull-ups|chin-up|dead hang|hanging/.test(n)) add('Pull-up bar');
+  else if (/t-bar|barbell/.test(n)) add('Barbell');
+  else if (/^romanian deadlift$/.test(n)) add('Barbell');
+  else if (/hip thrust/.test(n)) add('Barbell', 'Bench');
+  else if (/ab wheel/.test(n)) add('Ab wheel');
+  else if (/backpack/.test(n)) add('Backpack');
+  else if (/towel/.test(n)) add('Towel');
+  else if (/table triceps/.test(n)) add('Table');
+  else if (/bench dips/.test(n)) add('Bench or sturdy chair');
+  else if (/step-up|box squat|sit to stand/.test(n)) add('Step, box or chair');
+  else if (/wall/.test(n)) add('A wall');
+  else if (/dumbbell|goblet|arnold|raise, light|reverse fly|biceps curl|hammer curl|kickback|shrug|wrist curl|reverse curl|farmer|suitcase|one-arm|chest-supported|floor press|overhead triceps|fly/.test(n)) {
+    add('Dumbbells');
+    if (/incline|chest-supported/.test(n)) add('Bench');
+  } else if (/plank|crunch|bridge|dead bug|bird dog|superman|hollow|russian|donkey|squeeze/.test(n)) add('Mat (optional)');
+  if (!out.length) {
+    const e = libraryInfo().find((x) => x.name.toLowerCase() === n);
+    add(e && !e.eq.includes('none') ? 'Gym equipment' : 'Bodyweight');
+  }
+  return out;
+}

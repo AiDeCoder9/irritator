@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { hasGuide, infoFor, muscleList, youtubeLink } from './exerciseInfo';
+import { EquipIcon } from './equipIcons';
+import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
 import { Figure, MuscleMap } from './figure/Figure';
 import { ProgressChart } from './progressChart';
 import { ymd } from './progressCore';
@@ -77,9 +78,29 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
             {info.primary.length ? (
               <Card pad={18} style={{ gap: 12 }}>
                 <MuscleMap primary={info.primary} secondary={info.secondary} label={`Muscles worked: ${muscleList(info.primary)}`} />
-                <View style={{ gap: 4 }}>
-                  <T size={15} weight="semibold">{`Works most: ${muscleList(info.primary)}`}</T>
-                  {info.secondary.length ? <T size={14} tint={color.text2}>{`Also helps: ${muscleList(info.secondary)}`}</T> : null}
+                <View style={{ gap: 0 }}>
+                  {[...info.primary.map((x) => [x, 'Main focus'] as const), ...info.secondary.map((x) => [x, 'Secondary focus'] as const)].map(([x, tag], i) => (
+                    <View key={`${x}-${tag}`} accessible accessibilityLabel={`${MUSCLE_LABEL[x]}, ${tag}`} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: color.line }}>
+                      <T size={16} weight="semibold">{MUSCLE_LABEL[x]}</T>
+                      <View style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: tag === 'Main focus' ? color.yellow : color.surface2 }}>
+                        <T size={12} weight="bold" tint={tag === 'Main focus' ? color.ink : color.text2}>{tag}</T>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+
+            {info.primary.length || info.figure ? (
+              <Card pad={18} style={{ gap: 12 }}>
+                <T size={13} weight="semibold" tint={color.text2}>You need</T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                  {equipmentFor(name).map((q) => (
+                    <View key={q} accessible accessibilityLabel={q} style={{ minWidth: 96, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: color.surface2 }}>
+                      <EquipIcon name={q} />
+                      <T size={13} weight="semibold" style={{ textAlign: 'center' }}>{q}</T>
+                    </View>
+                  ))}
                 </View>
               </Card>
             ) : null}
