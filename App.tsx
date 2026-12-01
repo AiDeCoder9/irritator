@@ -199,6 +199,9 @@ export default function App() {
     [update],
   );
 
+  // Hooks must stay above the early return for fonts, or the hook count changes once fonts load.
+  const laterPicker = useTimePicker('Leave home at');
+
   // Notice leaving with the app closed: keep the watched places in step with the saved ones.
   useEffect(() => {
     syncGeofences(state).catch(() => {});
@@ -411,7 +414,6 @@ export default function App() {
   };
 
   // "I'll train later today": move the countdown to a time you pick. Reminders restart from there.
-  const laterPicker = useTimePicker('Leave home at');
   const setLater = (h: number, m: number) =>
     run(async () => {
       const leaveBy = new Date();
