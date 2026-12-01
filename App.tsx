@@ -582,8 +582,13 @@ export default function App() {
       );
       break;
     case 'verifying':
-      screen = (
+      screen = route === 'workout' ? (
+        <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} onBack={() => setRoute('today')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
+      ) : route === 'exercise' ? (
+        <ExerciseScreen name={exName} api={workouts} onBack={() => setRoute(from)} backLabel="Today's workout" />
+      ) : (
         <VerifyScreen
+          onWorkout={() => setRoute('workout')}
           s={state}
           now={now}
           steps={vSteps}

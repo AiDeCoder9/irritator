@@ -16,6 +16,7 @@ export function VerifyScreen({
   onFinish,
   onFallback,
   onCancel,
+  onWorkout,
 }: {
   s: State;
   now: number;
@@ -25,6 +26,7 @@ export function VerifyScreen({
   onFinish: () => void;
   onFallback: () => void;
   onCancel: () => void;
+  onWorkout: () => void;
 }) {
   useKeepAwake();
   const v = s.verify!;
@@ -48,6 +50,7 @@ export function VerifyScreen({
       </View>
 
       <View style={{ flex: 1 }} />
+      <Button label="Open today's workout" onPress={onWorkout} />
       <Button label={done ? 'Finish check-in' : 'Finish unlocks when the time is up'} onPress={onFinish} disabled={!done} />
       <LinkButton label="I left. Cancel this check" onPress={onCancel} tint={color.text2} />
     </View>
