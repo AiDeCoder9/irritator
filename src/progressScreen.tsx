@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
+import { achievementsOf } from './achievementsCore';
+import type { Workouts } from './workoutCore';
 import { lastDays, statsOf, ymd, type Cell } from './progressCore';
 import type { State } from './store';
 import { color, font } from './theme';
@@ -211,7 +213,9 @@ export function ProgressScreen({
   onApply,
   onReview,
   onGoals,
+  workouts,
 }: {
+  workouts?: Workouts;
   s: State;
   water: Water;
   now: number;
@@ -272,6 +276,8 @@ export function ProgressScreen({
 
         <FormCard s={s} now={now} />
 
+        {workouts ? <AchievementsCard s={s} workouts={workouts} /> : null}
+
         {safetyOf(targets.health).hideWeight ? null : (
           <>
             <WeightCard water={water} targets={targets} now={now} onLogWeight={onLogWeight} onApply={onApply} />
@@ -289,5 +295,37 @@ export function ProgressScreen({
         </T>
       </ScrollView>
     </View>
+  );
+}
+
+/** Milestones: what you have earned and how far the next one is. */
+export function AchievementsCard({ s, workouts }: { s: State; workouts: Workouts }) {
+  const a = achievementsOf({ history: s.history, streak: s.streak, bestStreak: s.bestStreak, workouts });
+  return (
+    <Card pad={18} style={{ gap: 16 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <T size={14} weight="semibold" tint={color.text2}>Achievements</T>
+        <T size={14} weight="bold" tint={color.yellow}>{`${a.earned} of ${a.total}`}</T>
+      </View>
+      {a.ladders.map((l, i) => (
+        <View key={l.id} style={{ gap: 8, ...(i ? { borderTopWidth: 1, borderColor: color.line, paddingTop: 14 } : {}) }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <T size={16} weight="semibold">{l.title}</T>
+            <T size={13} tint={color.text2}>{l.next ? `${l.have} of ${l.next}` : 'All done'}</T>
+          </View>
+          {l.next ? <FillBar pct={Math.min(100, (l.have / l.next) * 100)} tint={color.yellow} height={8} label={`${l.title}: ${l.have} of ${l.next}`} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {l.steps.map((x) => {
+              const got = l.earned.includes(x);
+              return (
+                <View key={x} accessible accessibilityLabel={`${x} ${l.unit}${got ? ', earned' : ', not yet'}`} style={{ minWidth: 48, height: 36, paddingHorizontal: 12, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: got ? color.yellow : color.surface2 }}>
+                  <T size={13} weight="bold" tint={got ? color.ink : color.text2}>{got ? `✓ ${x}` : `${x}`}</T>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </Card>
   );
 }

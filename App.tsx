@@ -753,6 +753,7 @@ export default function App() {
         />
       ) : route === 'progress' ? (
         <ProgressScreen
+          workouts={workouts.w}
           s={state}
           water={water.w}
           now={now}
