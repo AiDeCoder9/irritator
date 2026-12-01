@@ -38,3 +38,21 @@ export function achievementsOf(input: { history: DayEntry[]; streak: number; bes
   ];
   return { ladders, earned: ladders.reduce((a, l) => a + l.earned.length, 0), total: ladders.reduce((a, l) => a + l.steps.length, 0) };
 }
+
+const LADDERS: Record<string, { title: string; unit: string }> = {
+  went: { title: 'Days you went', unit: 'days' },
+  streak: { title: 'Days in a row', unit: 'days' },
+  workouts: { title: 'Workouts logged', unit: 'workouts' },
+  records: { title: 'Exercises with a record', unit: 'exercises' },
+  runs: { title: 'Runs', unit: 'runs' },
+};
+
+/** Every step reached, as "ladder:step". Saved so each one is announced once. */
+export const earnedIds = (a: { ladders: Ladder[] }): string[] => a.ladders.flatMap((l) => l.earned.map((x) => `${l.id}:${x}`));
+
+/** Words for one earned step. */
+export function badgeLabel(id: string): { big: string; small: string } {
+  const [k, n] = id.split(':');
+  const l = LADDERS[k];
+  return l ? { big: `${n} ${Number(n) === 1 ? l.unit.replace(/s$/, '') : l.unit}`, small: l.title } : { big: id, small: '' };
+}

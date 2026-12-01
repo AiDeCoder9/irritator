@@ -6,7 +6,7 @@ import {
 import { Sora_800ExtraBold } from '@expo-google-fonts/sora';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import {
@@ -55,6 +55,9 @@ import { isActive, judge } from './src/verifyCore';
 import { stepsSince } from './src/health';
 import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary, sleepText } from './src/health';
 import { sleepCard } from './src/sleepCore';
+import { achievementsOf, earnedIds } from './src/achievementsCore';
+import { BadgePopup } from './src/badgePopup';
+import { MeasureScreen, useMeasures } from './src/measureScreen';
 import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, TargetsScreen, useFood } from './src/foodScreens';
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen } from './src/progressScreen';
@@ -79,7 +82,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -150,6 +153,7 @@ export default function App() {
   const starter = useStarter();
   const plan = usePlan();
   const workouts = useWorkouts();
+  const measures = useMeasures();
   const planCtx = {
     goal: food.f.targets.goal,
     minor: isMinor(food.f.targets),
@@ -201,6 +205,16 @@ export default function App() {
 
   // Hooks must stay above the early return for fonts, or the hook count changes once fonts load.
   const laterPicker = useTimePicker('Leave home at');
+
+  // New achievements are announced once. The first look only marks the ones you already have, so nothing floods in.
+  const earnedNow = useMemo(
+    () => earnedIds(achievementsOf({ history: state.history, streak: state.streak, bestStreak: state.bestStreak, workouts: workouts.w })),
+    [state.history, state.streak, state.bestStreak, workouts.w],
+  );
+  const freshBadges = useMemo(() => (state.badgesSeen ? earnedNow.filter((id) => !state.badgesSeen!.includes(id)) : []), [earnedNow, state.badgesSeen]);
+  useEffect(() => {
+    if (state.onboarded && state.badgesSeen == null) update({ badgesSeen: earnedNow });
+  }, [state.onboarded, state.badgesSeen, earnedNow, update]);
 
   // Notice leaving with the app closed: keep the watched places in step with the saved ones.
   useEffect(() => {
@@ -734,6 +748,8 @@ export default function App() {
         <TargetsScreen api={food} weightKg={water.w.weightKg} onBack={() => setRoute(targetsFrom)} backLabel={targetsFrom === 'goals' ? 'Goals' : 'Food'} />
       ) : route === 'fasting' ? (
         <FastingScreen api={food} onBack={() => setRoute('food')} />
+      ) : route === 'measure' ? (
+        <MeasureScreen api={measures} onBack={() => setRoute('progress')} />
       ) : route === 'review' ? (
         <ReviewScreen
           onBack={() => setRoute('progress')}
@@ -760,6 +776,7 @@ export default function App() {
           targets={food.f.targets}
           onReview={() => setRoute('review')}
           onGoals={() => setRoute('goals')}
+          onMeasure={() => setRoute('measure')}
           onLogWeight={(kg) => water.change((x) => setWeight(x, kg))}
           onApply={(delta) =>
             food.change((f) => {
@@ -850,6 +867,7 @@ export default function App() {
         </Pressable>
       ) : null}
       {laterPicker.sheet}
+      <BadgePopup ids={freshBadges} onClose={() => update({ badgesSeen: earnedNow })} />
     </View>
   );
 }
