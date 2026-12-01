@@ -573,11 +573,6 @@ export function SettingsScreen({
             {(s.bringOff ?? []).length ? <LinkButton label={`Show the ${s.bringOff.length} hidden suggestion${s.bringOff.length > 1 ? 's' : ''} again`} onPress={() => onChange({ bringOff: [] })} tint={color.yellow} /> : null}
           </View>
           <Row
-            title="Prove my workout"
-            sub="Gym days: stay 20 minutes at the gym"
-            right={<Toggle on={s.verifyWorkout} onPress={() => onChange({ verifyWorkout: !s.verifyWorkout })} label="Prove my workout" />}
-          />
-          <Row
             title="Check my location"
             sub="Turn off only to test at home"
             right={<Toggle on={s.verifyLocation} onPress={() => onChange({ verifyLocation: !s.verifyLocation })} label="Check my location at check-in" />}

@@ -444,14 +444,6 @@ export default function App() {
         setNotice(r.message);
         return;
       }
-      // Gym days: stay 20 minutes and take 100 steps first. The check starts now.
-      if (kindOf(state) === 'gym' && state.verifyWorkout && !isActive(state.verify, Date.now())) {
-        setVSteps(null);
-        setVFallback(false);
-        await run(() => beginVerify(state, r.gymId ?? null));
-        setSkipping(false);
-        return;
-      }
       setWasRun(kindOf(state) === 'run');
       await run(() => checkIn(state, note));
       setSkipping(false);
