@@ -14,6 +14,14 @@ const APK_TYPE = 'application/vnd.android.package-archive';
 
 type Phase = 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'downloaded' | 'error';
 
+/** Gives up on a request that never answers, so the screen cannot sit on "Checking" forever. */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const id = setTimeout(() => reject(new Error('Timed out')), ms);
+    p.then((v) => { clearTimeout(id); resolve(v); }, (e) => { clearTimeout(id); reject(e); });
+  });
+}
+
 /** Check for updates, download the newest APK from GitHub and open Android's installer. */
 export function UpdateScreen({ onBack }: { onBack: () => void }) {
   const mine = installedBuild(Application.nativeBuildVersion);
@@ -31,9 +39,9 @@ export function UpdateScreen({ onBack }: { onBack: () => void }) {
     // Small updates (screens, fixes) arrive without a new APK. Fetch those first.
     try {
       if (Updates.isEnabled) {
-        const u = await Updates.checkForUpdateAsync();
+        const u = await withTimeout(Updates.checkForUpdateAsync(), 20_000);
         if (u.isAvailable) {
-          await Updates.fetchUpdateAsync();
+          await withTimeout(Updates.fetchUpdateAsync(), 60_000);
           setJs('A small update was downloaded. Restart the app to use it.');
         }
       }
@@ -41,13 +49,15 @@ export function UpdateScreen({ onBack }: { onBack: () => void }) {
       // No network for this part. The full-app check below reports problems.
     }
     try {
-      const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 15_000);
+      const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' }, signal: ctl.signal }).finally(() => clearTimeout(timer));
       if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
       const found = pickLatest(await res.json());
       setLatest(found);
       setPhase(compare(mine, found) === 'newer' ? 'available' : 'current');
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'No connection.');
+      setMsg(e instanceof Error && e.name !== 'AbortError' ? e.message : 'Could not reach GitHub. Check your connection and try again.');
       setPhase('error');
     }
   };
