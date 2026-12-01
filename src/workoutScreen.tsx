@@ -8,6 +8,7 @@ import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { isTimed, mmss, timeLeft, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
+import { findExercises, isKnown } from './exercisePick';
 import { plateText } from './liftCore';
 import { Button, Card, LinkButton, T, Titled, topInset, useNow } from './ui';
 import { goalOf, mlText, totalOf } from './waterCore';
@@ -314,18 +315,42 @@ export function WorkoutScreen({ api, day, onBack, onExercise, water }: { api: Wo
         })() : null}
 
         <Card pad={16} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Did something extra? Add it.</T>
+          <T size={14} weight="semibold" tint={color.text2}>Did something extra? Search our list first.</T>
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder="Exercise name, like Cable curl"
+            placeholder="Search, like curl or chest"
             placeholderTextColor={color.text2}
-            accessibilityLabel="Extra exercise name"
-            returnKeyType="done"
-            onSubmitEditing={() => { save(addExtra(s, name, prs)); setName(''); }}
+            accessibilityLabel="Search for an extra exercise"
+            autoCorrect={false}
+            returnKeyType="search"
             style={{ minHeight: 52, borderRadius: 16, backgroundColor: color.surface2, color: color.text, fontFamily: font.body, fontSize: 16, paddingHorizontal: 16 }}
           />
-          <Button label="Add exercise" height={52} disabled={!name.trim()} bg={color.surface2} fg={color.text} onPress={() => { save(addExtra(s, name, prs)); setName(''); }} />
+          {(() => {
+            const text = name.trim();
+            if (!text) return null;
+            const picks = findExercises(text, Object.keys(prs), s.exercises.map((x) => x.name));
+            const add = (n: string) => { save(addExtra(s, n, prs)); setName(''); };
+            return (
+              <View style={{ gap: 8 }}>
+                {picks.map((p) => (
+                  <Pressable key={p.name} accessibilityRole="button" accessibilityLabel={`Add ${p.name}`} onPress={() => add(p.name)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 16, backgroundColor: color.surface2, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+                    <View style={{ flex: 1 }}>
+                      <T size={16} weight="semibold">{p.name}</T>
+                      <T size={13} tint={color.text2}>{p.group}</T>
+                    </View>
+                    <T size={14} weight="bold" tint={color.yellow}>Add</T>
+                  </Pressable>
+                ))}
+                {!picks.length ? (
+                  <>
+                    <T size={14} tint={color.text2}>{isKnown(text, Object.keys(prs)) ? 'That one is already in today\'s workout.' : 'Nothing in our list matches. You can add it yourself.'}</T>
+                    {!isKnown(text, Object.keys(prs)) ? <Button label={`Add "${text}" as a new exercise`} height={52} bg={color.surface2} fg={color.text} onPress={() => add(text)} /> : null}
+                  </>
+                ) : null}
+              </View>
+            );
+          })()}
         </Card>
 
         <Button label={finished ? 'Save changes' : 'Finish workout'} disabled={done === 0} onPress={() => { api.change((x) => finish(x, s, Date.now())); setEditing(false); setOpen(null); }} />

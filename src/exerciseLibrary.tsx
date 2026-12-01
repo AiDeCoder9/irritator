@@ -2,14 +2,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { infoFor } from './exerciseInfo';
+import { GROUP_LABEL } from './exercisePick';
 import { libraryGroups, type LibGroup } from './planCore';
 import { color, font } from './theme';
 import { Card, LinkButton, T, Titled, topInset } from './ui';
-
-const GROUP_LABEL: Record<LibGroup, string> = {
-  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', rearDelts: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
-  quads: 'Quads', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves', abs: 'Abs', obliques: 'Obliques', lowerBack: 'Lower back', traps: 'Traps',
-};
 
 /** Every exercise the plan can use. Search, filter by muscle, open one to see how it is done. */
 export function ExerciseLibraryScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (name: string) => void }) {
