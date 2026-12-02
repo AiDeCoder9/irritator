@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { ease, renderFigure, type El, type Muscle } from './mannequin';
+import { ease, renderFigure, type El, type Muscle, type Pose } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
@@ -37,14 +37,18 @@ const CYCLE_MS = 2800;
 /** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
 type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
 const FRAME_MS = 70;
+const BREATH_MS = 3600;
+const HOLD_KEYS = ['torso', 'shoulderR', 'elbowR', 'hipR', 'kneeR', 'ankleR'] as const;
+const isHold = (ex: { start: Pose; end: Pose }) => HOLD_KEYS.every((k) => Math.abs(ex.start[k] - ex.end[k]) < 3) && Math.abs(ex.start.root.y - ex.end.root.y) < 4;
 
 /** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
 function Figure2({ id, label, primary, secondary }: FigureProps) {
   const ex = useMemo(() => EXERCISES.find((e) => e.id === id), [id]);
   const [t, setT] = useState(0);
+  const calm = useRef(false);
   useEffect(() => {
     let still = false;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => (still = v)).catch(() => {});
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { still = v; calm.current = v; }).catch(() => {});
     const t0 = Date.now();
     const timer = setInterval(() => {
       if (still) return setT(0);
@@ -56,7 +60,12 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
     return () => clearInterval(timer);
   }, []);
   if (!ex) return null;
-  const pose = t <= 0 ? ex.start : t >= 1 ? ex.end : poseAt(ex, t);
+  let pose = t <= 0 ? ex.start : t >= 1 ? ex.end : poseAt(ex, t);
+  // Holds (plank) barely change between start and end: show slow breathing instead of a frozen figure.
+  if (isHold(ex) && !calm.current) {
+    const b = Math.sin((Date.now() / BREATH_MS) * Math.PI * 2);
+    pose = { ...ex.start, torso: ex.start.torso + b * 1.4, neck: (ex.start.neck ?? 0) + b * 2.5, shrug: (ex.start.shrug ?? 0) + b * 0.05 };
+  }
   const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'human', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
   return (
     <Svg width="100%" viewBox={`0 0 ${FRAME.w} ${FRAME.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME.w / FRAME.h }}>
