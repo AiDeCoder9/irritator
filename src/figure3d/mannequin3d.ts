@@ -47,6 +47,8 @@ export const HUMAN: Partial<Palette> = {
 };
 const HAIR: [number, number][] = [[-0.44, 0.42], [-0.47, 0.76], [-0.2, 0.99], [0.18, 1.0], [0.4, 0.84], [0.44, 0.7], [0.22, 0.8], [-0.04, 0.76], [-0.26, 0.62]];
 const HAIR_COLOR = '#2A1B12';
+const SHORTS = '#1B1E27';
+const SHOE = '#E9E9EC';
 export const ROOSTER: Partial<Palette> = {
   body: ['#8F3D1C', '#C4602D', '#EE9A63'],
   bodyFar: ['#74301A', '#A04F26'],
@@ -379,6 +381,12 @@ const LIMB: Record<string, { st: St[]; cap: [number, number] }> = {
 
 /** muscles: placed on a segment's surface. phi: 0 = segment front, +90 = outer side, 180 = back. */
 interface MDef { m: Muscle; seg: 'torso' | 'upperArm' | 'forearm' | 'thigh' | 'calf'; u: [number, number]; phi: number; half: number; frame?: 'body'; both?: boolean }
+const SEG_LINES: Record<string, [number, number, number][]> = {
+  upperArm: [[62, 0.2, 0.85], [128, 0.2, 0.85]],
+  forearm: [[70, 0.12, 0.8], [-60, 0.12, 0.7]],
+  thigh: [[40, 0.45, 0.92], [-28, 0.5, 0.95]],
+  calf: [[155, 0.18, 0.65], [35, 0.2, 0.7]],
+};
 const MDEFS: MDef[] = [
   { m: 'chest', seg: 'torso', u: [1.28, 2.22], phi: 36, half: 34, both: true },
   { m: 'abs', seg: 'torso', u: [0.3, 1.42], phi: 0, half: 24 },
@@ -463,6 +471,8 @@ export interface FigureOpts {
   roosterMan?: boolean;      // default true (orange skin, big comb, tail)
   colors?: Partial<Palette>;
   tail?: boolean;            // default = roosterMan and not human
+  /** filled during the render: where the head is on screen (for a photo overlay) */
+  headOut?: { x: number; y: number; r: number; rot: number };
   human?: boolean;           // default true: human head and skin instead of the rooster
   /** Equipment hook: receives the solved joints, returns 3D-sorted items. */
   props?: (j: Joints3, cam: Camera) => Item[];
@@ -521,7 +531,7 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
   };
 
   // ----- generic segment (limbs, neck, hands, feet)
-  const segment = (name: string, A: V3, Bp: V3, F0: V3, outward: V3, far: boolean, label: string, muscles: MDef[] = [], bodyFront?: V3, sampleU = [0.35, 0.6, 0.85], openStart = false) => {
+  const segment = (name: string, A: V3, Bp: V3, F0: V3, outward: V3, far: boolean, label: string, muscles: MDef[] = [], bodyFront?: V3, sampleU = [0.35, 0.6, 0.85], openStart = false, cloth?: { u0: number; u1: number; fill: string }) => {
     const L = LIMB[name];
     const ax = vnorm(vsub(Bp, A)), len = vlen(vsub(Bp, A));
     const F = vperp(F0, ax);
@@ -562,6 +572,25 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
       if (d.frame === 'body' && bodyFront) { Fv = vperp(bodyFront, ax); Ov = vcross(ax, Fv); if (vdot(Ov, outward) < 0) Ov = vmul(Ov, -1); }
       els.push(...musclePatch((u, ph) => surf(u, ph, 1.0, Fv, Ov), vlerp(A, Bp, 0.5), Fv, Ov, d, 1, far, hw));
     }
+    // clothes over the skin (shorts, shoes)
+    if (cloth) {
+      const us = [0, 1, 2, 3, 4].map(i => cloth.u0 + (cloth.u1 - cloth.u0) * i / 4);
+      const rr2 = us.map(u => Array.from({ length: 12 }, (_, i) => V(surf(u, i * 30, 1.07))));
+      const cc2 = us.map(u => V(vlerp(A, Bp, u)));
+      const cp = sweepOutline(rr2, cc2, 0.01 * cam.scale * pa.k, 0.01 * cam.scale * pb.k, fore);
+      els.push(pathEl(smoothPath(cp.map(q => q.p)), cloth.fill, { stroke: shade(cloth.fill, 0.55), 'stroke-width': lw, 'stroke-opacity': 0.8 }));
+      els.push(pathEl(smoothPath(tone(cp, 0.84, 0.16 * hw)), shade(cloth.fill, 1.3), { opacity: 0.85 }));
+    }
+    // muscle definition lines along the limb, only where the surface faces the camera
+    if (RM && !far) {
+      const vcam = toCam(cam, vlerp(A, Bp, 0.5));
+      for (const [phi, u0, u1] of SEG_LINES[name] ?? []) {
+        const n = vadd(vmul(F, Math.cos(phi * DEG)), vmul(O, Math.sin(phi * DEG)));
+        if (vdot(n, vcam) < 0.35) continue;
+        const pts3 = [0, 1, 2, 3].map(i => V(surf(u0 + (u1 - u0) * i / 3, phi, 1.0)));
+        els.push(pathEl(smoothPath(pts3, false), 'none', { stroke: C.line, 'stroke-width': r1(0.04 * cam.scale), 'stroke-linecap': 'round', opacity: 0.4 }));
+      }
+    }
     const mid = vlerp(A, Bp, 0.5);
     const rr = (L.st[0][3] + L.st[L.st.length - 1][3]) / 2 * B;
     const samples = sampleU.map(u => { const q = vlerp(A, Bp, u); return vadd(q, vmul(toCam(cam, q), rr * 0.8)); });
@@ -579,9 +608,9 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
     segment('forearm', s.elbow, s.wrist, s.armFront, out, far, 'forearm' + tag, tinted('forearm'));
     segment('hand', s.wrist, s.knuckle, s.armFront, out, far, 'hand' + tag);
     const outL = vmul(j.pelvis.right, s.sign);
-    segment('thigh', s.hip, s.knee, s.kneeFront, outL, far, 'thigh' + tag, tinted('thigh'), undefined, [0.4, 0.65, 0.9], true);
+    segment('thigh', s.hip, s.knee, s.kneeFront, outL, far, 'thigh' + tag, tinted('thigh'), undefined, [0.4, 0.65, 0.9], true, RM ? { u0: 0, u1: 0.45, fill: SHORTS } : undefined);
     segment('calf', s.knee, s.ankle, s.kneeFront, outL, far, 'calf' + tag, tinted('calf'));
-    segment('foot', s.heel, s.toe, s.footUp, outL, far, 'foot' + tag);
+    segment('foot', s.heel, s.toe, s.footUp, outL, far, 'foot' + tag, [], undefined, undefined, false, RM ? { u0: 0, u1: 1, fill: SHOE } : undefined);
   }
   // ----- neck
   segment('neck', vsub(j.neckBase, vmul(j.head.up, 0.15)), vadd(j.atlas, vmul(j.head.up, 0.1)), j.head.front, j.head.right, false, 'neck');
@@ -628,6 +657,14 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
       for (const s of [0.62, 0.92, 1.2]) line(arc(s, s + 0.03, -20, 20, 3), 0.045, 0.5);
       for (const sg of [1, -1] as const) line([j.torsoSurf(1.5, 4, sg), j.torsoSurf(1.44, 30, sg), j.torsoSurf(1.55, 58, sg)], 0.05, 0.55);
     }
+    if (RM) { // shorts on the pelvis
+      const ss = [0, 1, 2, 3, 4].map(i => TORSO[0][0] + (0.3 - TORSO[0][0]) * i / 4);
+      const rr3 = ss.map(s => Array.from({ length: 16 }, (_, i) => V(j.torsoSurf(s, i * 22.5, 1, 1.06))));
+      const cc3 = ss.map(s => V(j.spineAt(s).o));
+      const sp = sweepOutline(rr3, cc3, 0.1 * cam.scale * pa.k, 0.02 * cam.scale * pb.k, fore);
+      els.push(pathEl(smoothPath(sp.map(q => q.p)), SHORTS, { stroke: shade(SHORTS, 0.55), 'stroke-width': lw, 'stroke-opacity': 0.8 }));
+      els.push(pathEl(smoothPath(tone(sp, 0.84, 0.16 * hw)), shade(SHORTS, 1.3), { opacity: 0.85 }));
+    }
     const inside = (q: V3) => {
       // local coords against the pelvis frame (spine bend ignored for the test)
       const d = vsub(q, j.pelvis.o); const s = vdot(d, j.pelvis.up);
@@ -660,6 +697,7 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
     pts.push(V(vadd(hc, vmul(h.up, R[1]))), V(vadd(hc, vmul(h.up, -R[1]))));
     const hullP = thin(hull2(pts), 18);
     const pc = V(hc);
+    if (opts.headOut) { const up = V(vadd(hc, h.up)); opts.headOut.x = pc.x; opts.headOut.y = pc.y; opts.headOut.r = R[0] * cam.scale * P(hc).k; opts.headOut.rot = Math.atan2(up.x - pc.x, -(up.y - pc.y)) / DEG; }
     const hp = hullP.map(p => ({ p, c: pc }));
     const hw = R[0] * cam.scale * P(hc).k;
     const els: El[] = [
@@ -688,7 +726,14 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
       if (vv > 0.12) {
         const u = vperp(h.up, eye.n), w = vcross(eye.n, u);
         if (RM && !HUM) late.push(ellipseEl(ellipse2(cam, eye.p, vmul(u, 0.085 * HS), vmul(w, 0.085 * HS)), '#F2A93B'));
+        if (HUM) late.push(ellipseEl(ellipse2(cam, vadd(eye.p, vmul(eye.n, 0.005)), vmul(u, 0.075 * HS), vmul(w, 0.1 * HS)), '#F4F1EA'));
         late.push(ellipseEl(ellipse2(cam, vadd(eye.p, vmul(eye.n, 0.01)), vmul(u, 0.055 * HS), vmul(w, 0.055 * HS)), C.ink));
+        if (HUM) {
+          const b0 = surfPt(0.22, 0.64, sg), b1 = surfPt(0.4, 0.62, sg);
+          late.push(pathEl(smoothPath([V(b0.p), V(b1.p)], false), 'none', { stroke: HAIR_COLOR, 'stroke-width': r1(0.06 * cam.scale), 'stroke-linecap': 'round', opacity: 0.9 }));
+          const m0 = surfPt(0.4, 0.2, sg), m1 = surfPt(0.46, 0.2, sg);
+          if (vdot(m0.n, toCam(cam, m0.p)) > 0.2) late.push(pathEl(smoothPath([V(m0.p), V(m1.p)], false), 'none', { stroke: '#7A3B2C', 'stroke-width': r1(0.05 * cam.scale), 'stroke-linecap': 'round', opacity: 0.85 }));
+        }
       }
     }
     if (HUM) {

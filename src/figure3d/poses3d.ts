@@ -81,10 +81,10 @@ export const EXERCISES3: Exercise3[] = [benchPress()];
 export const benchPress3 = EXERCISES3[0];
 
 /** Stable app entry: the finished frame (figure + equipment) for t in 0..1 (0 = lockout, 1 = bar at chest). */
-export function renderExercise3(ex: Exercise3, t: number, tint = true): El[] {
+export function renderExercise3(ex: Exercise3, t: number, tint = true, headOut?: { x: number; y: number; r: number; rot: number }): El[] {
   const pose = poseAt3(ex, t);
   return renderFigure3(pose, {
-    camera: cameraFor(ex), primary: tint ? ex.primary : [], secondary: tint ? ex.secondary : [], tail: false,
+    camera: cameraFor(ex), primary: tint ? ex.primary : [], secondary: tint ? ex.secondary : [], tail: false, headOut,
     props: (j, c) => ex.props(j, c, pose),
   });
 }

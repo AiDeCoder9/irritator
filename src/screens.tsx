@@ -1,7 +1,7 @@
 import { hoursText, SLEEP_MAX, SLEEP_MIN, type SleepCardModel } from './sleepCore';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { activeGym, travelOf } from './gym';
 import { kindOf } from './kinds';
@@ -11,6 +11,7 @@ import { gearFor } from './gearCore';
 import type { DayPlan } from './planCore';
 import { clockText, DAY_NAMES, dayName, inText, laterLeaveBy, leaveByOf, leftHomeOf, pad, time12, timeOnDay, timeText } from './phase';
 import { Places } from './places';
+import { useFace } from './faceStore';
 import { WeekPlan } from './weekPlan';
 import { useTimePicker } from './timePicker';
 import type { State } from './store';
@@ -529,6 +530,7 @@ export function SettingsScreen({
   onExercises?: () => void;
 }) {
   const tp = useTimePicker('I wake up at');
+  const face = useFace();
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={page} keyboardShouldPersistTaps="handled">
@@ -677,6 +679,7 @@ export function SettingsScreen({
         <Card pad={8}>
           <Row first title="App updates" sub="Download and install the newest version" right={<Chevron />} onPress={onUpdates} />
           <Row title="Backup and restore" sub="Keep your streak if you lose this phone" right={<Chevron />} onPress={onBackup} />
+          <Row title="Your face on the mannequin" sub={face.uri ? 'Photo saved on this phone. Tap to retake or remove.' : 'Take a selfie. It stays on this phone.'} right={<Chevron />} onPress={() => (face.uri ? Alert.alert('Your face', 'Retake the photo or remove it?', [{ text: 'Retake', onPress: face.retake }, { text: 'Remove', style: 'destructive', onPress: face.remove }, { text: 'Cancel', style: 'cancel' }]) : face.retake())} />
           {onPrivacy ? <Row title="Privacy" sub="What stays on the phone and what is asked for" right={<Chevron />} onPress={onPrivacy} /> : null}
           <Row title="Run setup again" right={<Chevron />} onPress={onSetup} />
         </Card>

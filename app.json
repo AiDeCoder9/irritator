@@ -58,7 +58,13 @@
           "isAndroidBackgroundLocationEnabled": true
         }
       ],
-      "./plugins/withLockScreen"
+      "./plugins/withLockScreen",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "IRRITATOR uses the camera once to take the selfie for your mannequin. The photo stays on this phone."
+        }
+      ]
     ],
     "runtimeVersion": {
       "policy": "appVersion"
