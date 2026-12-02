@@ -19,7 +19,7 @@ def lie(t):
         pb=arm.pose.bones['Head']; h0=pb.head.copy(); R=Matrix.Rotation(math.radians(HP),4,'X'); T=Matrix.Translation(h0)
         pb.matrix=T@R@T.inverted()@pb.matrix; bpy.context.view_layer.update()
     for s in 'lr':
-        P.aim(arm,'thigh_'+s,(0,0.9,0.45)); P.aim(arm,'calf_'+s,(0,0.25,-1)); P.aim(arm,'foot_'+s,P.FOOT if P.FOOT else (0,1,-0.3))
+        P.aim(arm,'thigh_'+s,(0,0.9,0.45)); P.aim(arm,'calf_'+s,(0,0.25,-1)); P.aim(arm,'foot_'+s,(0,1,-0.2))
         up=(0,0.3*(1-t),-0.7*(1-t)+1.0*t) # upperarm
         P.aim(arm,'upperarm_'+s,up); P.aim(arm,'lowerarm_'+s,(0,0.0,1))
 def bench_frame(t,path):

@@ -34,7 +34,7 @@ export const figureIds = () => EXERCISES.map((e) => e.id);
 const CYCLE_MS = 2800;
 
 /** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
-type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[]; sex?: 'male' | 'female' | null };
+type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
 const FRAME_MS = 70;
 
 /** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
@@ -65,9 +65,9 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
   );
 }
 
-/** Rendered frames of a rigged human (Quaternius Universal Base Characters, CC0). All frames stay mounted so playback never flickers. */
-function FramePlayer({ id, label, sex }: { id: string; label: string; sex: 'male' | 'female' }) {
-  const seq = ANIM[id][sex];
+/** Rendered frames of the wooden mannequin (Quaternius Universal Animation Library, CC0). All frames stay mounted so playback never flickers. */
+function FramePlayer({ id, label }: { id: string; label: string }) {
+  const seq = ANIM[id];
   const [k, setK] = useState(0);
   useEffect(() => {
     let still = false;
@@ -91,9 +91,9 @@ function FramePlayer({ id, label, sex }: { id: string; label: string; sex: 'male
   );
 }
 
-/** Exercises with rendered human frames use them (body picked by sex); the rest keep the drawn side-view figure. */
+/** Exercises with rendered human frames use them ; the rest keep the drawn side-view figure. */
 export function Figure(p: FigureProps) {
-  if (ANIM[p.id]) return <FramePlayer id={p.id} label={p.label} sex={p.sex === 'female' ? 'female' : 'male'} />;
+  if (ANIM[p.id]) return <FramePlayer id={p.id} label={p.label} />;
   return <Figure2 {...p} />;
 }
 

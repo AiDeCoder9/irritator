@@ -1,11 +1,9 @@
 # Exercise frame sequences
 
 `assets/anim/*.webp` are rendered with Blender (`pip install bpy`) from the Quaternius
-Universal Base Characters (CC0): `Superhero_Male.gltf` and `Superhero_Female.gltf`
-plus `Hair_Buzzed` / `Hair_Long`. The mannequin-only variant uses UAL1_Standard.fbx.
+Universal Animation Library wooden mannequin (CC0, `UAL1_Standard.fbx`).
 
-    CHAR=Superhero_Male HAIR=Hair_Buzzed TAG=m HP=-115 python -I ual_exercises.py 10 bench
-    (also: curl, squat; female: CHAR=Superhero_Female HAIR=Hair_Long TAG=f)
+    HP=0 TAG=w python -I ual_exercises.py 10 bench     (also: curl, squat)
 
-The scripts expect the glTF files at the path set in `ual_pose.py` (edit `D`). They then get
-cropped to 480x420 WebP and listed in `src/figure/animAssets.ts`.
+Frames are cropped to 480x420 WebP and listed in `src/figure/animAssets.ts`.
+Setting CHAR/HAIR env vars to a Quaternius Superhero glTF renders a realistic body instead (HP=-115 for the bench head tilt).
