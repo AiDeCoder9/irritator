@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Image, View } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { ease, renderFigure, type El, type Muscle } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
-import { ease as ease3 } from '../figure3d/mannequin3d';
-import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { RealMuscleMap } from './RealMap';
+import { ANIM, FRAME_COUNT, FRAME_SIZE } from './animAssets';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -35,7 +34,7 @@ export const figureIds = () => EXERCISES.map((e) => e.id);
 const CYCLE_MS = 2800;
 
 /** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
-type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
+type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[]; sex?: 'male' | 'female' | null };
 const FRAME_MS = 70;
 
 /** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
@@ -66,11 +65,9 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
   );
 }
 
-const STEPS = 30;
-
-/** Three-quarter view of the bench press. Frames are drawn once, then played back. */
-function Figure3({ label }: { label: string }) {
-  const frames = useMemo(() => Array.from({ length: STEPS + 1 }, (_, i) => renderExercise3(benchPress3, ease3(i / STEPS))), []);
+/** Rendered frames of a rigged human (Quaternius Universal Base Characters, CC0). All frames stay mounted so playback never flickers. */
+function FramePlayer({ id, label, sex }: { id: string; label: string; sex: 'male' | 'female' }) {
+  const seq = ANIM[id][sex];
   const [k, setK] = useState(0);
   useEffect(() => {
     let still = false;
@@ -80,20 +77,24 @@ function Figure3({ label }: { label: string }) {
       if (still) return setK(0);
       const p = ((Date.now() - t0) % CYCLE_MS) / CYCLE_MS;
       const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-      setK(Math.round(Math.min(1, Math.max(0, (tri - 0.08) / 0.84)) * STEPS));
+      // Short holds at both ends so the position reads clearly.
+      setK(Math.round(Math.min(1, Math.max(0, (tri - 0.08) / 0.84)) * (FRAME_COUNT - 1)));
     }, FRAME_MS);
     return () => clearInterval(timer);
   }, []);
   return (
-    <Svg width="100%" viewBox={`0 0 ${FRAME3.w} ${FRAME3.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME3.w / FRAME3.h }}>
-      <Els els={frames[k]} />
-    </Svg>
+    <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: FRAME_SIZE.w / FRAME_SIZE.h, backgroundColor: '#2C2C31', borderRadius: 12, overflow: 'hidden' }}>
+      {seq.map((src, i) => (
+        <Image key={i} source={src as number} resizeMode="contain" style={{ position: 'absolute', width: '100%', height: '100%', opacity: i === k ? 1 : 0 }} />
+      ))}
+    </View>
   );
 }
 
-/** Bench press uses the new three-quarter figure; every other exercise keeps the side-view one. */
+/** Exercises with rendered human frames use them (body picked by sex); the rest keep the drawn side-view figure. */
 export function Figure(p: FigureProps) {
-  return p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
+  if (ANIM[p.id]) return <FramePlayer id={p.id} label={p.label} sex={p.sex === 'female' ? 'female' : 'male'} />;
+  return <Figure2 {...p} />;
 }
 
 /** Front and back view with the working muscles tinted. */

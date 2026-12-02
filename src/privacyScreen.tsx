@@ -59,6 +59,7 @@ export function PrivacyScreen({ onBack }: { onBack: () => void }) {
       <Card pad={18} style={{ gap: 10 }}>
         <T size={18} weight="bold">Credits</T>
         <T size={15} tint={color.text2}>The muscle images are made from the Z-Anatomy 3D atlas (z-anatomy.com), which is built on BodyParts3D from the Database Center for Life Science, Japan. Shared under the Creative Commons Attribution-ShareAlike licence (CC BY-SA). The images were rendered and cut into separate muscle layers for this app.</T>
+        <T size={15} tint={color.text2}>The exercise figures are rendered from the Universal Base Characters by Quaternius (quaternius.com), released into the public domain (CC0). Credit is not required; it is given with thanks.</T>
       </Card>
     </ScrollView>
   );
