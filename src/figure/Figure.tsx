@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Image, View } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { ease, renderFigure, type El, type Muscle } from './mannequin';
@@ -7,7 +7,6 @@ import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { RealMuscleMap } from './RealMap';
-import { REAL_FRAMES } from './realFrames';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -58,7 +57,7 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
   }, []);
   if (!ex) return null;
   const pose = t <= 0 ? ex.start : t >= 1 ? ex.end : poseAt(ex, t);
-  const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'rooster', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
+  const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'human', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
   return (
     <Svg width="100%" viewBox={`0 0 ${FRAME.w} ${FRAME.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME.w / FRAME.h }}>
       <Rect x={0} y={FRAME.floor} width={FRAME.w} height={FRAME.h - FRAME.floor} fill="#2C2C31" />
@@ -94,30 +93,7 @@ function Figure3({ label }: { label: string }) {
 
 /** Bench press uses the new three-quarter figure; every other exercise keeps the side-view one. */
 export function Figure(p: FigureProps) {
-  return REAL_FRAMES[p.id] ? <FigureReal id={p.id} label={p.label} /> : <Figure2 {...p} />;
-}
-
-/** Real muscle model, rendered in Blender. Plays the frames start, end, start. Holds still when reduced motion is on. */
-function FigureReal({ id, label }: { id: string; label: string }) {
-  const frames = REAL_FRAMES[id];
-  const [k, setK] = useState(0);
-  useEffect(() => {
-    let still = false;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => (still = v)).catch(() => {});
-    const t0 = Date.now();
-    const timer = setInterval(() => {
-      if (still) return setK(0);
-      const p = ((Date.now() - t0) % CYCLE_MS) / CYCLE_MS;
-      const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-      setK(Math.round(Math.min(1, Math.max(0, (tri - 0.08) / 0.84)) * (frames.length - 1)));
-    }, FRAME_MS);
-    return () => clearInterval(timer);
-  }, [frames.length]);
-  return (
-    <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: 720 / 480, backgroundColor: '#0F0F11', borderRadius: 12, overflow: 'hidden' }}>
-      {frames.map((src, i) => <Image key={i} source={src} resizeMode="contain" style={{ position: 'absolute', width: '100%', height: '100%', opacity: i === k ? 1 : 0 }} />)}
-    </View>
-  );
+  return p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
 }
 
 /** Front and back view with the working muscles tinted. */

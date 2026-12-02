@@ -38,6 +38,15 @@ export const PALETTE: Palette = {
   yellow: '#FFD60A', yellowDeep: '#E8BE00', ink: '#14120A',
   steel: ['#7D838B', '#B9BEC5', '#E1E4E8'],
 };
+export const HUMAN: Partial<Palette> = {
+  body: ['#9A6240', '#CF8E62', '#F0B890'],
+  bodyFar: ['#7F4E31', '#AC7650'],
+  line: '#5E3822',
+  primary: ['#8A1119', '#D42A33'],
+  secondary: ['#E9A94F', '#F8C777'],
+};
+const HAIR: [number, number][] = [[-0.44, 0.42], [-0.47, 0.76], [-0.2, 0.99], [0.18, 1.0], [0.4, 0.84], [0.44, 0.7], [0.22, 0.8], [-0.04, 0.76], [-0.26, 0.62]];
+const HAIR_COLOR = '#2A1B12';
 export const ROOSTER: Partial<Palette> = {
   body: ['#8F3D1C', '#C4602D', '#EE9A63'],
   bodyFar: ['#74301A', '#A04F26'],
@@ -453,7 +462,8 @@ export interface FigureOpts {
   secondary?: Muscle[];
   roosterMan?: boolean;      // default true (orange skin, big comb, tail)
   colors?: Partial<Palette>;
-  tail?: boolean;            // default = roosterMan
+  tail?: boolean;            // default = roosterMan and not human
+  human?: boolean;           // default true: human head and skin instead of the rooster
   /** Equipment hook: receives the solved joints, returns 3D-sorted items. */
   props?: (j: Joints3, cam: Camera) => Item[];
   /** camera (renderFigure3 only); default DEFAULT_CAMERA */
@@ -477,7 +487,8 @@ export function renderFigure3(pose: Pose3, opts: FigureOpts = {}): El[] {
 
 export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): Item[] {
   const RM = opts.roosterMan ?? true;
-  const C: Palette = { ...PALETTE, ...(RM ? ROOSTER : {}), ...(opts.colors ?? {}) };
+  const HUM = opts.human ?? true;
+  const C: Palette = { ...PALETTE, ...(RM ? (HUM ? HUMAN : ROOSTER) : {}), ...(opts.colors ?? {}) };
   const j = solve3(pose, { roosterMan: RM });
   const B = j.bulk;
   const prim = new Set(opts.primary ?? []), sec = new Set(opts.secondary ?? []);
@@ -676,10 +687,14 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
       const vv = vdot(eye.n, toCam(cam, eye.p));
       if (vv > 0.12) {
         const u = vperp(h.up, eye.n), w = vcross(eye.n, u);
-        if (RM) late.push(ellipseEl(ellipse2(cam, eye.p, vmul(u, 0.085 * HS), vmul(w, 0.085 * HS)), '#F2A93B'));
+        if (RM && !HUM) late.push(ellipseEl(ellipse2(cam, eye.p, vmul(u, 0.085 * HS), vmul(w, 0.085 * HS)), '#F2A93B'));
         late.push(ellipseEl(ellipse2(cam, vadd(eye.p, vmul(eye.n, 0.01)), vmul(u, 0.055 * HS), vmul(w, 0.055 * HS)), C.ink));
       }
     }
+    if (HUM) {
+      const hair = HAIR.map(([x, y]) => V(H(x, y)));
+      els.push(pathEl(smoothPath(hair), HAIR_COLOR));
+    } else {
     // comb (sagittal plane), beak (little pyramid), wattle
     const comb = (RM ? COMB_SOFT : COMB).map(([x, y]) => V(H(x, y)));
     const cc = m2(comb.reduce((s, q) => a2(s, q), { x: 0, y: 0 }), 1 / comb.length);
@@ -689,12 +704,13 @@ export function figureItems(pose: Pose3, cam: Camera, opts: FigureOpts = {}): It
     els.push(pathEl(polyPath(beak), RM ? '#FFC93C' : C.yellowDeep, { stroke: RM ? '#D99A1E' : '#B99500', 'stroke-width': r1(lw * 0.8), 'stroke-linejoin': 'round' }));
     const wat = (RM ? [[0.42, 0.24], [0.5, 0.0], [0.42, -0.1], [0.33, 0.08]] : [[0.42, 0.22], [0.5, 0.05], [0.43, -0.02], [0.37, 0.12]]).map(([x, y]) => V(H(x, y)));
     els.push(pathEl(smoothPath(wat), RM ? '#D42A33' : C.primary[1]));
+    }
     els.push(...late);
     items.push({ els, depth: P(hc).depth, samples: [vadd(hc, vmul(toCam(cam, hc), R[0] * 0.8))], label: 'head' });
   }
 
   // ----- rooster tail
-  if ((opts.tail ?? RM) && RM) {
+  if ((opts.tail ?? (RM && !HUM)) && RM) {
     const base = j.torsoSurf(0.2, 180, 1, 0.85);
     const ta = pose.tail?.a ?? vmul(j.pelvis.front, -1), tb = pose.tail?.b ?? j.pelvis.up;
     const A = vnorm(ta), Bv = vperp(tb, A);

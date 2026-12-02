@@ -80,6 +80,15 @@ export const ROOSTER: Partial<Palette> = {
   primary: ['#8A1119', '#D42A33'],
   secondary: ['#E9A94F', '#F8C777'],
 };
+export const HUMAN: Partial<Palette> = {
+  body: ['#9A6240', '#CF8E62', '#F0B890'],
+  bodyFar: ['#7F4E31', '#AC7650'],
+  line: '#5E3822',
+  primary: ['#8A1119', '#D42A33'],
+  secondary: ['#E9A94F', '#F8C777'],
+};
+const HAIR: [number, number][] = [[-0.44, 0.42], [-0.47, 0.76], [-0.2, 0.99], [0.18, 1.0], [0.4, 0.84], [0.44, 0.7], [0.22, 0.8], [-0.04, 0.76], [-0.26, 0.62]];
+const HAIR_COLOR = '#2A1B12';
 const BULK: Record<string, number> = { torso: 1.55, upperArm: 1.5, forearm: 1.32, thigh: 1.3, calf: 1.2, neck: 1.6 };
 
 export type El = { tag: 'path' | 'circle' | 'ellipse' | 'rect' | 'line' | 'text'; a: Record<string, string | number>; text?: string };
@@ -88,7 +97,7 @@ export interface FigureOpts {
   unit?: number;
   primary?: Muscle[];
   secondary?: Muscle[];
-  head?: 'plain' | 'rooster';
+  head?: 'plain' | 'rooster' | 'human';
   /** Muscular rooster-man look: orange skin, red comb, tail feathers, defined abs and chest. */
   roosterMan?: boolean;
   colors?: Partial<Palette>;
@@ -331,7 +340,7 @@ const FLAT: [number, number][] = [[-0.02, 0.12], [0.3, 0.11], [0.6, 0.07], [0.77
 // ---------- renderer ----------
 export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const U = opts.unit ?? 24;
-  const C = { ...PALETTE, ...(opts.roosterMan ? ROOSTER : {}), ...(opts.colors ?? {}) };
+  const C = { ...PALETTE, ...(opts.roosterMan ? (opts.head === 'human' ? HUMAN : ROOSTER) : {}), ...(opts.colors ?? {}) };
   const RM = !!opts.roosterMan;
   const j = solveFigure(pose, U);
   const f = j.f;
@@ -350,7 +359,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     }
   }
   out.push(...(lay.back ?? []));
-  if (RM) {
+  if (RM && opts.head !== 'human') {
     const base = j.torsoPoint(0.25, -0.5);
     const bk = mul(j.front, -1);
     // lying on the back (or leaning far back): the tail folds away under the body instead of poking through the floor
@@ -469,6 +478,13 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     const eye = hp(0.28, 0.52);
     if (RM) out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.085 * U), fill: '#F2A93B' } });
     out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.055 * U), fill: C.ink } });
+  }
+
+  if (opts.head === 'human') {
+    const hair = localShape(j.atlas, j.headFront, j.headUp, U, sc(HAIR));
+    out.push(path(smoothPath(hair.map(q => q.p)), HAIR_COLOR));
+    const eye = hp(0.28, 0.52);
+    out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.05 * U), fill: C.ink } });
   }
 
   out.push(...(lay.afterTorso ?? []));

@@ -84,7 +84,7 @@ export const benchPress3 = EXERCISES3[0];
 export function renderExercise3(ex: Exercise3, t: number, tint = true): El[] {
   const pose = poseAt3(ex, t);
   return renderFigure3(pose, {
-    camera: cameraFor(ex), primary: tint ? ex.primary : [], secondary: tint ? ex.secondary : [], tail: ex.tail,
+    camera: cameraFor(ex), primary: tint ? ex.primary : [], secondary: tint ? ex.secondary : [], tail: false,
     props: (j, c) => ex.props(j, c, pose),
   });
 }
