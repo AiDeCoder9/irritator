@@ -4,15 +4,62 @@ import { splitCircuit } from './circuitCore';
 import { isTimed } from './timerCore';
 import type { DayPlan } from './planCore';
 
-/** A normal set has no type. Warm-ups never count for records, suggestions or charts. */
-export type SetType = 'warmup' | 'failure' | 'drop';
-export const SET_TYPES: [SetType, string][] = [['warmup', 'Warm-up'], ['failure', 'Failure'], ['drop', 'Drop set']];
-/** RPE is how hard it felt, 6 (easy) to 10 (nothing left). */
-export const RPE_VALUES = [6, 7, 8, 9, 10];
-export type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; /** Ticked as finished. */ ok?: boolean };
-export const working = (sets: SetLog[]) => sets.filter((x) => x.type !== 'warmup');
-export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; why: string }; /** The planned exercise this one replaced. */ swappedFrom?: string; note?: string };
-export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** When you pressed Start workout. */ startedAt?: number; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number };
+/**
+ * The app works out warm-up and drop sets from the weights and the time between sets. A type set by hand always wins:
+ * 'normal' forces a plain working set. 'failure' is kept only so old logs still open; it counts as a normal set.
+ */
+export type SetType = 'warmup' | 'failure' | 'drop' | 'normal';
+export const SET_TYPES: [SetType, string][] = [['normal', 'Normal set'], ['warmup', 'Warm-up'], ['drop', 'Drop set']];
+/** How many more reps you could have done on the last set. Stored as an RPE number so the suggestions can use it. */
+export type Effort = 0 | 2 | 4 | 5;
+export const EFFORTS: { v: Effort; big: string; small: string; rpe: number }[] = [
+  { v: 0, big: '0', small: 'Nothing left', rpe: 10 },
+  { v: 2, big: '1–2', small: 'Hard', rpe: 8.5 },
+  { v: 4, big: '3–4', small: 'Solid', rpe: 6.5 },
+  { v: 5, big: '5+', small: 'Easy', rpe: 5 },
+];
+export type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; /** Ticked as finished. */ ok?: boolean; /** When it was ticked, in ms. Used to spot drop sets. */ at?: number };
+export type SetKind = 'warmup' | 'drop' | 'normal';
+
+/** Warm-up if it is light (at most 75 percent of the top weight) and comes before the first heavy set (90 percent or more). */
+const WARM_MAX = 0.75;
+const WORK_MIN = 0.9;
+/** Drop if the weight fell by at least 10 percent and the set was ticked less than 45 seconds after the one before. */
+const DROP_RATIO = 0.9;
+const DROP_GAP_MS = 45_000;
+
+/** The kind of each set, worked out from the weights and times. Manual types win. */
+export function kindsOf(sets: SetLog[]): SetKind[] {
+  const top = Math.max(0, ...sets.filter((x) => x.type !== 'warmup' && x.type !== 'drop').map((x) => x.kg));
+  const firstWork = sets.findIndex((x) => x.type !== 'warmup' && top > 0 && x.kg >= WORK_MIN * top);
+  const out: SetKind[] = [];
+  sets.forEach((x, i) => {
+    if (x.type === 'warmup') return out.push('warmup');
+    if (x.type === 'drop') return out.push('drop');
+    if (x.type === 'normal' || x.type === 'failure') return out.push('normal');
+    if (top > 0 && x.kg > 0 && x.kg <= WARM_MAX * top && firstWork > i) return out.push('warmup');
+    const p = sets[i - 1];
+    if (i > 0 && p && out[i - 1] !== 'warmup' && p.kg > 0 && x.kg > 0 && x.kg <= DROP_RATIO * p.kg && x.at != null && p.at != null && x.at - p.at >= 0 && x.at - p.at < DROP_GAP_MS) return out.push('drop');
+    out.push('normal');
+  });
+  return out;
+}
+/** Sets that count for records, suggestions and charts: no warm-ups, no drop sets. */
+export const working = (sets: SetLog[]) => {
+  const k = kindsOf(sets);
+  return sets.filter((_, i) => k[i] === 'normal');
+};
+/** Everything but warm-ups: what counts toward volume. */
+export const volumeSets = (sets: SetLog[]) => {
+  const k = kindsOf(sets);
+  return sets.filter((_, i) => k[i] !== 'warmup');
+};
+export type ExLog = { name: string; dose: string; planned: boolean; done: boolean; sets: SetLog[]; /** Part of today's core circuit. */ circuit?: boolean; /** The weights suggested from your last sessions, and why. */ target?: { kgs: number[]; reps?: number[]; why: string }; /** The planned exercise this one replaced. */ swappedFrom?: string; note?: string; /** Linked with its neighbours: done in turn, round by round. */ ss?: string; /** How many more reps you could have done on the last set. */ effort?: Effort };
+export type Session = { date: string; title: string; exercises: ExLog[]; finishedAt: number | null; newPRs: string[]; /** When you pressed Start workout. */ startedAt?: number; /** Core circuit rounds finished so far. */ rounds?: number; /** Body weight in kg before and after training. */ bodyBefore?: number; bodyAfter?: number; /** A note on the whole workout. */ note?: string };
+/** The sets that were really done: the ticked ones, or all of them when nothing was ticked (an old or "did all of it" log). */
+export const doneSets = (e: ExLog): SetLog[] => (e.sets.some((x) => x.ok) ? e.sets.filter((x) => x.ok) : e.sets);
+/** Every set ticked. */
+export const complete = (e: ExLog) => e.sets.length > 0 && e.sets.every((x) => x.ok);
 export type PR = { kg: number; reps: number; date: string };
 /** A gym visit that has started. Today shows the workout while it lasts. */
 export type Visit = { at: number; gymId: string | null; left: boolean };
@@ -46,7 +93,7 @@ const tidy = (kg: number) => Math.round(kg * 100) / 100;
  * (most sets below the bottom of the range) lowers it a little. Each set keeps its own weight, so pyramids stay.
  * Uses only logged sessions before `before`, so today's draft never changes today's target.
  */
-export function suggestFor(w: Workouts, name: string, dose: string, before?: string): { kgs: number[]; why: string } | null {
+export function suggestFor(w: Workouts, name: string, dose: string, before?: string): { kgs: number[]; reps?: number[]; why: string } | null {
   if (isTimed(name, dose)) return null;
   const hist = historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 2);
   const last = hist[0]?.sets;
@@ -55,15 +102,16 @@ export function suggestFor(w: Workouts, name: string, dose: string, before?: str
   const poor = (sets: SetLog[]) => sets.filter((x) => x.reps < min).length * 2 >= sets.length;
   const rpes = last.filter((x) => x.rpe).map((x) => x.rpe as number);
   const maxed = rpes.length > 0 && rpes.reduce((a, b) => a + b, 0) / rpes.length >= 9.5;
-  if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => x.kg), why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
-  if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), why: `You did ${max} reps on every set last time. Go a little heavier.` };
-  if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), why: 'The reps came up short twice. Take a little off and build back up.' };
-  return { kgs: last.map((x) => x.kg), why: `Same as last time. Get ${max} reps on every set, then go up.` };
+  const sameReps = last.map((x) => Math.min(max, Math.max(min, x.reps)));
+  if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => x.kg), reps: sameReps, why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
+  if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), reps: last.map(() => min), why: `You did ${max} reps on every set last time. Go a little heavier.` };
+  if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), reps: last.map(() => min), why: 'The reps came up short twice. Take a little off and build back up.' };
+  return { kgs: last.map((x) => x.kg), reps: sameReps, why: `Same as last time. Get ${max} reps on every set, then go up.` };
 }
 
-const setsFor = (dose: string, target: { kgs: number[] } | null): SetLog[] => {
+const setsFor = (dose: string, target: { kgs: number[]; reps?: number[] } | null): SetLog[] => {
   const { sets, reps } = parseDose(dose);
-  return Array.from({ length: sets }, (_, k) => ({ reps, kg: target ? (target.kgs[k] ?? target.kgs[target.kgs.length - 1] ?? 0) : 0 }));
+  return Array.from({ length: sets }, (_, k) => ({ reps: target?.reps ? (target.reps[k] ?? target.reps[target.reps.length - 1] ?? reps) : reps, kg: target ? (target.kgs[k] ?? target.kgs[target.kgs.length - 1] ?? 0) : 0 }));
 };
 
 const defaultSets = (dose: string): SetLog[] => {
@@ -113,7 +161,7 @@ export function syncWithPlan(s: Session, day: DayPlan | null | undefined, w?: Wo
     used.add(key(f.name));
     // Touched means ticked, or weights changed from what was suggested.
     const was = o.target ?? f.target;
-    const touched = o.done || o.sets.some((x, k) => x.kg !== (was ? (was.kgs[k] ?? was.kgs[was.kgs.length - 1] ?? 0) : 0));
+    const touched = o.done || !!o.ss || o.sets.some((x, k) => x.kg !== (was ? (was.kgs[k] ?? was.kgs[was.kgs.length - 1] ?? 0) : 0));
     return touched ? { ...o, dose: f.dose, planned: true, circuit: f.circuit, target: o.target ?? f.target } : f;
   });
   // Anything else already logged or added by hand stays, as an extra.
@@ -138,8 +186,49 @@ export const setSet = (s: Session, i: number, k: number, v: { reps?: number; kg?
       return { ...rest, reps: Math.max(0, Math.min(500, v.reps ?? x.reps)), kg: Math.max(0, Math.min(1000, v.kg ?? x.kg)), ...(type ? { type } : {}), ...(rpe ? { rpe } : {}) };
     }),
   }));
-export const toggleSetOk = (s: Session, i: number, k: number) =>
-  patch(s, i, (e) => ({ ...e, done: true, sets: e.sets.map((x, j) => (j === k ? (x.ok ? (({ ok: _o, ...r }) => r)(x) : { ...x, ok: true }) : x)) }));
+const untick = (x: SetLog): SetLog => {
+  const { ok: _o, at: _a, ...r } = x;
+  return r;
+};
+/** Tick or untick one set. Ticking stamps the time, so drop sets can be spotted. */
+export function toggleSetOk(s: Session, i: number, k: number, now: number = Date.now()): Session {
+  return patch(s, i, (e) => {
+    const sets = e.sets.map((x, j) => (j === k ? (x.ok ? untick(x) : { ...x, ok: true, at: now }) : x));
+    return { ...e, done: sets.some((x) => x.ok), sets };
+  });
+}
+/**
+ * Change one set. Sets after it that are not ticked yet follow it when they still had the old weight (or the old reps),
+ * so the first set you fix carries the rest and a pyramid you built by hand stays as it is. Editing does not tick anything.
+ */
+export function editSet(s: Session, i: number, k: number, v: { reps?: number; kg?: number }): Session {
+  const clampKg = (n: number) => Math.max(0, Math.min(1000, Math.round(n * 100) / 100));
+  const clampReps = (n: number) => Math.max(0, Math.min(500, Math.round(n)));
+  return patch(s, i, (e) => {
+    const old = e.sets[k];
+    if (!old) return e;
+    return {
+      ...e,
+      sets: e.sets.map((x, j) => {
+        if (j === k) return { ...x, ...(v.kg != null ? { kg: clampKg(v.kg) } : {}), ...(v.reps != null ? { reps: clampReps(v.reps) } : {}) };
+        if (j < k || x.ok) return x;
+        return { ...x, ...(v.kg != null && x.kg === old.kg ? { kg: clampKg(v.kg) } : {}), ...(v.reps != null && x.reps === old.reps ? { reps: clampReps(v.reps) } : {}) };
+      }),
+    };
+  });
+}
+/** Mark a set as a warm-up, a drop set or a normal set by hand. Passing null goes back to what the app works out. */
+export const setKind = (s: Session, i: number, k: number, type: SetType | null): Session =>
+  patch(s, i, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === k ? (({ type: _t, ...r }) => (type ? { ...r, type } : r))(x) : x)) }));
+/** How many more reps you could have done on the last set. Saved as an RPE on that set, so suggestions can use it. Null clears it. */
+export function setEffort(s: Session, i: number, effort: Effort | null): Session {
+  return patch(s, i, (e) => {
+    const last = e.sets.map((x, j) => ({ x, j })).filter((y) => y.x.ok).pop()?.j ?? e.sets.length - 1;
+    const rpe = effort == null ? undefined : EFFORTS.find((f) => f.v === effort)?.rpe;
+    const { effort: _f, ...rest } = e;
+    return { ...rest, ...(effort == null ? {} : { effort }), sets: e.sets.map((x, j) => (j === last ? (({ rpe: _r, ...r }) => (rpe ? { ...r, rpe } : r))(x) : (({ rpe: _r, ...r }) => r)(x))) };
+  });
+}
 export const startWorkout = (s: Session, at: number): Session => (s.startedAt ? s : { ...s, startedAt: at });
 export const setNote = (s: Session, i: number, text: string) => patch(s, i, (e) => ({ ...e, note: text.trim() ? text.trim().slice(0, 300) : undefined }));
 /** The newest note you left on this exercise in an earlier session. */
@@ -193,7 +282,7 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
   const fresh: string[] = [];
   for (const e of s.exercises) {
     if (!e.done) continue;
-    const top = best(e.sets);
+    const top = best(doneSets(e));
     if (!top) continue;
     const old = prs[e.name];
     if (beats(top, old)) {
@@ -223,7 +312,7 @@ export function historyOf(w: Workouts, name: string, limit = 20): { date: string
   const out: { date: string; sets: SetLog[] }[] = [];
   for (const s of Object.values(w.sessions)) {
     const e = s.exercises.find((x) => x.name === name && x.done);
-    const sets = e ? working(e.sets).filter((x) => x.reps > 0) : [];
+    const sets = e ? working(doneSets(e)).filter((x) => x.reps > 0) : [];
     if (e && sets.length) out.push({ date: s.date, sets });
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
@@ -262,3 +351,64 @@ export function sweatLoss(s: Session): { lossKg: number; drinkMl: number } | nul
   const lossKg = Math.round((s.bodyBefore - s.bodyAfter) * 10) / 10;
   return { lossKg, drinkMl: lossKg > 0 ? Math.round((lossKg * 1500) / 50) * 50 : 0 };
 }
+
+/** The exercise to do now: the first one, not in the core circuit, that still has a set to tick. -1 when everything is done. */
+export const currentIndex = (s: Session): number => s.exercises.findIndex((e) => !e.circuit && !complete(e));
+
+/** Rest after ticking set k of exercise i, and what comes next. The last set of an exercise rests before the next exercise. Null at the very end. */
+export function restAfter(s: Session, i: number, k: number, w: Workouts): { sec: number; next: string } | null {
+  const e = s.exercises[i];
+  if (!e) return null;
+  const g = groupOf(s, i);
+  if (g.length > 1) {
+    // In a superset rest comes after the last move of the round.
+    if (i !== g[g.length - 1]) return null;
+    const rounds = supersetRounds(s, g);
+    const first = s.exercises[g[0]];
+    if (k < rounds - 1) return { sec: restFor(w, e.name), next: `${first.name} round ${k + 2}` };
+  } else if (k < e.sets.length - 1) return { sec: restFor(w, e.name), next: `${e.name} set ${k + 2}` };
+  // The last set (or round): rest before whatever comes next.
+  const after = s.exercises.findIndex((x, j) => j > Math.max(...g) && !x.circuit && !complete(x));
+  if (after < 0) return null;
+  const nx = s.exercises[after];
+  return { sec: restFor(w, nx.name), next: `${nx.name} set 1` };
+}
+
+/** Exercises linked into one superset with exercise i, in order. Just [i] when it is on its own. */
+export function groupOf(s: Session, i: number): number[] {
+  const e = s.exercises[i];
+  if (!e || !e.ss) return [i];
+  const out: number[] = [];
+  s.exercises.forEach((x, j) => { if (x.ss === e.ss && !x.circuit) out.push(j); });
+  return out.length > 1 ? out : [i];
+}
+export const supersetRounds = (s: Session, idx: number[]) => Math.min(...idx.map((j) => s.exercises[j].sets.length));
+/** Link exercise i with the next one into a superset. Both must be plain exercises. */
+export function linkSuperset(s: Session, i: number): Session {
+  const a = s.exercises[i];
+  const b = s.exercises[i + 1];
+  if (!a || !b || a.circuit || b.circuit) return s;
+  const id = a.ss ?? b.ss ?? `ss-${i}-${a.name}`;
+  return { ...s, exercises: s.exercises.map((e, j) => (j === i || j === i + 1 ? { ...e, ss: id } : e)) };
+}
+export function unlinkSuperset(s: Session, i: number): Session {
+  const id = s.exercises[i]?.ss;
+  if (!id) return s;
+  return { ...s, exercises: s.exercises.map((e) => { if (e.ss !== id) return e; const { ss: _g, ...r } = e; return r; }) };
+}
+/** Tick, or untick, round r of a superset for every move in it. */
+export function toggleRound(s: Session, idx: number[], r: number, now: number = Date.now()): Session {
+  const all = idx.every((j) => s.exercises[j]?.sets[r]?.ok);
+  let out = s;
+  for (const j of idx) {
+    const on = !!out.exercises[j]?.sets[r]?.ok;
+    if (all ? on : !on) out = toggleSetOk(out, j, r, now);
+  }
+  return out;
+}
+export const roundDone = (s: Session, idx: number[], r: number) => idx.every((j) => s.exercises[j]?.sets[r]?.ok);
+/** The note for the whole workout. */
+export const setWorkoutNote = (s: Session, text: string): Session => {
+  const { note: _n, ...rest } = s;
+  return text.trim() ? { ...rest, note: text.trim().slice(0, 300) } : rest;
+};

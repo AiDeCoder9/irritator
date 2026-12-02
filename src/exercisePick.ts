@@ -69,3 +69,24 @@ export function defaultRest(name: string): number {
   if (g && SMALL.includes(g)) return 60;
   return HEAVY.test(name) ? 120 : 90;
 }
+
+export type Alt = { name: string; group: string; ok: boolean; /** Why it fits, or why it is greyed out. */ why: string };
+const AVOID_TEXT: Record<Avoid, string> = { knees: 'knees', back: 'back', shoulders: 'shoulder', wrists: 'wrists' };
+
+/**
+ * Same muscle, same kind (hold or not), not already in the workout. `ok` is false for the ones your equipment
+ * or joint settings rule out, with the reason, so they can be shown greyed instead of hidden.
+ */
+export function alternativesFlagged(name: string, equipment: Equipment, avoid: Avoid[], skip: string[], limit = 8): Alt[] {
+  const all = libraryInfo();
+  const me = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (!me) return [];
+  const have = new Set(skip.map((x) => x.toLowerCase()));
+  const rows = all.filter((x) => x.group === me.group && x.hold === me.hold && !have.has(x.name.toLowerCase())).map((x): Alt => {
+    const hit = x.avoid.find((a) => avoid.includes(a));
+    if (hit) return { name: x.name, group: GROUP_LABEL[x.group], ok: false, why: `Avoids: ${AVOID_TEXT[hit]}` };
+    if (!x.eq.includes(equipment)) return { name: x.name, group: GROUP_LABEL[x.group], ok: false, why: equipment === 'none' ? 'Needs equipment' : 'Needs a gym' };
+    return { name: x.name, group: GROUP_LABEL[x.group], ok: true, why: '' };
+  });
+  return [...rows.filter((r) => r.ok), ...rows.filter((r) => !r.ok)].slice(0, limit);
+}
