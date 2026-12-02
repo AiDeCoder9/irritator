@@ -28,7 +28,6 @@ const BLOCKS: { title: string; lines: string[] }[] = [
       'Location: to check you are at your gym when you tap I\'m at the gym, to save a place, and, if you turn on Notice when I leave, to see you leave home or the gym with the app closed. That one needs All the time, and you can turn it off in Settings.',
       'Health Connect: reads steps, sleep, weight, runs, calories and heart rate during runs. It only reads. The app never writes to it.',
       'Notifications and alarms: for the wake-up alarm, reminders and the exercise timer.',
-      'Camera: only when you choose Your face on the mannequin in Settings. The selfie is saved inside the app on this phone, is never uploaded, and you can remove it any time.',
       'Install apps: so the app can install its own updates.',
     ],
   },

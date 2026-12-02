@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Image, View } from 'react-native';
-
-import { getFace } from '../faceStore';
+import { AccessibilityInfo } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { ease, renderFigure, type El, type Muscle } from './mannequin';
@@ -86,19 +84,10 @@ function Figure3({ label }: { label: string }) {
     }, FRAME_MS);
     return () => clearInterval(timer);
   }, []);
-  const face = getFace();
-  const head = useMemo(() => { const h = { x: 0, y: 0, r: 0, rot: 0 }; renderExercise3(benchPress3, 0, true, h); return h; }, []);
-  const [w, setW] = useState(0);
-  const d = head.r * 2 * 0.95 * (w / FRAME3.w);
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ width: '100%', aspectRatio: FRAME3.w / FRAME3.h }}>
-      <Svg width="100%" viewBox={`0 0 ${FRAME3.w} ${FRAME3.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME3.w / FRAME3.h }}>
-        <Els els={frames[k]} />
-      </Svg>
-      {face && w > 0 ? (
-        <Image source={{ uri: face }} accessibilityIgnoresInvertColors style={{ position: 'absolute', left: head.x * (w / FRAME3.w) - d / 2, top: head.y * (w / FRAME3.w) - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: '#B87B52', transform: [{ rotate: `${head.rot}deg` }] }} />
-      ) : null}
-    </View>
+    <Svg width="100%" viewBox={`0 0 ${FRAME3.w} ${FRAME3.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME3.w / FRAME3.h }}>
+      <Els els={frames[k]} />
+    </Svg>
   );
 }
 
