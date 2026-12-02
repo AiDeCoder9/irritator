@@ -1,8 +1,0 @@
-// Generated: frame sequences rendered in Blender from the Quaternius Universal Animation Library mannequin (CC0).
-export const FRAME_COUNT = 10;
-export const FRAME_SIZE = { w: 480, h: 420 };
-export const ANIM: Record<string, readonly number[]> = {
-  'bench-press': [require('../../assets/anim/bench-press_0.webp'), require('../../assets/anim/bench-press_1.webp'), require('../../assets/anim/bench-press_2.webp'), require('../../assets/anim/bench-press_3.webp'), require('../../assets/anim/bench-press_4.webp'), require('../../assets/anim/bench-press_5.webp'), require('../../assets/anim/bench-press_6.webp'), require('../../assets/anim/bench-press_7.webp'), require('../../assets/anim/bench-press_8.webp'), require('../../assets/anim/bench-press_9.webp')],
-  'biceps-curl': [require('../../assets/anim/biceps-curl_0.webp'), require('../../assets/anim/biceps-curl_1.webp'), require('../../assets/anim/biceps-curl_2.webp'), require('../../assets/anim/biceps-curl_3.webp'), require('../../assets/anim/biceps-curl_4.webp'), require('../../assets/anim/biceps-curl_5.webp'), require('../../assets/anim/biceps-curl_6.webp'), require('../../assets/anim/biceps-curl_7.webp'), require('../../assets/anim/biceps-curl_8.webp'), require('../../assets/anim/biceps-curl_9.webp')],
-  'back-squat': [require('../../assets/anim/back-squat_0.webp'), require('../../assets/anim/back-squat_1.webp'), require('../../assets/anim/back-squat_2.webp'), require('../../assets/anim/back-squat_3.webp'), require('../../assets/anim/back-squat_4.webp'), require('../../assets/anim/back-squat_5.webp'), require('../../assets/anim/back-squat_6.webp'), require('../../assets/anim/back-squat_7.webp'), require('../../assets/anim/back-squat_8.webp'), require('../../assets/anim/back-squat_9.webp')],
-};
