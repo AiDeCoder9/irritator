@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
+import { liftFirst, tempoAt } from './tempo';
 import { ease, renderFigure, type El, type Muscle, type Pose } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
@@ -32,7 +33,6 @@ export function Els({ els }: { els: El[] }) {
 
 export const figureIds = () => EXERCISES.map((e) => e.id);
 
-const CYCLE_MS = 2800;
 
 /** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
 type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
@@ -50,15 +50,14 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
     let still = false;
     AccessibilityInfo.isReduceMotionEnabled().then((v) => { still = v; calm.current = v; }).catch(() => {});
     const t0 = Date.now();
+    const lift = ex ? liftFirst(ex.id, ex.start, ex.end, FRAME.unit) : null;
     const timer = setInterval(() => {
       if (still) return setT(0);
-      const p = ((Date.now() - t0) % CYCLE_MS) / CYCLE_MS;
-      const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-      // Short holds at both ends so the position reads clearly.
-      setT(ease(Math.min(1, Math.max(0, (tri - 0.08) / 0.84))));
+      // Slow, controlled lowering; quicker lift; a short pause at each end.
+      setT(ease(tempoAt(Date.now() - t0, lift)));
     }, FRAME_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [ex]);
   if (!ex) return null;
   let pose = t <= 0 ? ex.start : t >= 1 ? ex.end : poseAt(ex, t);
   // Holds (plank) barely change between start and end: show slow breathing instead of a frozen figure.
@@ -87,9 +86,8 @@ function Figure3({ label }: { label: string }) {
     const t0 = Date.now();
     const timer = setInterval(() => {
       if (still) return setK(0);
-      const p = ((Date.now() - t0) % CYCLE_MS) / CYCLE_MS;
-      const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-      setK(Math.round(Math.min(1, Math.max(0, (tri - 0.08) / 0.84)) * STEPS));
+      // Bench press: start is lockout, so start -> end is the slow lowering.
+      setK(Math.round(tempoAt(Date.now() - t0, false) * STEPS));
     }, FRAME_MS);
     return () => clearInterval(timer);
   }, []);
