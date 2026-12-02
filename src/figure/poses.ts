@@ -188,7 +188,7 @@ const curl = (): Exercise => {
     id: 'biceps-curl', name: 'Dumbbell biceps curl', primary: ['biceps'], secondary: ['forearm', 'frontDelt'],
     start: make({ root, torso: 0, arm: { angles: [-3, 8, 0] }, leg, anchor }),
     end: make({ root, torso: 0, arm: { angles: [10, 138, 0] }, leg, anchor }),
-    attach: j => { const d = dumbbell(j.R.grip, U, 0.36); return { back: d.back, beforeNearArm: d.front }; },
+    attach: j => { const d = dumbbell(j.R.grip, U, 0.5); return { back: d.back, beforeNearArm: d.front }; },
   };
 };
 
@@ -283,7 +283,7 @@ const lunge = (): Exercise => {
   return {
     id: 'lunge', name: 'Dumbbell split-stance lunge', primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves'],
     start: top, end: bot,
-    attach: j => { const d = dumbbell(j.R.grip, U, 0.36); return { back: d.back, beforeNearArm: d.front }; },
+    attach: j => { const d = dumbbell(j.R.grip, U, 0.5); return { back: d.back, beforeNearArm: d.front }; },
   };
 };
 
@@ -300,8 +300,8 @@ const rot = (a: number) => 90 - a;
 const vang = (v: Vec) => Math.atan2(v.y, v.x) / (Math.PI / 180);
 const X = (id: string, name: string, primary: Muscle[], secondary: Muscle[], start: Pose, end: Pose, attach: Att = () => ({}), mid?: Pose): Exercise =>
   ({ id, name, primary, secondary, start, end, attach, mid });
-const dbs = (r = 0.36): Att => j => { const d = dumbbell(j.R.grip, U, r); return { back: d.back, beforeNearArm: d.front }; };
-const db1 = (r = 0.36): Att => j => ({ beforeNearArm: dumbbell(j.R.grip, U, r).front });
+const dbs = (r = 0.5): Att => j => { const d = dumbbell(j.R.grip, U, r); return { back: d.back, beforeNearArm: d.front }; };
+const db1 = (r = 0.5): Att => j => ({ beforeNearArm: dumbbell(j.R.grip, U, r).front });
 const dbSide = (both = true): Att => j => ({
   back: both ? dumbbellSide(addv(j.L.grip, D), rot(j.L.aHand + 90), U) : [],
   beforeNearArm: dumbbellSide(j.R.grip, rot(j.R.aHand + 90), U),
@@ -701,7 +701,7 @@ const bridgePair = (o: { id: string; name: string; prim: Muscle[]; sec: Muscle[]
 const bridge = () => bridgePair({ id: 'glute-bridge', name: 'Glute bridge', prim: ['glutes'], sec: ['hamstrings', 'lowerBack'] });
 const dbBridge = () => bridgePair({ id: 'db-glute-bridge', name: 'Dumbbell glute bridge', prim: ['glutes'], sec: ['hamstrings', 'lowerBack'],
   arm: (_S, root) => ({ target: addv(root, { x: 0, y: 0 }), bend: -1 }) as ArmSpec,
-  att: j => ({ front: dumbbell(j.torsoPoint(0.2, 0.86), U, 0.36).front }) });
+  att: j => ({ front: dumbbell(j.torsoPoint(0.2, 0.86), U, 0.5).front }) });
 const slBridge = () => bridgePair({ id: 'single-leg-bridge', name: 'Single-leg glute bridge', prim: ['glutes', 'hamstrings'], sec: ['lowerBack'],
   leg: top => ({ abs: top ? [116, 116, 200] : [138, 138, 222] }) });
 const hipThrust = () => {

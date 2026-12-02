@@ -42,7 +42,7 @@ export function dumbbell(c: Vec, U: number, rHead = 0.4) {
   const f = far(c, U, 1.0);
   return {
     back: [poly(hex(f, r), '#2A2718')],
-    front: [poly(hex(c, r), C.ink), poly(hex(lit(c, r, 0.86), r * 0.86), '#2B281D'), circle(c, r * 0.5, C.yellow), circle(c, r * 0.18, C.yellowDeep)],
+    front: [poly(hex(c, r), '#5A5E69', { stroke: '#B9BCC6', 'stroke-width': r1(r * 0.1) }), poly(hex(lit(c, r, 0.86), r * 0.86), '#3A3D46'), circle(c, r * 0.5, C.yellow), circle(c, r * 0.18, C.yellowDeep)],
   };
 }
 
