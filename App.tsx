@@ -336,8 +336,11 @@ export default function App() {
       clearInterval(id);
     };
   }, [visitAt, visitGym, state.gyms, state.gymRadius, state.activeGymId, loggedToday, wChange]);
+  // Also after you have checked in today on a gym day, so the Log button stays on Today until the workout is logged.
+  const checkedInToday = state.checkedInAt != null && ymd(state.checkedInAt) === todayKey;
+  const gymDayDone = checkedInToday && planToday != null && planToday.kind === 'gym';
   const gymNow = (() => {
-    if (!visit || loggedToday) return null;
+    if ((!visit && !gymDayDone) || loggedToday) return null;
     const sess = todaySession ? syncWithPlan(todaySession, planToday, workouts.w) : startSession(todayKey, planToday, workouts.w);
     const t = planToday && planToday.kind !== 'rest' ? planToday : null;
     return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
@@ -457,6 +460,15 @@ export default function App() {
       if (!r.ok) {
         setNotice(r.message);
         return;
+      }
+      // Arriving at the gym starts today's visit, so Today shows the workout with a Log button.
+      if (kindOf(state) === 'gym') {
+        const at = Date.now();
+        wChange((x) => startVisit(x, at, r.gymId ?? null));
+        if (!loggedToday) {
+          const mins = planToday && planToday.kind !== 'rest' ? planToday.minutes : 60;
+          scheduleLogReminder(at + (mins + 15) * 60_000).catch(() => {});
+        }
       }
       setWasRun(kindOf(state) === 'run');
       await run(() => checkIn(state, note));
