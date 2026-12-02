@@ -56,6 +56,10 @@ export function PrivacyScreen({ onBack }: { onBack: () => void }) {
           ))}
         </Card>
       ))}
+      <Card pad={18} style={{ gap: 10 }}>
+        <T size={18} weight="bold">Credits</T>
+        <T size={15} tint={color.text2}>The muscle images are made from the Z-Anatomy 3D atlas (z-anatomy.com), which is built on BodyParts3D from the Database Center for Life Science, Japan. Shared under the Creative Commons Attribution-ShareAlike licence (CC BY-SA). The images were rendered and cut into separate muscle layers for this app.</T>
+      </Card>
     </ScrollView>
   );
 }

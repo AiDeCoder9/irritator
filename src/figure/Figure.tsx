@@ -6,6 +6,7 @@ import { ease, renderFigure, type El, type Muscle } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
+import { RealMuscleMap } from './RealMap';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -97,6 +98,11 @@ export function Figure(p: FigureProps) {
 
 /** Front and back view with the working muscles tinted. */
 export function MuscleMap({ primary, secondary, label }: { primary: Muscle[]; secondary: Muscle[]; label: string }) {
+  return <RealMuscleMap primary={primary} secondary={secondary} label={label} />;
+}
+
+/** The old drawn map, kept as a fallback. */
+export function DrawnMuscleMap({ primary, secondary, label }: { primary: Muscle[]; secondary: Muscle[]; label: string }) {
   const els = useMemo(() => renderMapPair({ primary, secondary }), [primary.join(), secondary.join()]);
   return (
     <Svg width="100%" viewBox={`0 0 ${PAIR_W} ${PAIR_H}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: PAIR_W / PAIR_H }}>
