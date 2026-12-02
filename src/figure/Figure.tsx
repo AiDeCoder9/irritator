@@ -8,6 +8,7 @@ import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { RealMuscleMap } from './RealMap';
+import { Figure3D, hasLive } from './Figure3D';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -35,7 +36,7 @@ export const figureIds = () => EXERCISES.map((e) => e.id);
 
 
 /** primary/secondary: the exercise's own muscles, when they differ from the pose's defaults. */
-type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[] };
+type FigureProps = { id: string; label: string; primary?: Muscle[]; secondary?: Muscle[]; sex?: 'male' | 'female' | null };
 const FRAME_MS = 70;
 const BREATH_MS = 3600;
 const HOLD_KEYS = ['torso', 'shoulderR', 'elbowR', 'hipR', 'kneeR', 'ankleR'] as const;
@@ -100,7 +101,9 @@ function Figure3({ label }: { label: string }) {
 
 /** Bench press uses the new three-quarter figure; every other exercise keeps the side-view one. */
 export function Figure(p: FigureProps) {
-  return p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
+  const drawn = p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
+  // Live 3D where a baked clip exists; the drawn figure is the fallback if the phone cannot run it.
+  return hasLive(p.id) ? <Figure3D id={p.id} label={p.label} sex={p.sex} fallback={drawn} /> : drawn;
 }
 
 /** Front and back view with the working muscles tinted. */

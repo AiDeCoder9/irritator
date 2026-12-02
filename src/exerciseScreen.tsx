@@ -36,7 +36,7 @@ function Step({ label, value, step, unit, onChange }: { label: string; value: nu
 }
 
 /** One exercise: how it looks, which muscles work, your record and history, how to do it and what goes wrong. */
-export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string; api: WorkoutApi; onBack: () => void; backLabel: string }) {
+export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: string; api: WorkoutApi; onBack: () => void; backLabel: string; sex?: 'male' | 'female' | null }) {
   const [tab, setTab] = useState<Tab>('summary');
   const info = infoFor(name);
   const pr = api.w.prs[name];
@@ -72,7 +72,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel }: { name: string;
           <>
             {info.figure ? (
               <Card pad={12} bg={color.surface}>
-                <Figure id={info.figure} label={`${name} demonstration`} primary={info.primary} secondary={info.secondary} />
+                <Figure id={info.figure} label={`${name} demonstration`} primary={info.primary} secondary={info.secondary} sex={sex} />
               </Card>
             ) : null}
             {info.primary.length ? (

@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, View } from 'react-native';
+import { Asset } from 'expo-asset';
+import * as FileSystem from 'expo-file-system/legacy';
+import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
+import * as THREE from 'three';
+// eslint-disable-next-line import/extensions
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+import { ALL_PROPS, LIVE, MODELS } from './figure3dAssets';
+import { liftFirst, tempoAt } from './tempo';
+import { EXERCISES, FRAME } from './poses';
+
+const ASPECT = 320 / 280;
+const FRAME_MS = 33;
+const BG = 0x2c2c31;
+
+const b64ToBuffer = (b64: string): ArrayBuffer => {
+  const bin = globalThis.atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+};
+
+async function loadGlb(model: number): Promise<ArrayBuffer> {
+  const asset = Asset.fromModule(model);
+  await asset.downloadAsync();
+  const uri = asset.localUri ?? asset.uri;
+  const b64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+  return b64ToBuffer(b64);
+}
+
+export const hasLive = (id: string) => id in LIVE;
+
+type Props = { id: string; label: string; sex?: 'male' | 'female' | null; fallback: ReactNode };
+
+/**
+ * Live 3D figure: a rigged character plays a baked clip, with the same slow-lowering timing as the drawn figure.
+ * If anything fails on the phone (GL, file read, parse) the drawn figure is shown instead.
+ */
+export function Figure3D({ id, label, sex, fallback }: Props) {
+  const [failed, setFailed] = useState(false);
+  const stop = useRef<() => void>(() => {});
+  const dead = useRef(false);
+  useEffect(() => () => { dead.current = true; stop.current(); }, []);
+  if (failed || !hasLive(id)) return <>{fallback}</>;
+  const cfg = LIVE[id];
+  const ex = EXERCISES.find((e) => e.id === id);
+  const lift = ex ? liftFirst(ex.id, ex.start, ex.end, FRAME.unit) : null;
+
+  const onContext = async (gl: ExpoWebGLRenderingContext) => {
+    try {
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const canvas = { width: w, height: h, style: {}, clientWidth: w, clientHeight: h, addEventListener: () => {}, removeEventListener: () => {}, getContext: () => gl } as unknown as HTMLCanvasElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGLRenderingContext, antialias: true, alpha: false });
+      renderer.setSize(w, h, false);
+      renderer.setClearColor(BG, 1);
+
+      const buf = await loadGlb(MODELS[sex === 'female' ? 'female' : 'male']);
+      const gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] } = await new Promise((res, rej) =>
+        new GLTFLoader().parse(buf, '', (g) => res(g as never), rej));
+      if (dead.current) { renderer.dispose(); return; }
+      const clip = gltf.animations.find((c) => c.name === id);
+      if (!clip) throw new Error('clip missing');
+
+      const scene = new THREE.Scene();
+      scene.add(new THREE.AmbientLight(0xffffff, 1.3));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      key.position.set(3, 4, 3);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0xfff2c0, 0.8);
+      rim.position.set(-2, 2, -3);
+      scene.add(rim);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshBasicMaterial({ color: 0x232327 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, 0.002, cfg.centerZ);
+      scene.add(floor);
+
+      gltf.scene.traverse((o) => {
+        if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.frustumCulled = false;
+      });
+      for (const n of ALL_PROPS) {
+        const o = gltf.scene.getObjectByName(n);
+        if (o) o.visible = cfg.props.includes(n);
+      }
+      scene.add(gltf.scene);
+
+      const halfH = cfg.height / 2, halfW = halfH * (w / h);
+      const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 50);
+      cam.position.set(8, cfg.centerY, cfg.centerZ);
+      cam.lookAt(0, cfg.centerY, cfg.centerZ);
+
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const action = mixer.clipAction(clip);
+      action.play();
+      action.paused = true;
+
+      let calm = false;
+      AccessibilityInfo.isReduceMotionEnabled().then((v) => (calm = v)).catch(() => {});
+      let alive = true;
+      stop.current = () => { alive = false; renderer.dispose(); };
+      const t0 = Date.now();
+      let last = 0;
+      const frame = () => {
+        if (!alive) return;
+        requestAnimationFrame(frame);
+        const now = Date.now();
+        if (now - last < FRAME_MS) return;
+        last = now;
+        const u = calm ? 0 : tempoAt(now - t0, lift);
+        // ease within the move, like the drawn figure
+        const e = u * u * (3 - 2 * u);
+        action.time = (cfg.reverse ? 1 - e : e) * clip.duration;
+        mixer.update(0);
+        renderer.render(scene, cam);
+        gl.endFrameEXP();
+      };
+      frame();
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  return (
+    <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: ASPECT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#2C2C31' }}>
+      <GLView style={{ flex: 1 }} onContextCreate={onContext} />
+    </View>
+  );
+}
