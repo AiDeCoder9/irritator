@@ -7,7 +7,8 @@ export const MODELS = {
 
 /** Exercises that have a baked clip, which props to show, and how the camera frames them (metres, side view). */
 export const LIVE: Record<string, { props: string[]; centerY: number; centerZ: number; height: number; /** clip is baked end -> start of the drawn figure's direction */ reverse?: boolean }> = {
-  'bench-press': { props: ['bench', 'bar_bench'], centerY: 0.62, centerZ: 0.2, height: 1.9, reverse: true },
+  // Bench press stays on the drawn figure: its 3D version crashed on the phone (cause not found yet).
+  // 'bench-press': { props: ['bench', 'bar_bench'], centerY: 0.62, centerZ: 0.2, height: 1.9, reverse: true },
   'back-squat': { props: ['bar_squat'], centerY: 0.95, centerZ: 0, height: 2.1 },
   'biceps-curl': { props: ['db_l', 'db_r'], centerY: 0.95, centerZ: 0, height: 2.1 },
 };
