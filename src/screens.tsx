@@ -1,6 +1,6 @@
 import { hoursText, SLEEP_MAX, SLEEP_MIN, type SleepCardModel } from './sleepCore';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { activeGym, travelOf } from './gym';
@@ -10,6 +10,8 @@ import { formOf, skipLine } from './formCore';
 import { gearFor } from './gearCore';
 import type { DayPlan } from './planCore';
 import { clockText, DAY_NAMES, dayName, inText, laterLeaveBy, leaveByOf, leftHomeOf, pad, time12, timeOnDay, timeText } from './phase';
+import { topUpRings } from './alarm';
+import { nextRing, ringsSoFar, SNOOZE_CHOICES } from './ringCore';
 import { Places } from './places';
 import { WeekPlan } from './weekPlan';
 import { useTimePicker } from './timePicker';
@@ -487,6 +489,20 @@ export function ScheduleScreen({ s, onChange, onBack, backLabel = 'Settings' }: 
             The countdown starts when you dismiss the alarm.
           </T>
         </View>
+
+        <View style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>
+            Ring again every (minutes)
+          </T>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {SNOOZE_CHOICES.map((m) => (
+              <Chip key={m} label={String(m)} a11y={`${m} minutes`} on={(s.snoozeMin ?? 5) === m} onPress={() => onChange({ snoozeMin: m })} />
+            ))}
+          </View>
+          <T size={14} tint={color.text2}>
+            If you do not dismiss the alarm, it rings again after this many minutes, and keeps going until you dismiss it.
+          </T>
+        </View>
       </ScrollView>
       {tp.sheet}
     </View>
@@ -718,18 +734,29 @@ export function PlacesScreen({ s, onChange, onBack, backLabel = 'Settings' }: { 
 
 export function RingingScreen({ s, now, onDismiss }: { s: State; now: number; onDismiss: () => void }) {
   useKeepAwake();
+  // Make sure the rings keep coming even if the app was opened late or the phone restarted.
+  useEffect(() => {
+    void topUpRings(s).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.alarmAt, s.snoozeMin]);
+  const snooze = s.snoozeMin ?? 5;
+  const next = s.alarmAt != null ? nextRing(s.alarmAt, snooze, now) : null;
+  const rang = s.alarmAt != null ? ringsSoFar(s.alarmAt, snooze, now) : 1;
   return (
     <View style={{ flex: 1, backgroundColor: color.black, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 28, justifyContent: 'space-between' }}>
       <View />
       <View style={{ gap: 8 }}>
         <T size={20} weight="bold" tint={color.text2}>
-          Time to get up
+          {rang > 1 ? `Time to get up (ring ${rang})` : 'Time to get up'}
         </T>
         <Hero fit size={150} tint={color.yellow}>
           {timeText(now)}
         </Hero>
         <T size={18} tint={color.text}>
           Dismiss to start your {s.countdownMin}-minute countdown.
+        </T>
+        <T size={15} tint={color.text2}>
+          {next != null ? `If you do not, it rings again at ${timeText(next)} and every ${snooze} min after that.` : 'It keeps ringing until you dismiss it.'}
         </T>
       </View>
       <Button label="Dismiss alarm" onPress={onDismiss} />

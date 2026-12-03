@@ -10,6 +10,7 @@ import notifee, {
   TriggerType,
 } from 'react-native-notify-kit';
 
+import { cleanSnooze, MAX_RINGS, reRingTimes } from './ringCore';
 import { levelAt, messageFor, MESSAGE_EVERY_MIN } from './motivation';
 import { nextOccurrenceBy, timeOnDay } from './phase';
 import { kindOf } from './kinds';
@@ -26,6 +27,8 @@ const CH = {
   quiet: 'irritator-quiet',
   takeover: 'irritator-takeover',
 };
+
+const RING_IDS = Array.from({ length: MAX_RINGS }, (_, i) => `alarm-r${i + 1}`);
 
 const NAG_IDS = [
   'nag-takeover',
@@ -111,40 +114,74 @@ function at(timestamp: number, strong = false): TimestampTrigger {
   };
 }
 
+function ringNote(id: string, snoozeMin: number) {
+  return {
+    id,
+    title: 'Time to get up',
+    body: 'Open the app and dismiss the alarm to start your countdown.',
+    android: {
+      channelId: CH.alarm,
+      category: AndroidCategory.ALARM,
+      importance: AndroidImportance.HIGH,
+      visibility: AndroidVisibility.PUBLIC,
+      ongoing: true,
+      autoCancel: false,
+      loopSound: true,
+      // Clears itself just before the next ring, so the rings never pile up in the shade.
+      timeoutAfter: Math.max(5_000, snoozeMin * MIN - 3_000),
+      pressAction: { id: 'default' },
+      fullScreenAction: { id: 'default' },
+    },
+  };
+}
+
+async function cancelRings() {
+  for (const id of RING_IDS) {
+    try {
+      await notifee.cancelNotification(id);
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+/** Rings again every `snoozeMin` minutes after the alarm, until it is dismissed. Works with the app closed. */
+async function scheduleRings(alarmAt: number, snoozeMin: number, from = alarmAt) {
+  const step = cleanSnooze(snoozeMin) * MIN;
+  const now = Date.now();
+  for (const t of reRingTimes(alarmAt, snoozeMin, Math.max(from, now))) {
+    const k = Math.round((t - alarmAt) / step);
+    await notifee.createTriggerNotification(ringNote(`alarm-r${k}`, cleanSnooze(snoozeMin)), at(t, true));
+  }
+}
+
 /** Schedules the alarm itself. Our app owns the alarm so we know exactly when it is dismissed. */
 export async function scheduleAlarm(s: State, whenMs?: number): Promise<Partial<State>> {
   await ensureChannels();
   await cancelNags();
   await notifee.cancelNotification('alarm');
+  await cancelRings();
   await notifee.cancelNotification('verify-done');
 
   const alarmAt = whenMs ?? nextOccurrenceBy((d) => timeOnDay(s, d), s.days);
 
-  await notifee.createTriggerNotification(
-    {
-      id: 'alarm',
-      title: 'Time to get up',
-      body: 'Open the app and dismiss the alarm to start your countdown.',
-      android: {
-        channelId: CH.alarm,
-        category: AndroidCategory.ALARM,
-        importance: AndroidImportance.HIGH,
-        visibility: AndroidVisibility.PUBLIC,
-        ongoing: true,
-        autoCancel: false,
-        loopSound: true,
-        pressAction: { id: 'default' },
-        fullScreenAction: { id: 'default' },
-      },
-    },
-    at(alarmAt, true),
-  );
+  await notifee.createTriggerNotification(ringNote('alarm', cleanSnooze(s.snoozeMin)), at(alarmAt, true));
+  await scheduleRings(alarmAt, s.snoozeMin);
 
   return { alarmAt, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null };
 }
 
+/** The alarm is ringing and not dismissed: make sure rings are queued from now on (also after a reboot or a snooze change). */
+export async function topUpRings(s: State): Promise<void> {
+  if (s.alarmAt == null || s.dismissedAt != null || Date.now() < s.alarmAt) return;
+  await ensureChannels();
+  await cancelRings();
+  await scheduleRings(s.alarmAt, s.snoozeMin, Date.now());
+}
+
 export async function cancelAlarm(): Promise<Partial<State>> {
   await notifee.cancelNotification('alarm');
+  await cancelRings();
   await cancelNags();
   await notifee.cancelNotification('verify-done');
   return { alarmAt: null, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null };
@@ -157,6 +194,7 @@ export async function dismissAlarm(s: State & { dismissedAt: number }): Promise<
   } catch {
     // The alarm notification may already be gone.
   }
+  await cancelRings();
   await scheduleNags(s);
 }
 

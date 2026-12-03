@@ -19,6 +19,8 @@ export type State = {
   kinds: Kind[];
   /** Minutes you get after dismissing the alarm: 5 to 30, steps of 5. */
   countdownMin: number;
+  /** Minutes between rings while the alarm is not dismissed. */
+  snoozeMin: number;
   reason: string;
   /** Days completed in a row. Today is day streak + 1. */
   streak: number;
@@ -67,6 +69,7 @@ export const defaults: State = {
   days: [true, true, true, true, true, true, true],
   kinds: DEFAULT_KINDS,
   countdownMin: 20,
+  snoozeMin: 5,
   reason: "I'm not going back to who I was in October.",
   streak: 4,
   alarmAt: null,

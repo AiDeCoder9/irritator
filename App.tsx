@@ -20,6 +20,7 @@ import {
   ensurePermissions,
   openBatterySettings,
   scheduleAlarm,
+  topUpRings,
   skipToday,
 } from './src/alarm';
 import { checkAtGym, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
@@ -410,6 +411,11 @@ export default function App() {
     update(patch);
     if (state.alarmAt != null && ('alarmHour' in patch || 'alarmMinute' in patch || 'days' in patch || 'dayTimes' in patch)) {
       run(() => scheduleAlarm({ ...state, ...patch }));
+    } else if (state.alarmAt != null && 'snoozeMin' in patch) {
+      // Only the ring gap changed: keep the alarm time, rebuild the repeats.
+      const next = { ...state, ...patch };
+      if (Date.now() < state.alarmAt) run(() => scheduleAlarm(next, state.alarmAt ?? undefined));
+      else if (state.dismissedAt == null) void topUpRings(next).catch(() => {});
     }
   };
 
