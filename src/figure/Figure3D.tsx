@@ -78,8 +78,8 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
     const at = (n: string) => { cur.current = n; stage(n); };
     try {
       at('renderer');
-      setInfo(`gl ${w}x${h}`);
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      setInfo(`gl ${w}x${h}`);
       const canvas = { width: w, height: h, style: {}, clientWidth: w, clientHeight: h, addEventListener: () => {}, removeEventListener: () => {}, getContext: () => gl } as unknown as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGLRenderingContext, antialias: false, alpha: false });
       renderer.setSize(w, h, false);
