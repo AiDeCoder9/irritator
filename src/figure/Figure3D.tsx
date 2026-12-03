@@ -15,6 +15,8 @@ import { EXERCISES, FRAME } from './poses';
 const ASPECT = 320 / 280;
 const FRAME_MS = 33;
 const BG = 0x2c2c31;
+/** Shows a status line on the figure while live 3D is being proven on real phones. */
+const DEBUG = true;
 
 const b64ToBuffer = (b64: string): ArrayBuffer => {
   const bin = globalThis.atob(b64);
@@ -49,6 +51,7 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
     return r;
   });
   const cur = useRef('start');
+  const [info, setInfo] = useState('starting');
   const stop = useRef<() => void>(() => {});
   const dead = useRef(false);
   const errored = useRef(false);
@@ -75,6 +78,7 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
     const at = (n: string) => { cur.current = n; stage(n); };
     try {
       at('renderer');
+      setInfo(`gl ${w}x${h}`);
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
       const canvas = { width: w, height: h, style: {}, clientWidth: w, clientHeight: h, addEventListener: () => {}, removeEventListener: () => {}, getContext: () => gl } as unknown as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGLRenderingContext, antialias: false, alpha: false });
@@ -90,6 +94,7 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
       const clip = gltf.animations.find((c) => c.name === id);
       if (!clip) throw new Error('clip missing');
 
+      setInfo((i) => `${i} | model ${Math.round(buf.byteLength / 1024)}KB clip ${clip.duration.toFixed(2)}s`);
       at('scene');
       const scene = new THREE.Scene();
       scene.add(new THREE.AmbientLight(0xffffff, 1.3));
@@ -112,6 +117,8 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
         if (o) o.visible = cfg.props.includes(n);
       }
       scene.add(gltf.scene);
+      let meshes = 0;
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes++; });
 
       const halfH = cfg.height / 2, halfW = halfH * (w / h);
       const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 50);
@@ -146,6 +153,7 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
         renderer.render(scene, cam);
         gl.endFrameEXP();
         if (++drawn === 6) stageOk();
+        if (drawn === 1 || drawn % 60 === 0) setInfo(`gl ${w}x${h} | frames ${drawn} | calls ${renderer.info.render.calls} tris ${renderer.info.render.triangles} | meshes ${meshes}`);
         } catch (e) {
           alive = false;
           errored.current = true;
@@ -162,8 +170,9 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
   };
 
   return (
-    <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: ASPECT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#2C2C31' }}>
-      <GLView key={epoch} style={{ flex: 1 }} onContextCreate={onContext} />
+    <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: ASPECT, backgroundColor: '#2C2C31' }}>
+      <GLView key={epoch} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} onContextCreate={onContext} />
+      {DEBUG ? <Text pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4, right: 6, color: '#F5C400', fontSize: 10 }}>3D: {info}</Text> : null}
     </View>
   );
 }
