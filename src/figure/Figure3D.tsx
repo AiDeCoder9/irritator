@@ -42,7 +42,12 @@ type Props = { id: string; label: string; sex?: 'male' | 'female' | null; fallba
 export function Figure3D({ id, label, sex, fallback }: Props) {
   const [failed, setFailed] = useState(false);
   const [epoch, setEpoch] = useState(0);
-  const [off, setOff] = useState<string | null>(() => offReason());
+  // The marker is written before the GL view is even created, so a crash while it starts is also recorded.
+  const [off, setOff] = useState<string | null>(() => {
+    const r = offReason();
+    if (!r && hasLive(id)) stage('mount');
+    return r;
+  });
   const cur = useRef('start');
   const stop = useRef<() => void>(() => {});
   const dead = useRef(false);
