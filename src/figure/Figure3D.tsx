@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, Text, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system/legacy';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { ALL_PROPS, LIVE, MODELS } from './figure3dAssets';
 import { liftFirst, tempoAt } from './tempo';
+import { offReason, resetGuard, stage, stageError, stageOk } from './liveGuard';
 import { EXERCISES, FRAME } from './poses';
 
 const ASPECT = 320 / 280;
@@ -40,29 +41,51 @@ type Props = { id: string; label: string; sex?: 'male' | 'female' | null; fallba
  */
 export function Figure3D({ id, label, sex, fallback }: Props) {
   const [failed, setFailed] = useState(false);
+  const [epoch, setEpoch] = useState(0);
+  const [off, setOff] = useState<string | null>(() => offReason());
+  const cur = useRef('start');
   const stop = useRef<() => void>(() => {});
   const dead = useRef(false);
-  useEffect(() => () => { dead.current = true; stop.current(); }, []);
-  if (failed || !hasLive(id)) return <>{fallback}</>;
+  const errored = useRef(false);
+  // Leaving the page normally means no native crash happened: clear the step marker (unless an error was recorded).
+  useEffect(() => () => { dead.current = true; stop.current(); if (!errored.current) stageOk(); }, []);
+  if (off || failed || !hasLive(id)) {
+    const why = off ?? (failed ? offReason() : null);
+    return (
+      <View>
+        {fallback}
+        {why ? (
+          <Text onPress={() => { resetGuard(); setFailed(false); setOff(null); setEpoch((n) => n + 1); }} style={{ color: '#9A9AA2', fontSize: 11, marginTop: 6 }}>
+            {why}. Tap here to try 3D again.
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
   const cfg = LIVE[id];
   const ex = EXERCISES.find((e) => e.id === id);
   const lift = ex ? liftFirst(ex.id, ex.start, ex.end, FRAME.unit) : null;
 
   const onContext = async (gl: ExpoWebGLRenderingContext) => {
+    const at = (n: string) => { cur.current = n; stage(n); };
     try {
+      at('renderer');
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
       const canvas = { width: w, height: h, style: {}, clientWidth: w, clientHeight: h, addEventListener: () => {}, removeEventListener: () => {}, getContext: () => gl } as unknown as HTMLCanvasElement;
-      const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGLRenderingContext, antialias: true, alpha: false });
+      const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGLRenderingContext, antialias: false, alpha: false });
       renderer.setSize(w, h, false);
       renderer.setClearColor(BG, 1);
 
+      at('load');
       const buf = await loadGlb(MODELS[sex === 'female' ? 'female' : 'male']);
+      at('parse');
       const gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] } = await new Promise((res, rej) =>
         new GLTFLoader().parse(buf, '', (g) => res(g as never), rej));
       if (dead.current) { renderer.dispose(); return; }
       const clip = gltf.animations.find((c) => c.name === id);
       if (!clip) throw new Error('clip missing');
 
+      at('scene');
       const scene = new THREE.Scene();
       scene.add(new THREE.AmbientLight(0xffffff, 1.3));
       const key = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -101,8 +124,10 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
       stop.current = () => { alive = false; renderer.dispose(); };
       const t0 = Date.now();
       let last = 0;
+      let drawn = 0;
       const frame = () => {
         if (!alive) return;
+        try {
         requestAnimationFrame(frame);
         const now = Date.now();
         if (now - last < FRAME_MS) return;
@@ -112,18 +137,28 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
         const e = u * u * (3 - 2 * u);
         action.time = (cfg.reverse ? 1 - e : e) * clip.duration;
         mixer.update(0);
+        if (drawn < 6) at('frame' + (drawn + 1));
         renderer.render(scene, cam);
         gl.endFrameEXP();
+        if (++drawn === 6) stageOk();
+        } catch (e) {
+          alive = false;
+          errored.current = true;
+          stageError(cur.current, e);
+          setFailed(true);
+        }
       };
       frame();
-    } catch {
+    } catch (e) {
+      errored.current = true;
+      stageError(cur.current, e);
       setFailed(true);
     }
   };
 
   return (
     <View accessibilityRole="image" accessibilityLabel={label} style={{ width: '100%', aspectRatio: ASPECT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#2C2C31' }}>
-      <GLView style={{ flex: 1 }} onContextCreate={onContext} />
+      <GLView key={epoch} style={{ flex: 1 }} onContextCreate={onContext} />
     </View>
   );
 }
