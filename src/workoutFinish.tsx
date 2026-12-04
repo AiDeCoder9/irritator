@@ -110,8 +110,8 @@ export function FinishSummary({ s, w, nextDay, lastKg, onSave, onEdit, onRate, o
       <LinkButton label="Edit workout" onPress={onEdit} />
       <View style={{ gap: 4 }}>
         {s.exercises.filter((e) => e.done).map((e) => (
-          <View key={e.name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 8, paddingBottom: 4 }}>
-            <T size={14} style={{ flex: 1 }}>{e.name}</T>
+          <View key={e.name} style={{ gap: 2, borderTopWidth: 1, borderColor: color.line, paddingTop: 8, paddingBottom: 6 }}>
+            <T size={15} weight="semibold">{e.name}</T>
             <T size={14} weight="bold" tint={color.yellow}>{setsText(volumeSets(doneSets(e)).length ? volumeSets(doneSets(e)) : e.sets)}</T>
           </View>
         ))}
