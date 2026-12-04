@@ -566,7 +566,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
       if (alt) engine.set(`stall:${name}`, ctx.skipped?.includes(name) ? `Left out ${name}: you skipped it three times.` : ctx.dropped.includes(name) ? `Left out ${name}: you swapped it out twice.` : `Swapped ${name} for a variation: no progress in ${ctx.stall[name]} sessions.`);
     }
   }
-  if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo it in Adjust.');
+  if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo it under small changes.');
   if (i.experience === 'new' && sessions > 5) why.push('That is a lot of days for someone starting out. Keep a day or two light and listen to your body.');
   if (i.goal === 'lose') why.push(runs ? 'Strength keeps your muscle while you lose fat. The run adds steady effort on top.' : 'Strength keeps your muscle while you lose fat. Add walking on rest days.');
   else if (i.goal === 'build') why.push('Heavier sets with enough rest build muscle. Sleep and protein do the rest.');
