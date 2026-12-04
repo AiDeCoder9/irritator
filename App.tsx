@@ -7,7 +7,7 @@ import { Sora_800ExtraBold } from '@expo-google-fonts/sora';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, Text, View } from 'react-native';
 
 import {
   cancelAlarm,
@@ -383,6 +383,39 @@ export default function App() {
       clearInterval(id);
     };
   }, [verifying, verifyStart]);
+
+  // Device back button: step back through the app instead of leaving it. Screens with their own steps register a handler of their own.
+  const prevRoute = useRef<Route>('today');
+  const lastRoute = useRef<Route>('today');
+  if (lastRoute.current !== route) {
+    prevRoute.current = lastRoute.current;
+    lastRoute.current = route;
+  }
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (excusing) return setExcusing(false), true;
+    if (runDone) return setRunDone(false), true;
+    if (skipping) return setSkipping(false), true;
+    if (setup || !state.onboarded) return false;
+    const parent: Partial<Record<Route, Route>> = {
+      settings: 'today', progress: 'today', food: 'today', water: 'today',
+      train: 'settings', trainSetup: plan.saved ? 'train' : 'settings',
+      workout: prevRoute.current === 'train' ? 'train' : 'today',
+      exercise: from, library: 'settings', updates: 'settings', privacy: 'settings', backup: 'settings', starterSettings: 'settings', health: 'settings',
+      safety: food.f.targets.healthAsked ? 'settings' : 'today',
+      goals: 'progress', commit: 'goals', measure: 'progress', review: 'progress',
+      mealTimes: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      waterSettings: 'water', schedule: from, places: from,
+    };
+    const to = parent[route];
+    if (!to) return false;
+    setRoute(to);
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    return () => sub.remove();
+  }, []);
 
   if (!fontsLoaded) {
     return <View style={{ flex: 1, backgroundColor: color.black }} />;

@@ -1,6 +1,6 @@
 import { perRound, splitCircuit } from './circuitCore';
-import { type ReactNode, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ABS_LABEL, applyTrouble, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
@@ -135,6 +135,10 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
   };
   const next = () => (step < 3 ? setStep(step + 1) : make());
   const back = () => (step > 0 && !(api.saved && step === 3) ? setStep(step - 1) : onBack());
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (back(), true));
+    return () => sub.remove();
+  });
   const blocked = step === 0 && !trainDays.length;
   const priLabel = priority.map((g) => PRIORITY_CHOICES.find(([x]) => x === g)?.[1]).filter(Boolean).join(', ');
   const sum = (k: string, v: string, to: number) => (
@@ -287,6 +291,11 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [target, setTarget] = useState<number>(0);
   const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (page == null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (setPage(null), true));
+    return () => sub.remove();
+  }, [page]);
   if (!saved) return null;
   const { plan, input, tune } = saved;
   const sched = scheduleOf(plan);
