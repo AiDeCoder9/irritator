@@ -8,6 +8,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { ALL_PROPS, LIVE, MODELS } from './figure3dAssets';
+import { widthScale } from './bodyScale';
+import { loadFood } from '../food';
+import { lastOf } from '../measureCore';
+import { loadMeasures } from '../measureStore';
+import { loadWater } from '../water';
 import { liftFirst, tempoAt } from './tempo';
 import { offReason, resetGuard, stage, stageError, stageOk } from './liveGuard';
 import { EXERCISES, FRAME } from './poses';
@@ -115,6 +120,14 @@ export function Figure3D({ id, label, sex, fallback }: Props) {
       for (const n of ALL_PROPS) {
         const o = gltf.scene.getObjectByName(n);
         if (o) o.visible = cfg.props.includes(n);
+      }
+      // Wider or slimmer from your own numbers. Height stays as it is.
+      try {
+        const m = loadMeasures();
+        const sc = widthScale({ sex, weightKg: loadWater().weightKg, heightCm: loadFood().targets.heightCm, waistCm: lastOf(m, 'waist')?.v, chestCm: lastOf(m, 'chest')?.v, hipsCm: lastOf(m, 'hips')?.v });
+        gltf.scene.scale.set(sc, 1, sc);
+      } catch {
+        // The stock body is fine.
       }
       scene.add(gltf.scene);
       let meshes = 0;
