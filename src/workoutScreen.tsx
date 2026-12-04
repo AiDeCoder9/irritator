@@ -14,7 +14,8 @@ import { adjustTimer, isTimed, mmss, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
 import { Button, Card, LinkButton, T, topInset, useNow } from './ui';
 import { FillBar } from './viz';
-import { goalOf, mlText, totalOf } from './waterCore';
+import { goalOf, mlText, nextSipAt, sessionMl, totalOf, workoutNudge } from './waterCore';
+import { cancelSipNudge, scheduleSipNudge } from './workoutNotify';
 import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
@@ -157,6 +158,18 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
   };
   const finished = s.finishedAt != null;
   const barOn = !finished && !!s.startedAt;
+  // Water while you train: a prompt in the rest bar, a buzz when it appears, and a nudge if the app is closed.
+  const nudge = water && barOn ? workoutNudge(water.w, s.startedAt as number, now) : null;
+  const sipDue = !!nudge;
+  useEffect(() => {
+    if (sipDue) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+  }, [sipDue]);
+  const nextSip = water && barOn && water.w.workoutNudge ? nextSipAt(water.w, s.startedAt as number) : null;
+  useEffect(() => {
+    if (nextSip == null) return;
+    if (nextSip > Date.now()) scheduleSipNudge(nextSip).catch(() => {});
+    return () => { cancelSipNudge().catch(() => {}); };
+  }, [nextSip]);
   useEffect(() => {
     if (!barOn) return;
     activateKeepAwakeAsync('workout').catch(() => {});
@@ -397,7 +410,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         </Pressable>
         <View style={{ flex: 1 }}>
           <T size={18} weight="bold" style={{ fontFamily: font.display, lineHeight: 24 }}>{s.title}</T>
-          <T size={14} tint={color.text2}>{barOn ? `${clockText(now - (s.startedAt as number))} elapsed` : finished ? 'Editing a logged workout' : 'Not started'}</T>
+          <T size={14} tint={color.text2}>{barOn ? `${clockText(now - (s.startedAt as number))} elapsed${water ? ` · ${mlText(sessionMl(water.w, s.startedAt as number))} water` : ''}` : finished ? 'Editing a logged workout' : 'Not started'}</T>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Workout menu" onPress={() => setSheet({ k: 'wmenu' })} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <T size={22} weight="bold" tint={color.text2}>⋯</T>
@@ -556,7 +569,8 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
 
       {barOn && dock ? (
         <Dock timer={timer} now={now} label={dock.label} big={dock.big} button={dock.button} next={overRest ? timer?.next : undefined} onEdit={dock.onEdit} onMain={mainAction}
-          onAdjust={adjust} onSkip={stopTimer} onRestSheet={() => focus >= 0 && setSheet({ k: 'rest', i: focus })} />
+          onAdjust={adjust} onSkip={stopTimer} onRestSheet={() => focus >= 0 && setSheet({ k: 'rest', i: focus })}
+          sip={nudge && water ? { text: `${nudge.ago} min since a drink`, label: `+${water.w.sizeMl >= 400 ? 250 : water.w.sizeMl || 250} ml`, onDrink: () => water.drink(water.w.sizeMl >= 400 ? 250 : water.w.sizeMl || 250) } : null} />
       ) : null}
       {renderSheets()}
     </View>

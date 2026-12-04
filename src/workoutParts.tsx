@@ -229,9 +229,11 @@ export function EffortHelp({ onClose }: { onClose: () => void }) {
 const barBg = '#0F0F11';
 
 /** The bottom dock: the next set, or the rest timer. Always on screen, wherever the list is scrolled. */
-export function Dock({ timer, now, label, big, button, onMain, onEdit, onAdjust, onSkip, onRestSheet, next }: {
+export function Dock({ timer, now, label, big, button, onMain, onEdit, onAdjust, onSkip, onRestSheet, next, sip }: {
   timer: HoldTimer | null; now: number; label: string; big: string; button: string; onMain: () => void; onEdit?: () => void;
   onAdjust: (d: number) => void; onSkip: () => void; onRestSheet: () => void; next?: string;
+  /** A water prompt, shown while you rest. */
+  sip?: { text: string; label: string; onDrink: () => void } | null;
 }) {
   const over = !!timer && now >= timer.endAt;
   if (timer && !over) {
@@ -253,6 +255,14 @@ export function Dock({ timer, now, label, big, button, onMain, onEdit, onAdjust,
           </Pressable>
           {timer.rest ? sm('+15s', 15) : <View style={{ width: 72 }} />}
         </View>
+        {timer.rest && sip ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, backgroundColor: '#26262B', paddingLeft: 14, paddingRight: 4, minHeight: 52 }}>
+            <T size={14} tint={color.yellow} style={{ flex: 1 }}>{sip.text}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel={sip.label} onPress={sip.onDrink} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center' }}>
+              <T size={15} weight="bold" tint={color.yellow}>{sip.label}</T>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <T size={14} tint={color.text2} style={{ flex: 1 }}>{timer.rest ? `Next: ${timer.next ?? 'your next set'}` : `${timer.exercise}, set ${timer.set + 1}`}</T>
           <Pressable accessibilityRole="button" accessibilityLabel={timer.rest ? 'Skip rest' : 'Stop timer'} onPress={onSkip} style={{ minHeight: 48, paddingHorizontal: 20, borderRadius: 12, backgroundColor: '#26262B', alignItems: 'center', justifyContent: 'center' }}>

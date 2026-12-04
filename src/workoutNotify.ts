@@ -31,5 +31,18 @@ export async function notifyLeftGym(): Promise<void> {
 /** Shown when the phone checked you in on arrival. */
 export async function notifyCheckedIn(gymName?: string): Promise<void> {
   await channel();
-  await notifee.displayNotification({ id: 'checked-in', title: 'Checked in', body: gymName ? `You are at ${gymName}. Have a good one.` : 'You are at the gym. Have a good one.', data: { route: 'workout' }, android: { channelId: CHANNEL, pressAction: { id: 'default' } } });
+  await notifee.displayNotification({ id: 'checked-in', title: 'Checked in', body: gymName ? `You are at ${gymName}. Drink some water before you start.` : 'You are at the gym. Drink some water before you start.', data: { route: 'workout' }, android: { channelId: CHANNEL, pressAction: { id: 'default' } } });
+}
+
+const SIP = 'workout-sip';
+/** A nudge if you have not had a drink by then. Re-armed after every drink, so it never stacks up. */
+export async function scheduleSipNudge(at: number): Promise<void> {
+  await channel();
+  await notifee.createTriggerNotification(
+    { id: SIP, title: 'Time for a sip', body: 'You have not logged water for a while. A few sips between sets.', data: { route: 'workout' }, android: { channelId: CHANNEL, pressAction: { id: 'default' } } },
+    { type: TriggerType.TIMESTAMP, timestamp: at, alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE } },
+  );
+}
+export async function cancelSipNudge(): Promise<void> {
+  await notifee.cancelNotification(SIP);
 }

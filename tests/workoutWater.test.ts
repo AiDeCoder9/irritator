@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { waterDefaults, workoutNudge, nextSipAt, sessionMl } from '../src/waterCore';
+const M = 60_000, T0 = 1_000_000_000;
+const w = { ...waterDefaults };
+assert.equal(workoutNudge(w, T0, T0 + 10 * M), null, 'too early');
+assert.deepEqual(workoutNudge(w, T0, T0 + 21 * M), { ago: 21, sessionMl: 0 }, 'due with no drink');
+const d = { ...w, drinks: [{ t: T0 + 18 * M, ml: 250 }, { t: T0 - 5 * M, ml: 500 }] };
+assert.equal(workoutNudge(d, T0, T0 + 30 * M), null, 'drank 12 min ago; earlier drink ignored');
+assert.deepEqual(workoutNudge(d, T0, T0 + 40 * M), { ago: 22, sessionMl: 250 });
+assert.equal(workoutNudge({ ...w, workoutNudge: false }, T0, T0 + 99 * M), null, 'off');
+assert.equal(nextSipAt(d, T0), T0 + 38 * M);
+assert.equal(sessionMl(d, T0), 250);
+console.log('ok');

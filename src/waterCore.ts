@@ -27,6 +27,9 @@ export type Water = {
   drinks: Drink[];
   /** Last time a drink was logged from a notification. Proves the background path works. */
   lastFromNotification: number | null;
+  /** While you train, prompt a sip when this long has passed since your last drink. */
+  workoutNudge: boolean;
+  workoutEveryMin: number;
 };
 
 export const waterDefaults: Water = {
@@ -43,6 +46,8 @@ export const waterDefaults: Water = {
   bumps: [0, 0, 0, 0, 0, 0, 0],
   drinks: [],
   lastFromNotification: null,
+  workoutNudge: true,
+  workoutEveryMin: 20,
 };
 
 /* ---------- goal ---------- */
@@ -128,3 +133,16 @@ export function planReminders(w: Water, now = Date.now(), maxIds = MAX_IDS): num
   }
   return out;
 }
+
+/** During a workout: time since your last drink (or the start), and what you drank this session. Null when no sip is due. */
+export function workoutNudge(w: Water, startedAt: number, now: number): { ago: number; sessionMl: number } | null {
+  if (!w.workoutNudge) return null;
+  const mine = w.drinks.filter((d) => d.t >= startedAt);
+  const last = mine.reduce((a, d) => Math.max(a, d.t), startedAt);
+  const ago = Math.floor((now - last) / 60_000);
+  return ago >= w.workoutEveryMin ? { ago, sessionMl: mine.reduce((a, d) => a + d.ml, 0) } : null;
+}
+
+export const sessionMl = (w: Water, startedAt: number) => w.drinks.filter((d) => d.t >= startedAt).reduce((a, d) => a + d.ml, 0);
+/** When the next sip is due during a workout. */
+export const nextSipAt = (w: Water, startedAt: number) => w.drinks.reduce((a, d) => (d.t >= startedAt ? Math.max(a, d.t) : a), startedAt) + w.workoutEveryMin * 60_000;

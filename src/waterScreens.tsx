@@ -193,6 +193,19 @@ export function WaterSettingsScreen({ api, onBack }: { api: WaterApi; onBack: ()
             sub="Every 15 minutes, up to 3 times"
             right={<Toggle on={w.repeat} onPress={() => change((x) => ({ ...x, repeat: !x.repeat }))} label="Repeat reminders" />}
           />
+          <Row
+            title="Remind me during workouts"
+            sub={w.workoutNudge ? `A sip prompt after ${w.workoutEveryMin} min without a drink` : 'Off'}
+            right={<Toggle on={w.workoutNudge} onPress={() => change((x) => ({ ...x, workoutNudge: !x.workoutNudge }))} label="Remind me during workouts" />}
+            onPress={() => change((x) => ({ ...x, workoutNudge: !x.workoutNudge }))}
+          />
+          {w.workoutNudge ? (
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingBottom: 8 }}>
+              {[15, 20, 30].map((m) => (
+                <Chip key={m} label={`${m} min`} a11y={`${m} minutes`} on={w.workoutEveryMin === m} onPress={() => change((x) => ({ ...x, workoutEveryMin: m }))} />
+              ))}
+            </View>
+          ) : null}
         </Card>
 
         <Card pad={8}>
