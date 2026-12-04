@@ -220,7 +220,7 @@ export default function App() {
   // Notice leaving with the app closed: keep the watched places in step with the saved ones.
   useEffect(() => {
     syncGeofences(state).catch(() => {});
-  }, [state.bgLeave, state.home, state.gyms, state.gymRadius]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state.bgLeave, state.autoCheckIn, state.home, state.gyms, state.gymRadius]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleBgLeave = () =>
     run(async () => {
       if (state.bgLeave) return { bgLeave: false };

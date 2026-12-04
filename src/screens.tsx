@@ -564,6 +564,7 @@ export function SettingsScreen({
             onPress={onPlaces}
           />
           {onBgLeave ? <Row title="Notice when I leave" sub={s.bgLeave ? 'On, even with the app closed' : 'Off. Works only while the app is open'} right={<Toggle on={s.bgLeave} onPress={onBgLeave} label="Notice when I leave" />} onPress={onBgLeave} /> : null}
+          {onBgLeave && s.bgLeave ? <Row title="Check me in at the gym" sub={s.autoCheckIn ? 'On. When you arrive after the alarm' : 'Off. Tap I am at the gym yourself'} right={<Toggle on={s.autoCheckIn} onPress={() => onChange({ autoCheckIn: !s.autoCheckIn })} label="Check me in at the gym" />} onPress={() => onChange({ autoCheckIn: !s.autoCheckIn })} /> : null}
           <Row title="Keep the alarm reliable" sub="Samsung: Battery, Never sleeping apps" right={<Chevron />} onPress={onBattery} />
         </Card>
 

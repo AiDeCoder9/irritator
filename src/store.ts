@@ -35,6 +35,8 @@ export type State = {
   bringOff: string[];
   /** Notice you leaving home or the gym even when the app is closed. Needs location "all the time". */
   bgLeave: boolean;
+  /** Check in by itself when the phone sees you arrive at a saved gym. Needs bgLeave. */
+  autoCheckIn: boolean;
   /** Achievement steps already announced. Null until the first look, which marks the existing ones as seen. */
   badgesSeen: string[] | null;
   gyms: Gym[];
@@ -78,6 +80,7 @@ export const defaults: State = {
   bring: '',
   bringOff: [],
   bgLeave: false,
+  autoCheckIn: true,
   badgesSeen: null,
   gyms: [],
   activeGymId: null,

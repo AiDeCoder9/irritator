@@ -3,13 +3,14 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
-import { cancelNags } from './alarm';
+import { cancelNags, checkIn } from './alarm';
+import { shouldAutoCheckIn } from './autoCheckInCore';
 import { HOME_LEFT_M } from './gym';
 import { phaseOf } from './phase';
 import { loadState, saveState, type State } from './store';
 import { ymd } from './progressCore';
-import { endVisit, loadWorkouts, saveWorkouts } from './workout';
-import { notifyLeftGym } from './workoutNotify';
+import { endVisit, loadWorkouts, saveWorkouts, startVisit } from './workout';
+import { notifyCheckedIn, notifyLeftGym, scheduleLogReminder } from './workoutNotify';
 
 export const GEOFENCE_TASK = 'irritator-geofence';
 const HOME_ID = 'home';
@@ -21,7 +22,7 @@ const radius = (m: number) => Math.max(100, Math.round(m));
 export function regionsFor(s: State): Location.LocationRegion[] {
   const out: Location.LocationRegion[] = [];
   if (s.home) out.push({ identifier: HOME_ID, latitude: s.home.lat, longitude: s.home.lng, radius: radius(HOME_LEFT_M), notifyOnEnter: false, notifyOnExit: true });
-  for (const g of s.gyms.slice(0, 5)) out.push({ identifier: GYM_PREFIX + g.id, latitude: g.lat, longitude: g.lng, radius: radius(s.gymRadius + 75), notifyOnEnter: false, notifyOnExit: true });
+  for (const g of s.gyms.slice(0, 5)) out.push({ identifier: GYM_PREFIX + g.id, latitude: g.lat, longitude: g.lng, radius: radius(s.gymRadius + 75), notifyOnEnter: s.autoCheckIn, notifyOnExit: true });
   return out;
 }
 
@@ -44,12 +45,26 @@ export async function handleExit(identifier: string, now = Date.now()): Promise<
   }
 }
 
+/** Arriving at a saved gym after the alarm: check in, start the visit, say so. Never locks or opens anything. */
+export async function handleEnter(identifier: string, now = Date.now()): Promise<void> {
+  if (!identifier.startsWith(GYM_PREFIX)) return;
+  const s = loadState();
+  if (!shouldAutoCheckIn(s, now)) return;
+  const gym = s.gyms.find((g) => GYM_PREFIX + g.id === identifier);
+  saveWorkouts(startVisit(loadWorkouts(), now, gym?.id ?? null));
+  saveState({ ...s, ...(await checkIn(s)) });
+  await scheduleLogReminder(now + 75 * 60_000).catch(() => {});
+  await notifyCheckedIn(gym?.label);
+}
+
 TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }) => {
   if (error) return;
   const e = data as { eventType?: Location.GeofencingEventType; region?: { identifier?: string } } | undefined;
-  if (e?.eventType === Location.GeofencingEventType.Exit && e.region?.identifier) {
+  const id = e?.region?.identifier;
+  if (id && (e?.eventType === Location.GeofencingEventType.Exit || e?.eventType === Location.GeofencingEventType.Enter)) {
     try {
-      await handleExit(e.region.identifier);
+      if (e?.eventType === Location.GeofencingEventType.Enter) await handleEnter(id);
+      else await handleExit(id);
     } catch {
       // The open app still checks on its own.
     }
