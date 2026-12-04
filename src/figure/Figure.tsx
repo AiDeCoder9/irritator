@@ -107,8 +107,8 @@ export function Figure(p: FigureProps) {
 }
 
 /** Front and back view with the working muscles tinted. */
-export function MuscleMap({ primary, secondary, label }: { primary: Muscle[]; secondary: Muscle[]; label: string }) {
-  return <RealMuscleMap primary={primary} secondary={secondary} label={label} />;
+export function MuscleMap({ primary, secondary, label, mini }: { primary: Muscle[]; secondary: Muscle[]; label: string; mini?: boolean }) {
+  return <RealMuscleMap primary={primary} secondary={secondary} label={label} mini={mini} />;
 }
 
 /** The old drawn map, kept as a fallback. */

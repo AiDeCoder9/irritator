@@ -19,9 +19,9 @@ function Side({ view, primary, secondary }: { view: 'front' | 'back'; primary: M
 }
 
 /** Front and back of the real muscle model with the working muscles lit in yellow. */
-export function RealMuscleMap({ primary, secondary, label }: { primary: Muscle[]; secondary: Muscle[]; label: string }) {
+export function RealMuscleMap({ primary, secondary, label, mini }: { primary: Muscle[]; secondary: Muscle[]; label: string; mini?: boolean }) {
   return (
-    <View accessibilityRole="image" accessibilityLabel={label} style={{ flexDirection: 'row', gap: 8, backgroundColor: '#0F0F11', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 }}>
+    <View accessibilityRole="image" accessibilityLabel={label} style={mini ? { flexDirection: 'row', gap: 2 } : { flexDirection: 'row', gap: 8, backgroundColor: '#0F0F11', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 }}>
       <Side view="front" primary={primary} secondary={secondary} />
       <Side view="back" primary={primary} secondary={secondary} />
     </View>
