@@ -8,7 +8,6 @@ import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { RealMuscleMap } from './RealMap';
-import { Figure3D, hasLive } from './Figure3D';
 import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -103,7 +102,7 @@ function Figure3({ label }: { label: string }) {
 export function Figure(p: FigureProps) {
   const drawn = p.id === 'bench-press' ? <Figure3 label={p.label} /> : <Figure2 {...p} />;
   // Live 3D where a baked clip exists; the drawn figure is the fallback if the phone cannot run it.
-  return hasLive(p.id) ? <Figure3D id={p.id} label={p.label} sex={p.sex} fallback={drawn} /> : drawn;
+  return drawn;
 }
 
 /** Front and back view with the working muscles tinted. */

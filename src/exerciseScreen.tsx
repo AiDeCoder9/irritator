@@ -3,7 +3,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { EquipIcon } from './equipIcons';
 import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
-import { Figure, MuscleMap } from './figure/Figure';
+import { MuscleMap } from './figure/Figure';
 import { ProgressChart } from './progressChart';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
@@ -70,11 +70,6 @@ export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: st
 
         {tab === 'summary' ? (
           <>
-            {info.figure ? (
-              <Card pad={12} bg={color.surface}>
-                <Figure id={info.figure} label={`${name} demonstration`} primary={info.primary} secondary={info.secondary} sex={sex} />
-              </Card>
-            ) : null}
             {info.primary.length ? (
               <Card pad={18} style={{ gap: 12 }}>
                 <MuscleMap primary={info.primary} secondary={info.secondary} label={`Muscles worked: ${muscleList(info.primary)}`} />
