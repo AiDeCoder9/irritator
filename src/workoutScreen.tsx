@@ -194,7 +194,8 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
   /** Tick or untick one set. Ticking starts the rest, and after the last set asks how hard it was. */
   const logSet = (i: number, k: number) => {
     const was = !!s.exercises[i]?.sets[k]?.ok;
-    const next = toggleSetOk(s, i, k, Date.now());
+    // Ticking a set is starting: the clock, the rest timer and the dock all begin with it.
+    const next = toggleSetOk(!finished && !was ? startWorkout(s, Date.now()) : s, i, k, Date.now());
     save(next);
     if (was || finished) return;
     const e = next.exercises[i];
@@ -205,7 +206,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
     else if (complete(e)) setOpen(null);
   };
   const logRound = (idx: number[], r: number) => {
-    const next = toggleRound(s, idx, r, Date.now());
+    const next = toggleRound(finished ? s : startWorkout(s, Date.now()), idx, r, Date.now());
     save(next);
     if (!roundDone(next, idx, r) || finished) return;
     const last = idx[idx.length - 1];
