@@ -377,8 +377,8 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
           <T size={18} weight="bold" style={{ fontFamily: font.display, lineHeight: 24 }}>{e.name}</T>
           <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · rest ${mmss(restFor(api.w, e.name))}${prs[e.name] ? ` · PR ${prText(prs[e.name])}` : ''}`}</T>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Muscles worked by ${e.name}`} onPress={() => setSheet({ k: 'muscles', i })} style={{ minWidth: 76, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 76 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Muscles worked by ${e.name}`} onPress={() => setSheet({ k: 'muscles', i })} style={{ minWidth: 52, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 48 }}>
             <MuscleMap mini primary={infoFor(e.name).primary} secondary={infoFor(e.name).secondary} label={`Muscles worked by ${e.name}`} />
           </View>
         </Pressable>
