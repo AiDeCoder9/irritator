@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { timeText } from './phase';
 import { color, font } from './theme';
 import { Button, Card, Chip, Hero, LinkButton, Row, Stepper, T, Toggle, topInset, Titled } from './ui';
+import { Pill } from './workoutParts';
 import {
   baseGoal,
   goalOf,
@@ -202,7 +203,7 @@ export function WaterSettingsScreen({ api, onBack }: { api: WaterApi; onBack: ()
           {w.workoutNudge ? (
             <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingBottom: 8 }}>
               {[15, 20, 30].map((m) => (
-                <Chip key={m} label={`${m} min`} a11y={`${m} minutes`} on={w.workoutEveryMin === m} onPress={() => change((x) => ({ ...x, workoutEveryMin: m }))} />
+                <Pill key={m} label={`${m} min`} a11y={`${m} minutes`} on={w.workoutEveryMin === m} onPress={() => change((x) => ({ ...x, workoutEveryMin: m }))} />
               ))}
             </View>
           ) : null}

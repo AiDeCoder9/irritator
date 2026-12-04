@@ -7,6 +7,7 @@ import { ABS_LABEL, applyTrouble, type Group, PRIORITY_CHOICES, STYLE_LABEL, typ
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chip, LinkButton, T, Titled, topInset } from './ui';
+import { Pill } from './workoutParts';
 import { DAY_NAMES } from './phase';
 
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
@@ -130,7 +131,7 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
           <T size={14} weight="semibold" tint={color.text2}>Muscles to bring up? Pick up to two.</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {PRIORITY_CHOICES.map(([g, label]) => (
-              <Chip key={g} label={label} a11y={label} on={priority.includes(g)} onPress={() => togglePri(g)} />
+              <Pill key={g} label={label} a11y={label} on={priority.includes(g)} onPress={() => togglePri(g)} />
             ))}
           </View>
         </Card>
