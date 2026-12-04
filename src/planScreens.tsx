@@ -1,13 +1,12 @@
 import { perRound, splitCircuit } from './circuitCore';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Dumbbell } from './viz';
 import { ABS_LABEL, applyTrouble, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { color, font } from './theme';
-import { Button, Card, Chip, LinkButton, T, Titled, topInset } from './ui';
-import { Pill } from './workoutParts';
+import { Button, Chip, T, topInset } from './ui';
+import { Pill, Sheet } from './workoutParts';
 import { DAY_NAMES } from './phase';
 
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
@@ -47,8 +46,72 @@ export function usePlan() {
 }
 export type PlanApi = ReturnType<typeof usePlan>;
 
+
+/** A pressable that gives a small press response. Used for every row and pill on these screens. */
+function Row({ title, sub, onPress, right = '›', accent, on }: { title: string; sub?: string; onPress: () => void; right?: string; accent?: boolean; on?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sub ? `${title}. ${sub}` : title}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 56, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: color.surface, borderWidth: on ? 2 : 0, borderColor: color.yellow, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+    >
+      <View style={{ flex: 1 }}>
+        <T size={16} weight="semibold" tint={accent ? color.yellow : color.text}>{title}</T>
+        {sub ? <T size={13} tint={color.text2}>{sub}</T> : null}
+      </View>
+      <T size={20} tint={on ? color.yellow : color.text2}>{right}</T>
+    </Pressable>
+  );
+}
+
+function Label({ children }: { children: string }) {
+  return <T size={12} weight="bold" tint={color.text2} style={{ letterSpacing: 0.9, textTransform: 'uppercase' }}>{children}</T>;
+}
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Label>{label}</Label>
+      {children}
+    </View>
+  );
+}
+
+function Bar({ n, total, filled }: { n: number; total: number; filled: number }) {
+  return (
+    <View accessible accessibilityLabel={`Step ${n} of ${total}`} style={{ flex: 1, flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: total }, (_, i) => (
+        <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < filled ? color.yellow : color.line }} />
+      ))}
+    </View>
+  );
+}
+
+function TopBar({ onBack, title, action }: { onBack: () => void; title?: string; action?: { label: string; onPress: () => void } }) {
+  return (
+    <View style={{ paddingTop: topInset, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <T size={28} tint={color.text2}>‹</T>
+      </Pressable>
+      <T size={18} weight="bold" style={{ fontFamily: font.display }}>{title ?? ''}</T>
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={action.onPress} style={({ pressed }) => ({ height: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1.5, borderColor: '#4a4a50', alignItems: 'center', justifyContent: 'center', marginRight: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+          <T size={14} weight="semibold">{action.label}</T>
+        </Pressable>
+      ) : (
+        <View style={{ width: 48 }} />
+      )}
+    </View>
+  );
+}
+
+const STEP_TITLE = ['Your week', 'Your goal', 'You and your gym', 'Check and make'];
+const STEP_SUB = ['Pick the days you can train. I fit the plan around them.', 'This decides sets, reps and rest.', 'So every exercise suits you.', 'Tap Edit to change anything.'];
+
 export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; ctx: PlanContext; onBack: () => void; onDone: () => void }) {
   const prev = api.saved?.input;
+  const [step, setStep] = useState(api.saved ? 3 : 0);
   const [experience, setExperience] = useState<Experience>(prev?.experience ?? 'new');
   const [trainDays, setTrainDays] = useState<number[]>(prev?.trainDays ?? defaultDays(ctx.scheduled));
   const [equipment, setEquipment] = useState<Equipment>(prev?.equipment ?? 'gym');
@@ -61,123 +124,144 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
   const [style, setStyle] = useState<Style | undefined>(prev?.style);
   const [priority, setPriority] = useState<Group[]>(prev?.priority ?? []);
   const togglePri = (g: Group) => setPriority((x) => (x.includes(g) ? x.filter((y) => y !== g) : x.length >= 2 ? [x[1], g] : [...x, g]));
-
   const toggle = (a: Avoid) => setAvoid((x) => (x.includes(a) ? x.filter((y) => y !== a) : [...x, a]));
   const toggleDay = (d: number) => setTrainDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
+  const effStyle: Style = style ?? (ctx.goal === 'build' ? 'size' : 'fitness');
   const make = () => {
     if (!trainDays.length) return;
     const input: PlanInput = { ...defaultInput, ...prev, goal: ctx.goal, experience, trainDays, equipment, minutes, split, abs, flex, small, avoid, style, priority, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
     api.change((cur) => ({ input, tune: noTune, plan: makePlan(input), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null }));
     onDone();
   };
+  const next = () => (step < 3 ? setStep(step + 1) : make());
+  const back = () => (step > 0 && !(api.saved && step === 3) ? setStep(step - 1) : onBack());
+  const blocked = step === 0 && !trainDays.length;
+  const priLabel = priority.map((g) => PRIORITY_CHOICES.find(([x]) => x === g)?.[1]).filter(Boolean).join(', ');
+  const sum = (k: string, v: string, to: number) => (
+    <View key={k} style={{ minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: color.line }}>
+      <View style={{ flex: 1 }}>
+        <T size={12} tint={color.text2}>{k}</T>
+        <T size={15} weight="semibold">{v}</T>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${k}`} onPress={() => setStep(to)} style={{ minHeight: 48, minWidth: 48, alignItems: 'flex-end', justifyContent: 'center' }}>
+        <T size={14} weight="semibold" tint={color.yellow}>Edit</T>
+      </Pressable>
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
-      <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-        <View>
-          <LinkButton label="‹ Back" onPress={onBack} />
-          <Titled art="dumbbell">Training plan</Titled>
+      <View style={{ paddingTop: topInset, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <T size={28} tint={color.text2}>‹</T>
+        </Pressable>
+        <Bar n={step + 1} total={4} filled={step + 1} />
+        <View style={{ width: 16 }} />
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 22 }}>
+        <View style={{ gap: 4 }}>
+          <T size={13} tint={color.text2}>{`Step ${step + 1} of 4`}</T>
+          <T size={28} weight="bold" style={{ fontFamily: font.display }}>{STEP_TITLE[step]}</T>
+          <T size={14} tint={color.text2}>{STEP_SUB[step]}</T>
         </View>
-        {ctx.hideWeight ? null : (
-          <Card pad={18} style={{ gap: 4 }}>
-            <T size={14} weight="semibold" tint={color.text2}>Your goal</T>
-            <T size={20} weight="bold">{GOAL_LABEL[ctx.goal]}</T>
-            <T size={14} tint={color.text2}>Taken from Daily targets. Change it there and the plan follows.</T>
-          </Card>
-        )}
 
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Which days do you train? The rest are your rest days.</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {ORDER.map((d) => (
-              <Chip key={d} label={LETTERS[d]} a11y={DAY_NAMES[d]} on={trainDays.includes(d)} onPress={() => toggleDay(d)} />
-            ))}
-          </View>
-          {!trainDays.length ? <T size={14} tint={color.yellow}>Pick at least one day.</T> : null}
-          {experience === 'new' && trainDays.length > 5 ? <T size={14} tint={color.yellow}>That is a lot for someone new. Keep some sessions light.</T> : null}
-        </Card>
+        {step === 0 ? (
+          <>
+            <Group label="Days">
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {ORDER.map((d) => (
+                  <Chip key={d} label={LETTERS[d]} a11y={DAY_NAMES[d]} on={trainDays.includes(d)} onPress={() => toggleDay(d)} />
+                ))}
+              </View>
+              <T size={13} tint={trainDays.length ? color.text2 : color.yellow}>{trainDays.length ? `${trainDays.length} ${trainDays.length === 1 ? 'day' : 'days'} a week` : 'Pick at least one day.'}</T>
+              {experience === 'new' && trainDays.length > 5 ? <T size={13} tint={color.yellow}>That is a lot for someone new. Keep some sessions light.</T> : null}
+            </Group>
+            <Group label="Time per workout">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {MINUTES.map((m) => (
+                  <Pill key={m} label={m >= 90 ? fmt(m) : `${m} min`} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
+                ))}
+              </View>
+              {minutes > 90 ? <T size={13} tint={color.text2}>Long sessions get more exercises for every muscle.</T> : null}
+            </Group>
+            <Group label="How to split">
+              {(Object.keys(SPLIT_LABEL) as SplitStyle[]).map((k) => (
+                <Option key={k} label={SPLIT_LABEL[k]} on={split === k} onPress={() => setSplit(k)} />
+              ))}
+              <T size={13} tint={color.text2}>You can still change any single day on the plan.</T>
+            </Group>
+          </>
+        ) : null}
 
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Minutes per session</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {MINUTES.slice(0, 4).map((m) => (
-              <Chip key={m} label={fmt(m)} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {MINUTES.slice(4).map((m) => (
-              <Chip key={m} label={fmt(m)} a11y={`${m} minutes`} on={minutes === m} onPress={() => setMinutes(m)} />
-            ))}
-          </View>
-          {minutes > 90 ? <T size={14} tint={color.text2}>Long sessions get more exercises for every muscle.</T> : null}
-        </Card>
+        {step === 1 ? (
+          <>
+            {ctx.hideWeight ? null : <T size={13} tint={color.text2}>{`Your goal is ${GOAL_LABEL[ctx.goal].toLowerCase()}. Change it in Daily targets and the plan follows.`}</T>}
+            <Group label="What is the training for?">
+              {(Object.keys(STYLE_LABEL) as Style[]).map((k) => (
+                <Option key={k} label={STYLE_LABEL[k]} on={effStyle === k} onPress={() => setStyle(k)} />
+              ))}
+            </Group>
+            <Group label="Bring up (pick up to 2)">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {PRIORITY_CHOICES.map(([g, label]) => (
+                  <Pill key={g} label={label} a11y={label} on={priority.includes(g)} onPress={() => togglePri(g)} />
+                ))}
+              </View>
+            </Group>
+          </>
+        ) : null}
 
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>How do you split your training?</T>
-          {(Object.keys(SPLIT_LABEL) as SplitStyle[]).map((k) => (
-            <Option key={k} label={SPLIT_LABEL[k]} on={split === k} onPress={() => setSplit(k)} />
-          ))}
-          <T size={14} tint={color.text2}>You can still change any single day on the plan.</T>
-        </Card>
+        {step === 2 ? (
+          <>
+            <Group label="Experience">
+              {(Object.keys(EXPERIENCE_LABEL) as Experience[]).map((e) => (
+                <Option key={e} label={EXPERIENCE_LABEL[e]} on={experience === e} onPress={() => setExperience(e)} />
+              ))}
+            </Group>
+            <Group label="Equipment">
+              {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((e) => (
+                <Option key={e} label={EQUIPMENT_LABEL[e]} on={equipment === e} onPress={() => setEquipment(e)} />
+              ))}
+            </Group>
+            <Group label="Go easy on (pick any)">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {(Object.keys(AVOID_LABEL) as Avoid[]).map((a) => (
+                  <Pill key={a} label={AVOID_LABEL[a]} on={avoid.includes(a)} onPress={() => toggle(a)} />
+                ))}
+              </View>
+            </Group>
+            <Group label="Abs">
+              {(Object.keys(ABS_LABEL) as AbsMode[]).map((k) => (
+                <Option key={k} label={ABS_LABEL[k]} on={abs === k} onPress={() => setAbs(k)} />
+              ))}
+            </Group>
+            <Group label="Flexibility and mobility">
+              {(Object.keys(FLEX_LABEL) as FlexMode[]).map((k) => (
+                <Option key={k} label={FLEX_LABEL[k]} on={flex === k} onPress={() => setFlex(k)} />
+              ))}
+            </Group>
+            <Group label="Small muscles">
+              <Option label="Train forearms, calves, traps and rear shoulders" on={small} onPress={() => setSmall((v) => !v)} />
+            </Group>
+          </>
+        ) : null}
 
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>What is the training for?</T>
-          {(Object.keys(STYLE_LABEL) as Style[]).map((k) => (
-            <Option key={k} label={STYLE_LABEL[k]} on={(style ?? (ctx.goal === 'build' ? 'size' : 'fitness')) === k} onPress={() => setStyle(k)} />
-          ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Muscles to bring up? Pick up to two.</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {PRIORITY_CHOICES.map(([g, label]) => (
-              <Pill key={g} label={label} a11y={label} on={priority.includes(g)} onPress={() => togglePri(g)} />
-            ))}
-          </View>
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Abs</T>
-          {(Object.keys(ABS_LABEL) as AbsMode[]).map((k) => (
-            <Option key={k} label={ABS_LABEL[k]} on={abs === k} onPress={() => setAbs(k)} />
-          ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Flexibility and mobility</T>
-          {(Object.keys(FLEX_LABEL) as FlexMode[]).map((k) => (
-            <Option key={k} label={FLEX_LABEL[k]} on={flex === k} onPress={() => setFlex(k)} />
-          ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Small muscles</T>
-          <Option label="Train forearms, calves, traps and rear shoulders" on={small} onPress={() => setSmall((v) => !v)} />
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>How much have you trained?</T>
-          {(Object.keys(EXPERIENCE_LABEL) as Experience[]).map((e) => (
-            <Option key={e} label={EXPERIENCE_LABEL[e]} on={experience === e} onPress={() => setExperience(e)} />
-          ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>What do you have?</T>
-          {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((e) => (
-            <Option key={e} label={EQUIPMENT_LABEL[e]} on={equipment === e} onPress={() => setEquipment(e)} />
-          ))}
-        </Card>
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>Anything to go easy on? Pick any.</T>
-          {(Object.keys(AVOID_LABEL) as Avoid[]).map((a) => (
-            <Option key={a} label={AVOID_LABEL[a]} on={avoid.includes(a)} onPress={() => toggle(a)} />
-          ))}
-        </Card>
-
-        <Button label={api.saved ? 'Update my plan' : 'Make my plan'} onPress={make} />
+        {step === 3 ? (
+          <>
+            <View style={{ borderRadius: 18, backgroundColor: color.surface, overflow: 'hidden' }}>
+              {sum('Week', `${trainDays.map((d) => DAY_NAMES[d].slice(0, 3)).join(', ') || 'No days yet'} · ${minutes >= 90 ? fmt(minutes) : `${minutes} min`}`, 0)}
+              {sum('Goal', `${STYLE_LABEL[effStyle]}${priLabel ? ` · bring up ${priLabel.toLowerCase()}` : ''}`, 1)}
+              {sum('Split', SPLIT_LABEL[split], 0)}
+              {sum('You', `${EXPERIENCE_LABEL[experience]} · ${EQUIPMENT_LABEL[equipment]}`, 2)}
+              {sum('Go easy on', avoid.length ? avoid.map((a) => AVOID_LABEL[a]).join(', ') : 'Nothing', 2)}
+            </View>
+            <T size={13} tint={color.text2}>{api.saved ? 'Your plan will refresh. Your log stays as it is.' : 'You can change any of this later.'}</T>
+          </>
+        ) : null}
       </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderColor: color.line, backgroundColor: color.black }}>
+        <Button label={step < 3 ? 'Next' : api.saved ? 'Update my plan' : 'Make my plan'} onPress={next} disabled={blocked} />
+      </View>
     </View>
   );
 }
@@ -195,12 +279,13 @@ const TROUBLES: { id: Trouble; label: string }[] = [
   { id: 'easy', label: 'It is too easy' },
 ];
 
+type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
+
 export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
-  const [open, setOpen] = useState<number | null>(null);
-  const [pick, setPick] = useState<number | null>(null);
-  const [trouble, setTrouble] = useState(false);
-  const [hurt, setHurt] = useState(false);
+  const [page, setPage] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [target, setTarget] = useState<number>(0);
   const [msg, setMsg] = useState<string | null>(null);
   if (!saved) return null;
   const { plan, input, tune } = saved;
@@ -208,6 +293,10 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
   const same = s.days.every((d, i) => d === sched.days[i]) && s.kinds.every((k, i) => !s.days[i] || k === sched.kinds[i]);
   const today = new Date().getDay();
   const last = tune.log[tune.log.length - 1];
+  const changes = plan.changes ?? [];
+  const nChanges = changes.length + (last ? 1 : 0);
+  const easyDue = !!plan.block?.due && tune.declinedWeek !== weekOf(Date.now());
+  const close = () => setSheet(null);
 
   /** Saves new answers or tuning, rebuilds, and keeps the alarm schedule in step if the plan was already the schedule. */
   const commit = (nextInput: PlanInput, nextTune: typeof tune) => {
@@ -226,8 +315,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
     const r = applyTrouble(input, tune, why, joint);
     commit(r.input, r.tune);
     setMsg(r.text);
-    setTrouble(false);
-    setHurt(false);
+    close();
   };
   const setDay = (d: number, f: Focus | null) => {
     const days = input.trainDays.filter((x) => x !== d);
@@ -236,162 +324,213 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
     if (f == null) commit({ ...input, overrides }, tune);
     else if (f === 'rest') commit({ ...input, trainDays: days, overrides }, tune);
     else commit({ ...input, overrides: { ...overrides, [d]: f } }, tune);
-    setPick(null);
+    close();
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: color.black }}>
-      <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-        <View>
-          <LinkButton label="‹ Back" onPress={onBack} />
-          <Titled art="dumbbell">Your training plan</Titled>
-        </View>
-
-        <Card bg={color.yellow} pad={22} radius={28} style={{ gap: 8, overflow: 'hidden' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: -4, opacity: 0.16 }}>
-            <Dumbbell size={110} tint={color.ink} />
+  const sheets = (
+    <>
+      {sheet === 'adjust' ? (
+        <Sheet title="Adjust your plan" onClose={close}>
+          <Row title="Change a day" sub="Swap the focus or make it a rest day" onPress={() => setSheet('pickday')} />
+          <View style={{ borderRadius: 16, backgroundColor: color.surface, padding: 16, gap: 10 }}>
+            <T size={16} weight="semibold">How does it feel?</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Pill label="Too much" on={tune.feedback === 'much'} onPress={() => trouble1('tired')} />
+              <Pill label="Just right" on={tune.feedback === 'right'} onPress={() => { commit(input, { ...tune, feedback: 'right' }); setMsg('Good. I will keep it as it is.'); close(); }} />
+              <Pill label="Too easy" on={tune.feedback === 'easy'} onPress={() => trouble1('easy')} />
+            </View>
           </View>
-          <T size={14} weight="bold" tint={color.inkSoft}>This week</T>
-          <T size={22} weight="bold" tint={color.ink}>{plan.headline}</T>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-            {ORDER.map((d) => {
-              const k = plan.days[d].kind;
-              const f = plan.days[d].focus;
-              return (
-                <View key={d} accessible accessibilityLabel={`${DAY_NAMES[d]}: ${plan.days[d].title}`} style={{ flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: k === 'rest' ? color.yellowDeep : color.ink, borderWidth: d === today ? 2 : 0, borderColor: color.ink }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 14, color: k === 'rest' ? color.inkSoft : color.yellow }}>{LETTERS[d]}</Text>
-                  <Text style={{ fontFamily: font.semibold, fontSize: 11, color: k === 'rest' ? color.inkSoft : color.yellow }}>{k === 'rest' ? 'Off' : f === 'run' ? 'Run' : f === 'mobility' ? 'Flex' : 'Gym'}</Text>
-                </View>
-              );
-            })}
-          </View>
-        </Card>
-
-        <Button label="Log today's workout" onPress={onLog} bg={color.surface2} fg={color.text} height={56} />
-
-        {last ? (
-          <Card pad={16} style={{ gap: 8 }}>
-            <T size={15} weight="bold" tint={color.yellow}>Plan adjusted</T>
-            <T size={15}>{last.text}</T>
-            <LinkButton label="Undo" onPress={() => commit(input, undoTune(tune))} tint={color.yellow} />
-          </Card>
-        ) : null}
-        {msg ? (
-          <Card pad={16}>
-            <T size={15}>{msg}</T>
-          </Card>
-        ) : null}
-
-        {plan.why.map((w) => (
-          <T key={w} size={15} tint={color.text2}>{w}</T>
-        ))}
-        {plan.block?.due && tune.declinedWeek !== weekOf(Date.now()) ? (
-          <Card pad={16} style={{ gap: 10 }}>
-            <T size={15} weight="bold">{plan.block.deload ? 'Easy week is on' : 'Easy week suggested'}</T>
-            <T size={14} tint={color.text2}>{plan.block.deload ? 'Same exercises, about 40% fewer sets.' : 'Three weeks of building are done. Same exercises, about 40% fewer sets, so you come back stronger.'}</T>
-            {plan.block.deload ? (
-              <LinkButton label="Back to full sets" onPress={() => { commit(input, { ...tune, easyWeek: null, declinedWeek: weekOf(Date.now()) }); setMsg('Back to full sets.'); }} tint={color.yellow} />
-            ) : (
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}><Button label="Start easy week" onPress={() => commit(input, { ...tune, easyWeek: weekOf(Date.now()), declinedWeek: null })} /></View>
-                <View style={{ flex: 1 }}><Button label="Keep full sets" bg={color.surface2} fg={color.text} onPress={() => commit(input, { ...tune, declinedWeek: weekOf(Date.now()) })} /></View>
-              </View>
-            )}
-          </Card>
-        ) : null}
-        {(plan.changes ?? []).map((c) => (
-          <Card key={c.key} pad={14} style={{ gap: 4 }}>
-            <T size={15}>{c.text}</T>
-            <LinkButton label="Undo" onPress={() => commit(input, { ...tune, dismissed: [...(tune.dismissed ?? []), c.key].slice(-40) })} tint={color.yellow} />
-          </Card>
-        ))}
-
-        {same ? (
-          <Card pad={16}>
-            <T size={16} weight="bold" tint={color.ok}>✓ This is your alarm schedule.</T>
-          </Card>
-        ) : (
-          <Button label="Use this as my schedule" onPress={apply} />
-        )}
-
-        {ORDER.map((d) => {
-          const day = plan.days[d];
-          const isOpen = open === d || (open == null && d === today && day.kind !== 'rest');
-          return (
-            <Card key={d} pad={18} style={{ gap: 10 }}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? -1 : d)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flex: 1 }}>
-                    <T size={14} weight="semibold" tint={d === today ? color.yellow : color.text2}>{d === today ? `${DAY_NAMES[d]}, today` : DAY_NAMES[d]}</T>
-                    <T size={20} weight="bold">{day.title}</T>
-                  </View>
-                  <T size={14} tint={color.text2}>{day.kind === 'rest' ? '' : `${day.minutes} min`}</T>
-                </View>
+          <Row title="Something is not working" sub="Time, soreness, boredom or pain" onPress={() => setSheet('trouble')} />
+          <Row title="Change my answers" sub="Days, goal, equipment" onPress={() => { close(); onEdit(); }} />
+        </Sheet>
+      ) : null}
+      {sheet === 'pickday' ? (
+        <Sheet title="Which day?" onClose={close}>
+          {ORDER.map((d) => (
+            <Row key={d} title={DAY_NAMES[d]} sub={plan.days[d].title} onPress={() => { setTarget(d); setSheet('focus'); }} />
+          ))}
+        </Sheet>
+      ) : null}
+      {sheet === 'focus' ? (
+        <Sheet title={`${DAY_NAMES[target]}: what should it be?`} onClose={close}>
+          {FOCUS_CHOICES.map((f) => (
+            <Option key={f} label={FOCUS_LABEL[f]} on={f === 'rest' ? plan.days[target].kind === 'rest' : input.overrides[target] === f} onPress={() => setDay(target, f)} />
+          ))}
+          {input.overrides[target] ? <Row title="Back to the automatic plan" onPress={() => setDay(target, null)} accent right="" /> : null}
+        </Sheet>
+      ) : null}
+      {sheet === 'trouble' ? (
+        <Sheet title="What is not working?" onClose={close}>
+          {TROUBLES.map((t) => (
+            <Option key={t.id} label={t.label} on={false} onPress={() => (t.id === 'hurts' ? setSheet('hurt') : trouble1(t.id))} />
+          ))}
+        </Sheet>
+      ) : null}
+      {sheet === 'hurt' ? (
+        <Sheet title="Where does it hurt?" onClose={close}>
+          {(Object.keys(AVOID_LABEL) as Avoid[]).map((a) => (
+            <Option key={a} label={AVOID_LABEL[a]} on={input.avoid.includes(a)} onPress={() => trouble1('hurts', a)} />
+          ))}
+        </Sheet>
+      ) : null}
+      {sheet === 'changes' ? (
+        <Sheet title="What changed this week" onClose={close}>
+          {last ? (
+            <View style={{ borderRadius: 14, backgroundColor: color.surface, padding: 14, paddingLeft: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T size={15} weight="semibold" style={{ flex: 1 }}>{last.text}</T>
+              <Pressable accessibilityRole="button" accessibilityLabel="Undo" onPress={() => { commit(input, undoTune(tune)); close(); }} style={{ minHeight: 48, minWidth: 56, alignItems: 'center', justifyContent: 'center' }}>
+                <T size={14} weight="bold" tint={color.yellow}>Undo</T>
               </Pressable>
-              {isOpen
-                ? [...splitCircuit(day.lines).main, ...(splitCircuit(day.lines).core.length ? [{ name: `__core__`, dose: '' }] : []), ...splitCircuit(day.lines).core].map((l, i) => l.name === '__core__' ? (
-                    <View key={i} style={{ borderTopWidth: 1, borderColor: color.line, paddingTop: 10, gap: 2 }}>
-                      <T size={16} weight="bold" tint={color.yellow}>{`Core circuit, ${splitCircuit(day.lines).rounds} rounds`}</T>
-                      <T size={13} tint={color.text2}>One of each, then go round again.</T>
-                    </View>
-                  ) : (
-                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: color.line, paddingTop: 10 }}>
-                      <View style={{ flex: 1 }}>
-                        <T size={16} weight="semibold">{l.name}</T>
-                        {onExercise && day.kind !== 'rest' ? (
-                          <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${l.name}`} onPress={() => onExercise(l.name)} style={{ minHeight: 44, justifyContent: 'center' }}>
-                            <T size={13} weight="semibold" tint={color.yellow}>How to do it</T>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                      <T size={15} weight="bold" tint={color.yellow}>{splitCircuit(day.lines).core.some((c) => c.name === l.name) ? perRound(l.dose) : l.dose}</T>
-                    </View>
-                  ))
-                : null}
-              {isOpen ? <LinkButton label={pick === d ? 'Close' : 'Change this day'} onPress={() => setPick(pick === d ? null : d)} tint={color.yellow} /> : null}
-              {isOpen && pick === d ? (
-                <View style={{ gap: 8 }}>
-                  {FOCUS_CHOICES.map((f) => (
-                    <Option key={f} label={FOCUS_LABEL[f]} on={f === 'rest' ? day.kind === 'rest' : input.overrides[d] === f} onPress={() => setDay(d, f)} />
-                  ))}
-                  {input.overrides[d] ? <LinkButton label="Back to the automatic plan for this day" onPress={() => setDay(d, null)} /> : null}
-                </View>
-              ) : null}
-            </Card>
-          );
-        })}
-
-        <Card pad={18} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" tint={color.text2}>How is this plan feeling?</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Chip label="Too much" a11y="Too much" on={tune.feedback === 'much'} onPress={() => trouble1('tired')} />
-            <Chip label="Just right" a11y="Just right" on={tune.feedback === 'right'} onPress={() => { commit(input, { ...tune, feedback: 'right' }); setMsg('Good. I will keep it as it is.'); }} />
-            <Chip label="Too easy" a11y="Too easy" on={tune.feedback === 'easy'} onPress={() => trouble1('easy')} />
-          </View>
-          <T size={14} tint={color.text2}>The plan also checks your last two weeks and eases off or moves a day you keep missing. You can undo it.</T>
-          <LinkButton label={trouble ? 'Close' : "This plan doesn't work for me"} onPress={() => { setTrouble((v) => !v); setHurt(false); }} tint={color.yellow} />
-          {trouble ? (
-            <View style={{ gap: 8 }}>
-              {TROUBLES.map((t) => (
-                <Option key={t.id} label={t.label} on={t.id === 'hurts' && hurt} onPress={() => (t.id === 'hurts' ? setHurt(true) : trouble1(t.id))} />
-              ))}
-              {hurt ? (
-                <View style={{ gap: 8 }}>
-                  <T size={14} tint={color.text2}>Where?</T>
-                  {(Object.keys(AVOID_LABEL) as Avoid[]).map((a) => (
-                    <Option key={a} label={AVOID_LABEL[a]} on={input.avoid.includes(a)} onPress={() => trouble1('hurts', a)} />
-                  ))}
-                </View>
-              ) : null}
             </View>
           ) : null}
-        </Card>
+          {changes.map((c) => (
+            <View key={c.key} style={{ borderRadius: 14, backgroundColor: color.surface, padding: 14, paddingLeft: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T size={15} weight="semibold" style={{ flex: 1 }}>{c.text}</T>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Undo: ${c.text}`} onPress={() => commit(input, { ...tune, dismissed: [...(tune.dismissed ?? []), c.key].slice(-40) })} style={{ minHeight: 48, minWidth: 56, alignItems: 'center', justifyContent: 'center' }}>
+                <T size={14} weight="bold" tint={color.yellow}>Undo</T>
+              </Pressable>
+            </View>
+          ))}
+          {!nChanges ? <T size={14} tint={color.text2}>Nothing changed. The plan is as you set it.</T> : null}
+        </Sheet>
+      ) : null}
+    </>
+  );
 
-        {plan.notes.map((n) => (
-          <T key={n} size={13} tint={color.text2}>{n}</T>
-        ))}
-        <LinkButton label="Change my answers" onPress={onEdit} tint={color.yellow} />
+  // Day page
+  if (page != null) {
+    const day = plan.days[page];
+    const parts = splitCircuit(day.lines);
+    return (
+      <View style={{ flex: 1, backgroundColor: color.black }}>
+        <TopBar onBack={() => setPage(null)} title={`${DAY_NAMES[page]} · ${day.title}`} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 8 }}>
+          <T size={13} tint={color.text2} style={{ paddingBottom: 4 }}>{day.kind === 'rest' ? 'Rest day. Walk, stretch, sleep well.' : `${day.lines.length} items · about ${day.minutes} min`}</T>
+          {parts.main.map((l, i) => (
+            <Pressable key={i} accessibilityRole={onExercise ? 'button' : undefined} accessibilityLabel={onExercise ? `How to do ${l.name}` : l.name} disabled={!onExercise} onPress={() => onExercise?.(l.name)} style={({ pressed }) => ({ minHeight: 60, borderRadius: 14, backgroundColor: color.surface, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <T size={16} weight="semibold" style={{ flex: 1 }}>{l.name}</T>
+              <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
+            </Pressable>
+          ))}
+          {parts.core.length ? (
+            <View style={{ borderRadius: 14, backgroundColor: color.surface, padding: 16, gap: 6 }}>
+              <T size={14} weight="bold" tint={color.yellow}>{`Core circuit · ${parts.rounds} rounds`}</T>
+              {parts.core.map((l, i) => (
+                <View key={i} style={{ minHeight: 36, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <T size={15} weight="semibold" style={{ flex: 1 }}>{l.name}</T>
+                  <T size={15} weight="bold" tint={color.yellow}>{perRound(l.dose)}</T>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderColor: color.line, gap: 6 }}>
+          <Button label="Change this day" bg={color.surface2} fg={color.text} height={52} onPress={() => { setTarget(page); setSheet('focus'); }} />
+          <T size={12} tint={color.text2} style={{ textAlign: 'center' }}>Swap the focus or make it a rest day</T>
+        </View>
+        {sheets}
+      </View>
+    );
+  }
+
+  const td = plan.days[today];
+  const tparts = splitCircuit(td.lines);
+  const block = plan.block;
+  const nextSession = ORDER.map((_, i) => ORDER[(ORDER.indexOf(today) + 1 + i) % 7]).find((d) => plan.days[d].kind !== 'rest');
+  return (
+    <View style={{ flex: 1, backgroundColor: color.black }}>
+      <TopBar onBack={onBack} title="Training plan" action={{ label: 'Adjust', onPress: () => setSheet('adjust') }} />
+      <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 32, gap: 14 }}>
+        {block ? (
+          <View style={{ paddingHorizontal: 16, gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T size={13} tint={color.text2}><T size={13} weight="semibold">{`Week ${block.week} of 4`}</T>{block.deload ? ' · Easy' : ' · Build'}</T>
+              <T size={13} tint={color.text2}>{block.due ? 'Easy week' : 'Easy week comes after'}</T>
+            </View>
+            <Bar n={block.week} total={4} filled={block.week} />
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 16 }}>
+          {ORDER.map((d) => {
+            const k = plan.days[d].kind;
+            const f = plan.days[d].focus;
+            const isToday = d === today;
+            const rest = k === 'rest';
+            return (
+              <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${DAY_NAMES[d]}: ${plan.days[d].title}`} onPress={() => setPage(d)} style={({ pressed }) => ({ flex: 1, height: 68, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: isToday ? color.yellow : color.surface, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+                <T size={15} weight="bold" tint={isToday ? color.ink : rest ? '#6e6e76' : color.text}>{LETTERS[d]}</T>
+                <T size={11} weight="semibold" tint={isToday ? color.ink : rest ? '#6e6e76' : color.text2}>{rest ? 'Off' : f === 'run' ? 'Run' : f === 'mobility' ? 'Flex' : 'Gym'}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {easyDue ? (
+          <View style={{ marginHorizontal: 16, borderRadius: 18, backgroundColor: color.surface, borderWidth: 1.5, borderColor: color.yellow, padding: 16, gap: 10 }}>
+            <View style={{ gap: 2 }}>
+              <T size={15} weight="bold" tint={color.yellow}>{block?.deload ? 'Easy week is on' : 'Take an easy week?'}</T>
+              <T size={13} tint={color.text2}>{block?.deload ? 'Same exercises, about 40% fewer sets.' : 'You have trained hard for 3 weeks. About 40% fewer sets for 7 days help you come back stronger.'}</T>
+            </View>
+            {block?.deload ? (
+              <Button label="Back to full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => { commit(input, { ...tune, easyWeek: null, declinedWeek: weekOf(Date.now()) }); setMsg('Back to full sets.'); }} />
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Button label="Start easy week" height={48} onPress={() => commit(input, { ...tune, easyWeek: weekOf(Date.now()), declinedWeek: null })} /></View>
+                <View style={{ flex: 1 }}><Button label="Keep full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => commit(input, { ...tune, declinedWeek: weekOf(Date.now()) })} /></View>
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        <Pressable accessibilityRole="button" accessibilityLabel={td.kind === 'rest' ? 'Today is a rest day' : `Today, ${td.title}`} disabled={td.kind === 'rest'} onPress={() => setPage(today)} style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: color.surface, padding: 16, gap: 6 }}>
+          <Label>{`Today · ${DAY_NAMES[today]}`}</Label>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <T size={28} weight="bold" style={{ fontFamily: font.display }}>{td.title}</T>
+            {td.kind === 'rest' ? null : <T size={13} tint={color.text2}>{`${td.lines.length} items · ${td.minutes} min`}</T>}
+          </View>
+          {td.kind === 'rest' ? (
+            <T size={14} tint={color.text2}>{nextSession != null ? `Rest and recover. Next: ${DAY_NAMES[nextSession]}, ${plan.days[nextSession].title}.` : 'Rest and recover.'}</T>
+          ) : (
+            <View>
+              {tparts.main.slice(0, 3).map((l, i) => (
+                <View key={i} style={{ minHeight: 36, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <T size={15} weight="semibold" style={{ flex: 1 }}>{l.name}</T>
+                  <T size={14} weight="bold" tint={color.yellow}>{l.dose}</T>
+                </View>
+              ))}
+              {td.lines.length > 3 ? <T size={13} tint={color.text2} style={{ minHeight: 28 }}>{`+ ${td.lines.length - 3} more`}</T> : null}
+            </View>
+          )}
+          {td.kind === 'rest' ? null : <Button label="Start today's workout" onPress={onLog} />}
+        </Pressable>
+
+        {msg ? (
+          <View style={{ marginHorizontal: 16, borderRadius: 14, backgroundColor: color.surface, padding: 14 }}>
+            <T size={14}>{msg}</T>
+          </View>
+        ) : null}
+
+        {nChanges ? <View style={{ paddingHorizontal: 16 }}><Row title={`${nChanges} small ${nChanges === 1 ? 'change' : 'changes'} this week`} onPress={() => setSheet('changes')} right="Review ›" accent /></View> : null}
+
+        <View style={{ paddingHorizontal: 16, gap: 8 }}>
+          <Label>The rest of the week</Label>
+          {ORDER.filter((d) => d !== today).map((d) => (
+            <Row key={d} title={`${DAY_NAMES[d].slice(0, 3)} · ${plan.days[d].title}`} sub={plan.days[d].kind === 'rest' ? undefined : `${plan.days[d].lines.length} items · ${plan.days[d].minutes} min`} onPress={() => setPage(d)} />
+          ))}
+        </View>
+
+        <View style={{ paddingHorizontal: 16, gap: 8 }}>
+          {same ? <T size={14} weight="semibold" tint={color.ok}>✓ This is your alarm schedule.</T> : <Button label="Use this as my schedule" bg={color.surface2} fg={color.text} height={52} onPress={apply} />}
+          {plan.why.map((w) => (
+            <T key={w} size={13} tint={color.text2}>{w}</T>
+          ))}
+          {plan.notes.map((n) => (
+            <T key={n} size={13} tint={color.text2}>{n}</T>
+          ))}
+        </View>
       </ScrollView>
+      {sheets}
     </View>
   );
 }
