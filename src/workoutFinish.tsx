@@ -1,5 +1,5 @@
 // After the workout: the summary, then the muscles worked and the week so far.
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { MuscleMap } from './figure/Figure';
 import { BUCKETS, compareLast, muscleLoad, setCount, setsByBucket, volumeOf, WEEK_MAX, WEEK_MIN, weekSets } from './muscleStats';
@@ -121,49 +121,60 @@ export function FinishSummary({ s, w, nextDay, lastKg, onSave, onEdit, onRate, o
   );
 }
 
-/** What you really trained today on the body map, and sets per muscle this week against 10 to 20. */
+/** What you trained today on the body map. One screen, no scrolling, made to be screenshotted for a story. */
 export function MuscleRecap({ s, w, nextDay, onDone }: { s: Session; w: Workouts; nextDay: DayPlan | null; onDone: () => void }) {
+  const { width, height } = useWindowDimensions();
   const load = muscleLoad(s.exercises);
   const today = setsByBucket(s.exercises);
   const week = weekSets(w, s.date, s);
   const empty = BUCKETS.filter((b) => b !== 'Core' && week[b] === 0);
   const tomorrow = nextDay && nextDay.kind !== 'rest' ? nextDay : null;
+  const minutes = s.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60_000)) : null;
+  const names = BUCKETS.filter((b) => today[b] > 0);
+  // A pair of figures is about 1.25 times as tall as it is wide. Leave room for the rest of the screen.
+  const figW = Math.max(180, Math.min(width - 72, (height - topInset - 480) / 1.25));
+  const date = new Date(`${s.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 120, gap: 14 }}>
-        <T size={24} weight="bold" style={{ fontFamily: font.display, lineHeight: 32 }}>Muscles worked today</T>
+    <View style={{ flex: 1, backgroundColor: color.black }}>
+      <View style={{ flex: 1, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 96, gap: 12 }}>
+        <View>
+          <T size={12} weight="bold" tint={color.yellow} style={{ letterSpacing: 2 }}>IRRITATOR</T>
+          <T size={26} weight="bold" style={{ fontFamily: font.display, lineHeight: 34 }}>{s.title}</T>
+          <T size={14} tint={color.text2}>{date}</T>
+        </View>
         {load.primary.length ? (
-          <Card pad={12} style={{ gap: 8 }}>
-            <MuscleMap primary={load.primary} secondary={load.secondary} label={`Muscles worked today: ${load.rows.slice(0, 4).map((r) => r.label).join(', ')}`} />
-            <View style={{ gap: 2 }}>
-              {BUCKETS.filter((b) => today[b] > 0).map((b) => <T key={b} size={15} weight="bold">{`${b}  `}<T size={15} tint={color.text2}>{`${today[b]} ${today[b] === 1 ? 'set' : 'sets'}`}</T></T>)}
+          <View style={{ alignItems: 'center', borderRadius: 20, backgroundColor: '#121215', borderWidth: 1, borderColor: '#2A2A2F', paddingVertical: 10 }}>
+            <View style={{ width: figW }}>
+              <MuscleMap mini primary={load.primary} secondary={load.secondary} label={`Muscles worked today: ${load.rows.slice(0, 4).map((r) => r.label).join(', ')}`} />
             </View>
-            <T size={13} tint={color.text2}>Warm-ups are not counted. Red is the main work, amber is help.</T>
-          </Card>
-        ) : <T size={15} tint={color.text2}>No sets with a muscle we know were logged today.</T>}
-        <Card pad={14} style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <T size={17} weight="bold" style={{ fontFamily: font.display }}>This week</T>
-            <T size={12} tint={color.text2}>{`shaded = ${WEEK_MIN}–${WEEK_MAX} sets`}</T>
+            <T size={14} weight="bold" tint={color.yellow} style={{ marginTop: 6 }}>{names.map((b) => `${b} ${today[b]}`).join('  ·  ')}</T>
           </View>
+        ) : <T size={15} tint={color.text2}>No sets with a muscle we know were logged today.</T>}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Tile big={String(setCount(s.exercises))} small="sets" />
+          <Tile big={kgText(volumeOf(s.exercises))} small="kg lifted" />
+          {minutes != null ? <Tile big={String(minutes)} small="minutes" /> : null}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 8 }}>
+          <T size={12} weight="bold" tint={color.text2} style={{ letterSpacing: 0.8, width: '100%' }}>{`THIS WEEK  ·  SHADED = ${WEEK_MIN}–${WEEK_MAX} SETS`}</T>
           {BUCKETS.map((b) => {
             const n = week[b];
             return (
-              <View key={b} style={{ gap: 4 }} accessible accessibilityLabel={`${b}: ${n ? `${n} sets` : 'not trained yet'} this week`}>
+              <View key={b} style={{ width: (width - 40 - 16) / 2 }} accessible accessibilityLabel={`${b}: ${n ? `${n} sets` : 'not trained yet'} this week`}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <T size={15} weight="semibold">{b}</T>
-                  <T size={14} tint={color.text2}>{n ? `${n} sets` : 'Not trained yet'}</T>
+                  <T size={13} weight="semibold">{b}</T>
+                  <T size={13} tint={color.text2}>{n ? String(n) : '–'}</T>
                 </View>
-                <View style={{ height: 8, borderRadius: 4, backgroundColor: '#2C2C31', overflow: 'hidden' }}>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: '#2C2C31', overflow: 'hidden', marginTop: 3 }}>
                   <View style={{ position: 'absolute', left: `${(WEEK_MIN / WEEK_MAX) * 100}%`, right: 0, top: 0, bottom: 0, backgroundColor: '#3A3300' }} />
-                  <View style={{ width: `${Math.min(100, (n / WEEK_MAX) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color.yellow }} />
+                  <View style={{ width: `${Math.min(100, (n / WEEK_MAX) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: color.yellow }} />
                 </View>
               </View>
             );
           })}
-        </Card>
-        {empty.length ? <Note>{`${empty.join(' and ')} ${empty.length === 1 ? 'is' : 'are'} still empty this week.${tomorrow ? ` Tomorrow's plan is ${tomorrow.title}.` : ''}`}</Note> : null}
-      </ScrollView>
+        </View>
+        {empty.length ? <T size={13} tint="#F3E7A0">{`${empty.join(' and ')} ${empty.length === 1 ? 'is' : 'are'} still empty this week.${tomorrow ? ` Tomorrow: ${tomorrow.title}.` : ''}`}</T> : null}
+      </View>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: '#0F0F11', borderTopWidth: 1, borderColor: color.line }}>
         <Button label="Done" onPress={onDone} />
       </View>
