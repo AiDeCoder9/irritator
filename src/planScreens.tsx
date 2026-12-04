@@ -291,6 +291,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [target, setTarget] = useState<number>(0);
   const [msg, setMsg] = useState<string | null>(null);
+  const [about, setAbout] = useState(false);
   useEffect(() => {
     if (page == null) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (setPage(null), true));
@@ -494,7 +495,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
 
         <Pressable accessibilityRole="button" accessibilityLabel={td.kind === 'rest' ? 'Today is a rest day' : `Today, ${td.title}`} disabled={td.kind === 'rest'} onPress={() => setPage(today)} style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: color.surface, padding: 16, gap: 6 }}>
           <Label>{`Today · ${DAY_NAMES[today]}`}</Label>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <View style={{ gap: 2 }}>
             <T size={28} weight="bold" style={{ fontFamily: font.display }}>{td.title}</T>
             {td.kind === 'rest' ? null : <T size={13} tint={color.text2}>{`${td.lines.length} items · ${td.minutes} min`}</T>}
           </View>
@@ -531,12 +532,16 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
 
         <View style={{ paddingHorizontal: 16, gap: 8 }}>
           {same ? <T size={14} weight="semibold" tint={color.ok}>✓ This is your alarm schedule.</T> : <Button label="Use this as my schedule" bg={color.surface2} fg={color.text} height={52} onPress={apply} />}
-          {plan.why.map((w) => (
-            <T key={w} size={13} tint={color.text2}>{w}</T>
-          ))}
-          {plan.notes.map((n) => (
-            <T key={n} size={13} tint={color.text2}>{n}</T>
-          ))}
+          {plan.why.length + plan.notes.length ? <Row title="About this plan" sub={about ? undefined : 'Why it looks like this'} right={about ? '⌃' : '⌄'} onPress={() => setAbout((v) => !v)} /> : null}
+          {about ? (
+            <View style={{ borderRadius: 16, backgroundColor: color.surface, paddingHorizontal: 16 }}>
+              {[...plan.why, ...plan.notes].map((w, i) => (
+                <View key={i} style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: color.line }}>
+                  <T size={14} tint={i < plan.why.length ? color.text : color.text2}>{w}</T>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       {sheets}
