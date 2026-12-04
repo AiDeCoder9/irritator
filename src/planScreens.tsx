@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Dumbbell } from './viz';
-import { ABS_LABEL, applyTrouble, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
+import { ABS_LABEL, applyTrouble, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chip, LinkButton, T, Titled, topInset } from './ui';
@@ -57,12 +57,15 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
   const [flex, setFlex] = useState<FlexMode>(prev?.flex ?? 'finisher');
   const [small, setSmall] = useState<boolean>(prev?.small ?? false);
   const [avoid, setAvoid] = useState<Avoid[]>(prev?.avoid ?? []);
+  const [style, setStyle] = useState<Style | undefined>(prev?.style);
+  const [priority, setPriority] = useState<Group[]>(prev?.priority ?? []);
+  const togglePri = (g: Group) => setPriority((x) => (x.includes(g) ? x.filter((y) => y !== g) : x.length >= 2 ? [x[1], g] : [...x, g]));
 
   const toggle = (a: Avoid) => setAvoid((x) => (x.includes(a) ? x.filter((y) => y !== a) : [...x, a]));
   const toggleDay = (d: number) => setTrainDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
   const make = () => {
     if (!trainDays.length) return;
-    const input: PlanInput = { ...defaultInput, ...prev, goal: ctx.goal, experience, trainDays, equipment, minutes, split, abs, flex, small, avoid, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
+    const input: PlanInput = { ...defaultInput, ...prev, goal: ctx.goal, experience, trainDays, equipment, minutes, split, abs, flex, small, avoid, style, priority, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
     api.change((cur) => ({ input, tune: noTune, plan: makePlan(input), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null }));
     onDone();
   };
@@ -114,6 +117,22 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
             <Option key={k} label={SPLIT_LABEL[k]} on={split === k} onPress={() => setSplit(k)} />
           ))}
           <T size={14} tint={color.text2}>You can still change any single day on the plan.</T>
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>What is the training for?</T>
+          {(Object.keys(STYLE_LABEL) as Style[]).map((k) => (
+            <Option key={k} label={STYLE_LABEL[k]} on={(style ?? (ctx.goal === 'build' ? 'size' : 'fitness')) === k} onPress={() => setStyle(k)} />
+          ))}
+        </Card>
+
+        <Card pad={18} style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>Muscles to bring up? Pick up to two.</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {PRIORITY_CHOICES.map(([g, label]) => (
+              <Chip key={g} label={label} a11y={label} on={priority.includes(g)} onPress={() => togglePri(g)} />
+            ))}
+          </View>
         </Card>
 
         <Card pad={18} style={{ gap: 10 }}>
@@ -265,6 +284,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
         {plan.why.map((w) => (
           <T key={w} size={15} tint={color.text2}>{w}</T>
         ))}
+        {plan.block?.deload ? <LinkButton label="Skip the easy week" onPress={() => { commit(input, { ...tune, skipDeloadWeek: weekOf(Date.now()) }); setMsg('Easy week skipped. Back to full sets.'); }} tint={color.yellow} /> : null}
 
         {same ? (
           <Card pad={16}>

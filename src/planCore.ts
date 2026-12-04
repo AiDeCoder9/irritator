@@ -1,5 +1,8 @@
 /** Pure logic for the training plan. No storage and no React, so it can be tested alone. */
 import type { Kind } from './kinds';
+import { blockOf, bumpSets, currentCtx, deloadDose, setRange, shiftReps, type Block, type PlanCtx } from './planEngine';
+
+export type Style = 'strength' | 'size' | 'fitness';
 
 export type Experience = 'new' | 'some' | 'experienced';
 export type Equipment = 'gym' | 'dumbbells' | 'none';
@@ -36,11 +39,15 @@ export type PlanInput = {
   heart: boolean;
   /** Eating-disorder answer: the plan never talks about weight. */
   hideWeight: boolean;
+  /** What the training is for. Shapes the reps. Missing means size when building, fitness otherwise. */
+  style?: Style;
+  /** Up to two muscle groups to bring up. They go first and get an extra exercise and set. */
+  priority?: Group[];
 };
 
 export type Line = { name: string; dose: string };
 export type DayPlan = { weekday: number; kind: Kind | 'rest'; focus: Focus; title: string; minutes: number; lines: Line[] };
-export type Plan = { days: DayPlan[]; sessions: number; headline: string; why: string[]; notes: string[] };
+export type Plan = { days: DayPlan[]; sessions: number; headline: string; why: string[]; notes: string[]; block?: Block };
 
 /** Small automatic changes made after looking at how the weeks went. Level 0 is the plan as asked. */
 export type Tune = {
@@ -49,6 +56,10 @@ export type Tune = {
   feedback: 'much' | 'right' | 'easy' | null;
   checkedOn: string | null;
   log: { at: number; text: string; prevLevel: number; prevMoved: Record<number, number> }[];
+  /** The week number the current block of four started. */
+  blockStartWeek?: number | null;
+  /** A week number whose easy week you chose to skip. */
+  skipDeloadWeek?: number | null;
 };
 export const noTune: Tune = { level: 0, moved: {}, feedback: null, checkedOn: null, log: [] };
 
@@ -59,7 +70,7 @@ export const defaultInput: PlanInput = {
 
 /* ---------- exercise library ---------- */
 
-type Group = 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'biceps' | 'triceps' | 'forearms' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'obliques' | 'lowerBack' | 'traps';
+export type Group = 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'biceps' | 'triceps' | 'forearms' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'obliques' | 'lowerBack' | 'traps';
 type Ex = { name: string; group: Group; eq: Equipment[]; avoid?: Avoid[]; hold?: boolean };
 const ALL: Equipment[] = ['gym', 'dumbbells', 'none'];
 const GD: Equipment[] = ['gym', 'dumbbells'];
@@ -173,6 +184,10 @@ const LIB: Ex[] = [
 /** Every library exercise with its muscle group, for the exercise guide. */
 export type LibGroup = Group;
 export const libraryGroups = (): [string, Group][] => LIB.map((x) => [x.name, x.group]);
+const GROUP_OF = new Map<string, Group>(LIB.map((x) => [x.name, x.group]));
+export const groupOf = (name: string): Group | undefined => GROUP_OF.get(name);
+export const PRIORITY_CHOICES: [Group, string][] = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['biceps', 'Biceps'], ['triceps', 'Triceps'], ['quads', 'Quads'], ['hamstrings', 'Hamstrings'], ['glutes', 'Glutes'], ['calves', 'Calves'], ['abs', 'Abs'], ['forearms', 'Forearms'], ['rearDelts', 'Rear shoulders']];
+export const STYLE_LABEL: Record<Style, string> = { strength: 'Get stronger: heavier sets, fewer reps', size: 'Build muscle: moderate weight, 6 to 12 reps', fitness: 'General fitness: lighter weight, more reps' };
 /** Library entries with what they need, for swapping one exercise for another. */
 export const libraryInfo = () => LIB.map((x) => ({ name: x.name, group: x.group, eq: x.eq, avoid: x.avoid ?? [], hold: !!x.hold }));
 
@@ -263,38 +278,52 @@ export function countFor(minutes: number): number {
 
 const SMALL_GROUPS: Group[] = ['abs', 'obliques', 'calves', 'forearms', 'traps', 'rearDelts', 'lowerBack'];
 
-export function dose(i: PlanInput, ex: { group: Group; hold?: boolean }): string {
+export function dose(i: PlanInput, ex: { group: Group; hold?: boolean }, main = false): string {
   const soft = i.experience === 'new' || i.heart || i.minor;
   if (ex.hold) return soft ? '2 × 20–30 seconds' : '3 × 30–45 seconds';
   if (SMALL_GROUPS.includes(ex.group)) return soft ? '2 × 12–15' : '3 × 15–20';
   if (i.heart || i.minor) return '2 × 12–15, easy';
   if (i.experience === 'new') return '2 × 10–12';
-  if (i.goal === 'build') return i.experience === 'experienced' ? '4 × 6–10' : '3 × 8–12';
-  if (i.goal === 'lose') return '3 × 10–15';
-  return '3 × 8–12';
+  const style: Style = i.style ?? (i.goal === 'build' ? 'size' : 'fitness');
+  const pro = i.experience === 'experienced';
+  if (style === 'strength') return main ? (pro ? '4 × 4–6' : '3 × 5–8') : '3 × 8–10';
+  if (style === 'size') return main ? (pro ? '4 × 6–10' : '3 × 8–12') : '3 × 10–15';
+  return i.goal === 'lose' ? '3 × 10–15' : '3 × 8–12';
 }
 
-function eligible(group: Group, i: PlanInput): Ex[] {
-  return LIB.filter((e) => e.group === group && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
+function eligible(group: Group, i: PlanInput, ctx?: PlanCtx): Ex[] {
+  const all = LIB.filter((e) => e.group === group && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
+  if (!ctx) return all;
+  // Swapped away from twice, or stuck for six sessions: pick a variation instead, if there is one.
+  const left = all.filter((e) => !ctx.dropped.includes(e.name) && (ctx.stall[e.name] ?? 0) < 6);
+  return left.length ? left : all;
 }
 
 type Used = Partial<Record<Group, number>>;
 
-function strength(focus: keyof typeof GROUPS, count: number, i: PlanInput, used: Used): Line[] {
+function strength(focus: keyof typeof GROUPS, count: number, i: PlanInput, used: Used, ctx?: PlanCtx, rot = 0): Line[] {
   const base = GROUPS[focus];
   const extra = i.small ? SMALL[focus] ?? [] : [];
-  const groups = extra.length && base.length > 4 ? [...base.slice(0, 4), ...extra, ...base.slice(4)] : [...base, ...extra];
+  const spread = extra.length && base.length > 4 ? [...base.slice(0, 4), ...extra, ...base.slice(4)] : [...base, ...extra];
+  // Muscles to bring up go first, with one more exercise than usual.
+  const pri = (i.priority ?? []).filter((g) => spread.includes(g));
+  const groups = [...pri, ...spread];
   const lines: Line[] = [];
   const seen = new Set<string>();
   for (let round = 0; round < count * 3 && lines.length < count; round++) {
     const g = groups[round % groups.length];
-    const list = eligible(g, i);
+    const list = eligible(g, i, ctx);
+    const main = lines.length < 2;
     for (let k = 0; k < list.length; k++) {
-      const c = list[((used[g] ?? 0) + i.shuffle + k) % list.length];
+      const at = (used[g] ?? 0) + i.shuffle + k;
+      let c = list[(at + (main ? 0 : rot)) % list.length];
+      // An exercise you are progressing on stays when accessories rotate.
+      const stay = list[at % list.length];
+      if (!main && rot && ctx?.keep.includes(stay.name) && !seen.has(stay.name)) c = stay;
       if (seen.has(c.name)) continue;
       seen.add(c.name);
       used[g] = (used[g] ?? 0) + k + 1;
-      lines.push({ name: c.name, dose: dose(i, c) });
+      lines.push({ name: c.name, dose: dose(i, c, main) });
       break;
     }
     if (round >= groups.length * 4) break;
@@ -302,7 +331,7 @@ function strength(focus: keyof typeof GROUPS, count: number, i: PlanInput, used:
   // A narrow day with joints to protect can run short. Fill it with core and calf work so it is never a thin session.
   for (const g of ['abs', 'obliques', 'calves', 'lowerBack'] as Group[]) {
     if (lines.length >= Math.min(count, 4)) break;
-    const c = eligible(g, i).find((e) => !seen.has(e.name));
+    const c = eligible(g, i, ctx).find((e) => !seen.has(e.name));
     if (c) {
       seen.add(c.name);
       lines.push({ name: c.name, dose: dose(i, c) });
@@ -394,9 +423,32 @@ export function effective(input: PlanInput, tune: Tune = noTune): PlanInput {
   return out;
 }
 
+/** Adjust the doses from what the logs and the calendar say. Stretches and runs are not library moves, so they pass through. */
+function learn(lines: Line[], i: PlanInput, ctx: PlanCtx | undefined, block: Block, say: Set<string>, tweaked: Set<string>): void {
+  const pri = i.priority ?? [];
+  lines.forEach((l, k) => {
+    const g = groupOf(l.name);
+    if (!g) return;
+    let d = l.dose;
+    const stuck = ctx?.stall[l.name] ?? 0;
+    if (stuck >= 9) { d = shiftReps(d); say.add(`${l.name} has not moved in ${stuck} sessions, so the reps changed.`); }
+    if (pri.includes(g)) d = bumpSets(d, 1);
+    // One set up or down per muscle for the week, on its first exercise, so the total moves by one.
+    if (ctx?.weekly && !block.deload && !tweaked.has(g)) {
+      tweaked.add(g);
+      const { lo, hi } = setRange(g);
+      const n = ctx.weekly[g] ?? 0;
+      if (n < lo) { d = bumpSets(d, 1); say.add(`Added a set for ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
+      else if (n > hi) { d = bumpSets(d, -1); say.add(`Took a set off ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
+    }
+    if (block.deload) d = deloadDose(d);
+    lines[k] = { ...l, dose: d };
+  });
+}
+
 const emptyDay = (wd: number): DayPlan => ({ weekday: wd, kind: 'rest', focus: 'rest', title: 'Rest', minutes: 0, lines: [{ name: 'Walk 20 minutes if you feel like it', dose: 'optional' }] });
 
-export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
+export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | undefined = currentCtx()): Plan {
   // The eating-disorder answer removes every weight framing: train for general fitness.
   const input: PlanInput = raw.hideWeight ? { ...raw, goal: 'maintain' } : raw;
   const i = effective(input, tune);
@@ -433,6 +485,9 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
     absAt.add(strengthOnly[Math.min(1, strengthOnly.length - 1)].wd);
     if (strengthOnly.length >= 4) absAt.add(strengthOnly[strengthOnly.length - 1].wd);
   }
+  const block = blockOf(ctx?.now ?? Date.now(), tune);
+  const engine = new Set<string>();
+  const tweaked = new Set<string>();
   const absCount = i.minutes <= 45 ? 2 : 3;
   const flexCount = i.minutes <= 45 ? 3 : i.minutes <= 90 ? 4 : 5;
 
@@ -448,11 +503,12 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
       days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL.mobility, minutes: 30, lines: stretches('both', 10, i) };
       continue;
     }
-    const lines = strength(focus as keyof typeof GROUPS, count, i, used);
+    const lines = strength(focus as keyof typeof GROUPS, count, i, used, ctx, block.round);
     if (absAt.has(wd)) {
       const have = new Set(lines.map((l) => l.name));
       lines.push(...absBlock(absCount, i, used, have));
     }
+    learn(lines, i, ctx, block, engine, tweaked);
     if (i.goal === 'lose' && !i.hideWeight && focus !== 'abs') lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
     if (i.flex === 'finisher') lines.push(...stretches(UPPER_F.includes(focus) ? 'upper' : LOWER_F.includes(focus) ? 'lower' : 'both', flexCount, i));
     days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
@@ -474,6 +530,10 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
   const headline = sessions ? `${sessions} day${sessions === 1 ? '' : 's'} a week: ${order.map((d) => days[d].title.toLowerCase()).join(', ')}` : 'No training days chosen';
 
   const why: string[] = [];
+  if (sessions && block.deload) why.push('Easy week: same exercises, about 40% fewer sets. You come back stronger.');
+  else if (sessions && block.week > 1) why.push(`Week ${block.week} of 4. Add a little weight or a rep when it feels easy.`);
+  if ((i.priority ?? []).length) why.push(`Bringing up: ${(i.priority ?? []).map((g) => PRIORITY_CHOICES.find((p) => p[0] === g)?.[1].toLowerCase() ?? g).join(' and ')}.`);
+  engine.forEach((e) => why.push(e));
   if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo that below.');
   if (i.experience === 'new' && sessions > 5) why.push('That is a lot of days for someone starting out. Keep a day or two light and listen to your body.');
   if (i.goal === 'lose') why.push(runs ? 'Strength keeps your muscle while you lose fat. The run adds steady effort on top.' : 'Strength keeps your muscle while you lose fat. Add walking on rest days.');
@@ -488,7 +548,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune): Plan {
   if (i.avoid.length) notes.push(`Moves were swapped to go easier on your ${i.avoid.join(', ')}.`);
   if (flexDayNote) notes.push('Every day is a training day, so stretching is added at the end of sessions instead.');
 
-  return { days, sessions, headline, why, notes };
+  return { days, sessions, headline, why, notes, block };
 }
 
 /** The schedule this plan implies. Index like Date.getDay(). */
