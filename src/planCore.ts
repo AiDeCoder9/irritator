@@ -1,6 +1,6 @@
 /** Pure logic for the training plan. No storage and no React, so it can be tested alone. */
 import type { Kind } from './kinds';
-import { blockOf, bumpSets, currentCtx, deloadDose, setRange, shiftReps, type Block, type PlanCtx } from './planEngine';
+import { blockOf, bumpSets, currentCtx, deloadDose, setRange, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
 
 export type Style = 'strength' | 'size' | 'fitness';
 
@@ -47,7 +47,9 @@ export type PlanInput = {
 
 export type Line = { name: string; dose: string };
 export type DayPlan = { weekday: number; kind: Kind | 'rest'; focus: Focus; title: string; minutes: number; lines: Line[] };
-export type Plan = { days: DayPlan[]; sessions: number; headline: string; why: string[]; notes: string[]; block?: Block };
+/** A change the engine made on its own. Undo adds its key to `tune.dismissed`. */
+export type EngineChange = { key: string; text: string };
+export type Plan = { days: DayPlan[]; sessions: number; headline: string; why: string[]; notes: string[]; block?: Block; changes?: EngineChange[] };
 
 /** Small automatic changes made after looking at how the weeks went. Level 0 is the plan as asked. */
 export type Tune = {
@@ -58,8 +60,12 @@ export type Tune = {
   log: { at: number; text: string; prevLevel: number; prevMoved: Record<number, number> }[];
   /** The week number the current block of four started. */
   blockStartWeek?: number | null;
-  /** A week number whose easy week you chose to skip. */
-  skipDeloadWeek?: number | null;
+  /** The week number you said yes to an easy week for. */
+  easyWeek?: number | null;
+  /** The week number you said no to an easy week for. */
+  declinedWeek?: number | null;
+  /** Changes the engine made that you undid. Weekly ones end with @week. */
+  dismissed?: string[];
 };
 export const noTune: Tune = { level: 0, moved: {}, feedback: null, checkedOn: null, log: [] };
 
@@ -185,6 +191,7 @@ const LIB: Ex[] = [
 export type LibGroup = Group;
 export const libraryGroups = (): [string, Group][] => LIB.map((x) => [x.name, x.group]);
 const GROUP_OF = new Map<string, Group>(LIB.map((x) => [x.name, x.group]));
+const GROUP_NAMES: Record<string, 1> = Object.fromEntries([...new Set(LIB.map((x) => x.group))].map((g) => [g, 1]));
 export const groupOf = (name: string): Group | undefined => GROUP_OF.get(name);
 export const PRIORITY_CHOICES: [Group, string][] = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['biceps', 'Biceps'], ['triceps', 'Triceps'], ['quads', 'Quads'], ['hamstrings', 'Hamstrings'], ['glutes', 'Glutes'], ['calves', 'Calves'], ['abs', 'Abs'], ['forearms', 'Forearms'], ['rearDelts', 'Rear shoulders']];
 export const STYLE_LABEL: Record<Style, string> = { strength: 'Get stronger: heavier sets, fewer reps', size: 'Build muscle: moderate weight, 6 to 12 reps', fitness: 'General fitness: lighter weight, more reps' };
@@ -423,23 +430,34 @@ export function effective(input: PlanInput, tune: Tune = noTune): PlanInput {
   return out;
 }
 
+/** The logs with the changes you undid taken out, so the plan builds as if the engine had not noticed them. */
+function undoneCtx(ctx: PlanCtx | undefined, tune: Tune): PlanCtx | undefined {
+  const gone = tune.dismissed;
+  if (!ctx || !gone?.length) return ctx;
+  const wk = weekOf(ctx.now);
+  const stall = { ...ctx.stall };
+  for (const k of Object.keys(stall)) if (gone.includes(`stall:${k}`)) stall[k] = 0;
+  const ignoreVol = Object.keys(ctx.weekly ?? {}).concat(Object.keys(GROUP_NAMES)).filter((g) => gone.includes(`vol:${g}@${wk}`));
+  return { ...ctx, stall, ignoreVol, dropped: ctx.dropped.filter((n) => !gone.includes(`stall:${n}`)) };
+}
+
 /** Adjust the doses from what the logs and the calendar say. Stretches and runs are not library moves, so they pass through. */
-function learn(lines: Line[], i: PlanInput, ctx: PlanCtx | undefined, block: Block, say: Set<string>, tweaked: Set<string>): void {
+function learn(lines: Line[], i: PlanInput, ctx: PlanCtx | undefined, block: Block, say: Map<string, string>, tweaked: Set<string>, wk: number): void {
   const pri = i.priority ?? [];
   lines.forEach((l, k) => {
     const g = groupOf(l.name);
     if (!g) return;
     let d = l.dose;
     const stuck = ctx?.stall[l.name] ?? 0;
-    if (stuck >= 9) { d = shiftReps(d); say.add(`${l.name} has not moved in ${stuck} sessions, so the reps changed.`); }
+    if (stuck >= 9) { d = shiftReps(d); say.set(`stall:${l.name}`, `${l.name} has not moved in ${stuck} sessions, so the reps changed.`); }
     if (pri.includes(g)) d = bumpSets(d, 1);
     // One set up or down per muscle for the week, on its first exercise, so the total moves by one.
-    if (ctx?.weekly && !block.deload && !tweaked.has(g)) {
+    if (ctx?.weekly && !block.deload && !tweaked.has(g) && !ctx.ignoreVol?.includes(g)) {
       tweaked.add(g);
       const { lo, hi } = setRange(g);
       const n = ctx.weekly[g] ?? 0;
-      if (n < lo) { d = bumpSets(d, 1); say.add(`Added a set for ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
-      else if (n > hi) { d = bumpSets(d, -1); say.add(`Took a set off ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
+      if (n < lo) { d = bumpSets(d, 1); say.set(`vol:${g}@${wk}`, `Added a set for ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
+      else if (n > hi) { d = bumpSets(d, -1); say.set(`vol:${g}@${wk}`, `Took a set off ${g.replace('rearDelts', 'rear shoulder')}: ${n} sets a week lately, aim for ${lo} to ${hi}.`); }
     }
     if (block.deload) d = deloadDose(d);
     lines[k] = { ...l, dose: d };
@@ -448,7 +466,8 @@ function learn(lines: Line[], i: PlanInput, ctx: PlanCtx | undefined, block: Blo
 
 const emptyDay = (wd: number): DayPlan => ({ weekday: wd, kind: 'rest', focus: 'rest', title: 'Rest', minutes: 0, lines: [{ name: 'Walk 20 minutes if you feel like it', dose: 'optional' }] });
 
-export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | undefined = currentCtx()): Plan {
+export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | undefined = currentCtx()): Plan {
+  const ctx = undoneCtx(rawCtx, tune);
   // The eating-disorder answer removes every weight framing: train for general fitness.
   const input: PlanInput = raw.hideWeight ? { ...raw, goal: 'maintain' } : raw;
   const i = effective(input, tune);
@@ -486,7 +505,8 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | und
     if (strengthOnly.length >= 4) absAt.add(strengthOnly[strengthOnly.length - 1].wd);
   }
   const block = blockOf(ctx?.now ?? Date.now(), tune);
-  const engine = new Set<string>();
+  const engine = new Map<string, string>();
+  const wk = weekOf(ctx?.now ?? Date.now());
   const tweaked = new Set<string>();
   const absCount = i.minutes <= 45 ? 2 : 3;
   const flexCount = i.minutes <= 45 ? 3 : i.minutes <= 90 ? 4 : 5;
@@ -508,7 +528,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | und
       const have = new Set(lines.map((l) => l.name));
       lines.push(...absBlock(absCount, i, used, have));
     }
-    learn(lines, i, ctx, block, engine, tweaked);
+    learn(lines, i, ctx, block, engine, tweaked, wk);
     if (i.goal === 'lose' && !i.hideWeight && focus !== 'abs') lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
     if (i.flex === 'finisher') lines.push(...stretches(UPPER_F.includes(focus) ? 'upper' : LOWER_F.includes(focus) ? 'lower' : 'both', flexCount, i));
     days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
@@ -531,9 +551,21 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | und
 
   const why: string[] = [];
   if (sessions && block.deload) why.push('Easy week: same exercises, about 40% fewer sets. You come back stronger.');
-  else if (sessions && block.week > 1) why.push(`Week ${block.week} of 4. Add a little weight or a rep when it feels easy.`);
+  else if (sessions && block.week > 1 && !block.due) why.push(`Week ${block.week} of 4. Add a little weight or a rep when it feels easy.`);
   if ((i.priority ?? []).length) why.push(`Bringing up: ${(i.priority ?? []).map((g) => PRIORITY_CHOICES.find((p) => p[0] === g)?.[1].toLowerCase() ?? g).join(' and ')}.`);
-  engine.forEach((e) => why.push(e));
+  // A stuck or swapped-away exercise that the plan replaced with a variation.
+  if (ctx) {
+    const inPlan = new Set(days.flatMap((d) => d.lines.map((l) => l.name)));
+    const gone = new Set<string>();
+    for (const [name, n] of Object.entries(ctx.stall)) if (n >= 6 && n < 9) gone.add(name);
+    for (const name of ctx.dropped) gone.add(name);
+    for (const name of gone) {
+      const g = groupOf(name);
+      if (!g || inPlan.has(name)) continue;
+      const alt = days.some((d) => d.lines.some((l) => groupOf(l.name) === g));
+      if (alt) engine.set(`stall:${name}`, ctx.skipped?.includes(name) ? `Left out ${name}: you skipped it three times.` : ctx.dropped.includes(name) ? `Left out ${name}: you swapped it out twice.` : `Swapped ${name} for a variation: no progress in ${ctx.stall[name]} sessions.`);
+    }
+  }
   if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo that below.');
   if (i.experience === 'new' && sessions > 5) why.push('That is a lot of days for someone starting out. Keep a day or two light and listen to your body.');
   if (i.goal === 'lose') why.push(runs ? 'Strength keeps your muscle while you lose fat. The run adds steady effort on top.' : 'Strength keeps your muscle while you lose fat. Add walking on rest days.');
@@ -548,7 +580,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, ctx: PlanCtx | und
   if (i.avoid.length) notes.push(`Moves were swapped to go easier on your ${i.avoid.join(', ')}.`);
   if (flexDayNote) notes.push('Every day is a training day, so stretching is added at the end of sessions instead.');
 
-  return { days, sessions, headline, why, notes, block };
+  return { days, sessions, headline, why, notes, block, changes: [...engine].map(([key, text]) => ({ key, text })) };
 }
 
 /** The schedule this plan implies. Index like Date.getDay(). */

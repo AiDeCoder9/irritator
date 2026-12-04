@@ -388,7 +388,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}. Collapse`} onPress={() => setOpen(null)} style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}>
           <T size={18} weight="bold" style={{ fontFamily: font.display, lineHeight: 24 }}>{e.name}</T>
-          <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · rest ${mmss(restFor(api.w, e.name))}${prs[e.name] ? ` · PR ${prText(prs[e.name])}` : ''}`}</T>
+          <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · rest ${mmss(restFor(api.w, e.name, e.dose))}${prs[e.name] ? ` · PR ${prText(prs[e.name])}` : ''}`}</T>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Muscles worked by ${e.name}`} onPress={() => setSheet({ k: 'muscles', i })} style={{ minWidth: 52, height: 56, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 48 }}>
@@ -448,7 +448,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <View style={{ flex: 1 }}>
                     <T size={17} weight="bold" style={{ fontFamily: font.display, lineHeight: 24 }}>{`Superset: ${title}`}</T>
-                    <T size={13} tint={color.text2}>{`${rounds} rounds · rest ${mmss(restFor(api.w, s.exercises[g[g.length - 1]].name))} after ${L}${g.length}`}</T>
+                    <T size={13} tint={color.text2}>{`${rounds} rounds · rest ${mmss(restFor(api.w, s.exercises[g[g.length - 1]].name, s.exercises[g[g.length - 1]].dose))} after ${L}${g.length}`}</T>
                   </View>
                   <Pressable accessibilityRole="button" accessibilityLabel="Superset menu" onPress={() => setSheet({ k: 'menu', i })} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                     <T size={22} weight="bold" tint={color.text2}>⋯</T>
@@ -615,7 +615,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
       case 'rest': {
         const e = ex(sheet.i);
         if (!e) return null;
-        return <RestSheet name={e.name} current={restFor(api.w, e.name)} onPick={(sec) => api.change((x) => ({ ...x, rest: { ...(x.rest ?? {}), [e.name]: sec } }))} onClose={close} />;
+        return <RestSheet name={e.name} current={restFor(api.w, e.name, e.dose)} onPick={(sec) => api.change((x) => ({ ...x, rest: { ...(x.rest ?? {}), [e.name]: sec } }))} onClose={close} />;
       }
       case 'wmenu':
         return (

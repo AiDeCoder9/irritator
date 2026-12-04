@@ -284,7 +284,26 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
         {plan.why.map((w) => (
           <T key={w} size={15} tint={color.text2}>{w}</T>
         ))}
-        {plan.block?.deload ? <LinkButton label="Skip the easy week" onPress={() => { commit(input, { ...tune, skipDeloadWeek: weekOf(Date.now()) }); setMsg('Easy week skipped. Back to full sets.'); }} tint={color.yellow} /> : null}
+        {plan.block?.due && tune.declinedWeek !== weekOf(Date.now()) ? (
+          <Card pad={16} style={{ gap: 10 }}>
+            <T size={15} weight="bold">{plan.block.deload ? 'Easy week is on' : 'Easy week suggested'}</T>
+            <T size={14} tint={color.text2}>{plan.block.deload ? 'Same exercises, about 40% fewer sets.' : 'Three weeks of building are done. Same exercises, about 40% fewer sets, so you come back stronger.'}</T>
+            {plan.block.deload ? (
+              <LinkButton label="Back to full sets" onPress={() => { commit(input, { ...tune, easyWeek: null, declinedWeek: weekOf(Date.now()) }); setMsg('Back to full sets.'); }} tint={color.yellow} />
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><Button label="Start easy week" onPress={() => commit(input, { ...tune, easyWeek: weekOf(Date.now()), declinedWeek: null })} /></View>
+                <View style={{ flex: 1 }}><Button label="Keep full sets" bg={color.surface2} fg={color.text} onPress={() => commit(input, { ...tune, declinedWeek: weekOf(Date.now()) })} /></View>
+              </View>
+            )}
+          </Card>
+        ) : null}
+        {(plan.changes ?? []).map((c) => (
+          <Card key={c.key} pad={14} style={{ gap: 4 }}>
+            <T size={15}>{c.text}</T>
+            <LinkButton label="Undo" onPress={() => commit(input, { ...tune, dismissed: [...(tune.dismissed ?? []), c.key].slice(-40) })} tint={color.yellow} />
+          </Card>
+        ))}
 
         {same ? (
           <Card pad={16}>

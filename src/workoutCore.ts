@@ -245,7 +245,17 @@ export function lastNote(w: Workouts, name: string, before: string): string | nu
   return null;
 }
 /** Seconds of rest after each set: what you chose for this exercise, else a sensible default. */
-export const restFor = (w: Workouts, name: string) => w.rest?.[name] ?? defaultRest(name);
+/** Heavy sets need longer rests and high-rep sets shorter ones. Your own choice for an exercise always wins. */
+export function restByDose(name: string, dose?: string): number {
+  const base = defaultRest(name);
+  if (!dose || isTimed(name, dose)) return base;
+  const top = repRange(dose).max;
+  if (top <= 6) return 180;
+  if (top <= 8) return Math.max(base, 120);
+  if (top >= 15) return Math.min(base, 60);
+  return base;
+}
+export const restFor = (w: Workouts, name: string, dose?: string) => w.rest?.[name] ?? restByDose(name, dose);
 /** Swap one exercise for another. Sets restart from the suggestion for the new exercise. */
 export function swapExercise(s: Session, i: number, newName: string, w: Workouts): Session {
   const e = s.exercises[i];
@@ -369,13 +379,13 @@ export function restAfter(s: Session, i: number, k: number, w: Workouts): { sec:
     if (i !== g[g.length - 1]) return null;
     const rounds = supersetRounds(s, g);
     const first = s.exercises[g[0]];
-    if (k < rounds - 1) return { sec: restFor(w, e.name), next: `${first.name} round ${k + 2}` };
-  } else if (k < e.sets.length - 1) return { sec: restFor(w, e.name), next: `${e.name} set ${k + 2}` };
+    if (k < rounds - 1) return { sec: restFor(w, e.name, e.dose), next: `${first.name} round ${k + 2}` };
+  } else if (k < e.sets.length - 1) return { sec: restFor(w, e.name, e.dose), next: `${e.name} set ${k + 2}` };
   // The last set (or round): rest before whatever comes next.
   const after = s.exercises.findIndex((x, j) => j > Math.max(...g) && !x.circuit && !complete(x));
   if (after < 0) return null;
   const nx = s.exercises[after];
-  return { sec: restFor(w, nx.name), next: `${nx.name} set 1` };
+  return { sec: restFor(w, nx.name, nx.dose), next: `${nx.name} set 1` };
 }
 
 /** Exercises linked into one superset with exercise i, in order. Just [i] when it is on its own. */

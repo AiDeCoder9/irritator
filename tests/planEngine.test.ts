@@ -27,10 +27,11 @@ const MON = new Date(2026, 11, 7, 12).getTime(); // a Monday
 const W = weekOf(MON);
 assert.equal(weekOf(MON + 6 * 86_400_000), W, 'Sunday is the same week');
 assert.equal(weekOf(MON + 7 * 86_400_000), W + 1);
-assert.deepEqual(blockOf(MON, { blockStartWeek: W }), { week: 1, deload: false, round: 0 });
-assert.equal(blockOf(MON + 21 * 86_400_000, { blockStartWeek: W }).deload, true, 'week 4 is easy');
-assert.equal(blockOf(MON + 21 * 86_400_000, { blockStartWeek: W, skipDeloadWeek: W + 3 }).deload, false, 'skippable');
-assert.deepEqual(blockOf(MON + 28 * 86_400_000, { blockStartWeek: W }), { week: 1, deload: false, round: 1 });
+assert.deepEqual(blockOf(MON, { blockStartWeek: W }), { week: 1, due: false, deload: false, round: 0 });
+assert.equal(blockOf(MON + 21 * 86_400_000, { blockStartWeek: W }).due, true, 'week 4 suggests an easy week');
+assert.equal(blockOf(MON + 21 * 86_400_000, { blockStartWeek: W }).deload, false, 'but waits for a yes');
+assert.equal(blockOf(MON + 21 * 86_400_000, { blockStartWeek: W, easyWeek: W + 3 }).deload, true);
+assert.deepEqual(blockOf(MON + 28 * 86_400_000, { blockStartWeek: W }), { week: 1, due: false, deload: false, round: 1 });
 assert.equal(blockOf(MON, {}).week, 1, 'no start means week one');
 
 // plans
@@ -42,7 +43,11 @@ assert.equal(base.block?.deload, false);
 assert.deepEqual(makePlan(input, { ...noTune, blockStartWeek: W }, ctx()), base, 'deterministic');
 
 // deload week: same exercises, fewer sets
-const easy = makePlan(input, { ...noTune, blockStartWeek: W }, ctx({}, 21));
+const waiting = makePlan(input, { ...noTune, blockStartWeek: W }, ctx({}, 21));
+assert.equal(waiting.block?.due, true);
+assert.equal(waiting.block?.deload, false, 'no yes, no change');
+assert.deepEqual(waiting.days.map((d) => d.lines), base.days.map((d) => d.lines));
+const easy = makePlan(input, { ...noTune, blockStartWeek: W, easyWeek: W + 3 }, ctx({}, 21));
 assert.equal(easy.block?.deload, true);
 assert.deepEqual(names(easy), names(base));
 const setsOf = (p: typeof base) => p.days.flatMap((d) => d.lines.filter((l) => /^\d+ ×/.test(l.dose) && !/second|stretch/.test(l.name))).reduce((a, l) => a + Number(l.dose[0]), 0);
@@ -62,15 +67,24 @@ assert.ok(kept.days[1].lines.some((l) => l.name === acc), 'kept through rotation
 const first = base.days[1].lines[0].name;
 const swapped = makePlan(input, { ...noTune, blockStartWeek: W }, ctx({ stall: { [first]: 6 } }));
 assert.ok(!swapped.days[1].lines.some((l) => l.name === first));
+assert.ok(swapped.changes?.some((c) => c.key === `stall:${first}` && c.text.startsWith('Swapped')), 'says why');
+const undone = makePlan(input, { ...noTune, blockStartWeek: W, dismissed: [`stall:${first}`] }, ctx({ stall: { [first]: 6 } }));
+assert.ok(undone.days[1].lines.some((l) => l.name === first), 'undo brings it back');
+assert.ok(!undone.changes?.length);
 const dropped = makePlan(input, { ...noTune, blockStartWeek: W }, ctx({ dropped: [first] }));
 assert.ok(!dropped.days[1].lines.some((l) => l.name === first));
 
 // volume: too little chest adds a set, too much back takes one off, once per muscle
 const vol = makePlan(input, { ...noTune, blockStartWeek: W }, ctx({ weekly: { chest: 4, back: 30, quads: 14, hamstrings: 14, shoulders: 14, biceps: 10, triceps: 10, abs: 8 } }));
-assert.ok(vol.why.some((w) => w.includes('Added a set for chest')));
-assert.ok(vol.why.some((w) => w.includes('Took a set off back')));
+assert.ok(vol.changes?.some((c) => c.text.includes('Added a set for chest')));
+assert.ok(vol.changes?.some((c) => c.text.includes('Took a set off back')));
 assert.ok(setsOf(vol) !== setsOf(base));
-assert.equal(vol.why.filter((w) => w.includes('for chest')).length, 1);
+assert.equal(vol.changes?.filter((c) => c.text.includes('for chest')).length, 1);
+assert.ok(vol.changes?.every((c) => c.key.startsWith('vol:') && c.key.includes('@')));
+const vkey = vol.changes?.find((c) => c.text.includes('for chest'))?.key as string;
+const volUndone = makePlan(input, { ...noTune, blockStartWeek: W, dismissed: [vkey] }, ctx({ weekly: { chest: 4, back: 30, quads: 14, hamstrings: 14, shoulders: 14, biceps: 10, triceps: 10, abs: 8 } }));
+assert.ok(!volUndone.changes?.some((c) => c.text.includes('for chest')), 'undone volume change');
+assert.ok(volUndone.changes?.some((c) => c.text.includes('off back')), 'others stay');
 assert.deepEqual(names(vol), names(base), 'volume never changes exercises');
 
 // styles
@@ -93,4 +107,21 @@ assert.ok(pri.why.some((w) => w.startsWith('Bringing up')));
 const plain = makePlan(input, noTune, undefined);
 assert.equal(plain.block?.week, 1);
 assert.ok(!plain.why.some((w) => /Added a set|Took a set|Easy week/.test(w)));
+assert.ok(!plain.changes?.length);
+// skipped three times: left out, with the reason
+import { ctxFrom } from '../src/planEngine';
+import { groupOf } from '../src/planCore';
+const mk = (date: string, done: boolean) => ({ date, title: 'x', finishedAt: 1, newPRs: [], exercises: [{ name: 'Leg extension', dose: '3 × 8–12', planned: true, done, sets: [{ reps: 10, kg: 20, ok: done }] }, { name: 'Leg press', dose: '3 × 8–12', planned: true, done: true, sets: [{ reps: 10, kg: 60, ok: true }] }] });
+const hist = { sessions: Object.fromEntries(['2026-11-20', '2026-11-23', '2026-11-26', '2026-11-30'].map((d) => [d, mk(d, false)])) } as never;
+const c = ctxFrom(hist, MON, groupOf);
+assert.ok(c.dropped.includes('Leg extension') && c.skipped?.includes('Leg extension'), 'three skips');
+assert.ok(!c.dropped.includes('Leg press'));
 console.log('ok');
+import { restByDose } from '../src/workoutCore';
+assert.equal(restByDose('Bench press', '4 × 4–6'), 180);
+assert.equal(restByDose('Bench press', '3 × 5–8'), 120);
+assert.equal(restByDose('Seated cable row', '3 × 8–12'), restByDose('Seated cable row'));
+assert.equal(restByDose('Lat pulldown', '3 × 10–15'), 60);
+assert.equal(restByDose('Plank', '3 × 30–45 seconds'), 60);
+assert.ok(restByDose('Biceps curl') >= 60);
+console.log('rest ok');
