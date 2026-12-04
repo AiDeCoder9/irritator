@@ -1,12 +1,12 @@
 // Pieces of the workout screen: bottom sheet, set rows, edit sheet with its own keypad, and the bottom dock.
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { equipmentFor } from './exerciseInfo';
 import { plateText } from './liftCore';
 import { color, font } from './theme';
 import { mmss, overBy, timeLeft, type HoldTimer } from './timerCore';
-import { T } from './ui';
+import { T, useKeyboardHeight } from './ui';
 import { type Effort, EFFORTS, type ExLog, type SetKind } from './workoutCore';
 
 export const LINE = color.line;
@@ -17,11 +17,13 @@ export const usesWeight = (e: ExLog, timed: boolean) => !timed && (e.sets.some((
 
 /** A sheet that slides up from the bottom. Tap outside or the back button to close. */
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+  const kb = useKeyboardHeight();
+  const { height } = useWindowDimensions();
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.72)' }]} />
-        <View style={{ backgroundColor: color.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%', paddingTop: 10 }}>
+        <View style={{ backgroundColor: color.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: Math.max(240, (kb ? height - kb - 24 : height * 0.92)), marginBottom: kb, paddingTop: 10 }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#555' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 6 }}>
             <View style={{ flex: 1 }}>{title ? <T size={20} weight="bold" style={{ fontFamily: font.display }}>{title}</T> : null}</View>

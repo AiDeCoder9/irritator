@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Keyboard,
   Pressable,
   StatusBar as RNStatusBar,
   StyleSheet,
@@ -14,6 +15,17 @@ import {
 
 import { Drop, Glyph, GlyphTile, Mountain, TabIcon, Walker, type GlyphName } from './art';
 import { color, font } from './theme';
+
+/** Height of the on-screen keyboard, 0 when closed. Android does not shrink the screen for it, so lists pad themselves. */
+export function useKeyboardHeight(): number {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setH(e.endCoordinates.height));
+    const b = Keyboard.addListener('keyboardDidHide', () => setH(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return h;
+}
 
 export function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(Date.now());
