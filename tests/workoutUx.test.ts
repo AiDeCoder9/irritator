@@ -183,6 +183,17 @@ t('doneSets falls back to all sets when nothing was ticked', () => {
   assert.equal(doneSets(s.exercises[0]).length, 3);
   assert.equal(doneSets(toggleSetOk(s, 0, 1, 1).exercises[0]).length, 1);
 });
+t('finishing again after an edit keeps the first finish time', () => {
+  let s = mk();
+  s = toggleSetOk(s, 0, 0, 0);
+  const w1 = finish(emptyWorkouts, s, 1000);
+  const saved = w1.sessions[s.date];
+  assert.equal(saved.finishedAt, 1000);
+  const w2 = finish(w1, editSet(saved, 0, 0, { kg: 65 }), 9_999_999);
+  assert.equal(w2.sessions[s.date].finishedAt, 1000);
+  assert.equal(w2.sessions[s.date].exercises[0].sets[0].kg, 65);
+});
+
 console.log(`${n} passed`);
 import { alternativesFlagged } from '../src/exercisePick';
 t('replace list: fits first, greyed rows say why', () => {
@@ -205,6 +216,17 @@ t('drop set: lighter, same reps, marked as drop', () => {
   assert.equal(sets.length, before + 1);
   assert.equal(d.type, 'drop');
   assert.ok(d.kg < 40 && d.kg > 0);
+});
+
+t('finishing again after an edit keeps the first finish time', () => {
+  let s = mk();
+  s = toggleSetOk(s, 0, 0, 0);
+  const w1 = finish(emptyWorkouts, s, 1000);
+  const saved = w1.sessions[s.date];
+  assert.equal(saved.finishedAt, 1000);
+  const w2 = finish(w1, editSet(saved, 0, 0, { kg: 65 }), 9_999_999);
+  assert.equal(w2.sessions[s.date].finishedAt, 1000);
+  assert.equal(w2.sessions[s.date].exercises[0].sets[0].kg, 65);
 });
 
 console.log(`${n} passed`);

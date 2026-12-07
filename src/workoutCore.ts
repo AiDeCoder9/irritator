@@ -298,7 +298,7 @@ export function best(sets: SetLog[]): SetLog | null {
 
 export const prText = (p: { kg: number; reps: number }) => (p.kg > 0 ? `${p.kg} kg × ${p.reps}` : `${p.reps} reps`);
 
-/** Saves the session and updates records. Only exercises ticked as done count. A first ever log sets a record but is not called a "new PR". */
+/** Saves the session and updates records. The finish time is set once, the first time; editing and finishing again keeps it. Only exercises ticked as done count. A first ever log sets a record but is not called a "new PR". */
 export function finish(w: Workouts, s: Session, now: number): Workouts {
   const prs = { ...w.prs };
   const fresh: string[] = [];
@@ -312,7 +312,7 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
       if (old) fresh.push(`${e.name}: ${prText(top)}`);
     }
   }
-  const sessions = { ...w.sessions, [s.date]: { ...s, finishedAt: now, newPRs: fresh } };
+  const sessions = { ...w.sessions, [s.date]: { ...s, finishedAt: s.finishedAt ?? now, newPRs: fresh } };
   // Keep about four months of sessions. Records are kept for good.
   const keys = Object.keys(sessions).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete sessions[k];
