@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { adjustTimer, overBy } from '../src/timerCore';
 import { compareLast, setCount, setsByBucket, volumeOf, weekSets } from '../src/muscleStats';
-import { complete, currentIndex, doneSets, editSet, emptyWorkouts, finish, groupOf, kindsOf, linkSuperset, restAfter, roundDone, setEffort, setKind, startSession, suggestFor, toggleRound, toggleSetOk, unlinkSuperset, working, type Session, type SetLog, type Workouts } from '../src/workoutCore';
+import { addDropSet, complete, currentIndex, doneSets, editSet, emptyWorkouts, finish, groupOf, kindsOf, linkSuperset, restAfter, roundDone, setEffort, setKind, startSession, suggestFor, toggleRound, toggleSetOk, unlinkSuperset, working, type Session, type SetLog, type Workouts } from '../src/workoutCore';
 
 let n = 0;
 const t = (name: string, f: () => void) => { f(); n++; console.log('ok', name); };
@@ -195,4 +195,16 @@ t('replace list: fits first, greyed rows say why', () => {
   assert.ok(home.some((a) => !a.ok && a.why === 'Needs equipment') || home.every((a) => a.ok));
   assert.deepEqual(alternativesFlagged('No such lift', 'gym', [], []), []);
 });
+t('drop set: lighter, same reps, marked as drop', () => {
+  let s = mk();
+  s = editSet(s, 0, 0, { kg: 40, reps: 8 });
+  const before = s.exercises[0].sets.length;
+  s = addDropSet(s, 0);
+  const sets = s.exercises[0].sets;
+  const d = sets[sets.length - 1];
+  assert.equal(sets.length, before + 1);
+  assert.equal(d.type, 'drop');
+  assert.ok(d.kg < 40 && d.kg > 0);
+});
+
 console.log(`${n} passed`);

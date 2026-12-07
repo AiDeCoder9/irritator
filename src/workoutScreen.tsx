@@ -21,7 +21,7 @@ import { FinishSummary, MuscleRecap } from './workoutFinish';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
-  addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
+  addDropSet, addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
   prText, removeExtra, removeSet, restAfter, restFor, roundDone, saveWorkouts, setBody, setEffort, setKind, setNote, setsText, startSession, startWorkout, supersetRounds, swapExercise, sweatLoss,
   syncWithPlan, toggleRound, toggleSetOk, undoRound, unlinkSuperset, volumeSets, type Effort, type Session, type SetLog, type Workouts,
 } from './workout';
@@ -603,7 +603,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         return (
           <ExerciseMenu e={e} w={api.w} date={date} planned={e.planned} hasNext={!!s.exercises[sheet.i + 1] && !s.exercises[sheet.i + 1].circuit && !e.circuit} linked={!!e.ss}
             onReplace={!finished && !e.circuit ? () => setSheet({ k: 'replace', i: sheet.i }) : undefined} onGuide={onExercise ? () => onExercise(e.name) : undefined}
-            onNote={(t) => save(setNote(s, sheet.i, t))} onAddSet={() => save(addSet(s, sheet.i))} onRemoveSet={() => save(removeSet(s, sheet.i))}
+            onNote={(t) => save(setNote(s, sheet.i, t))} onAddSet={() => save(addSet(s, sheet.i))} onRemoveSet={() => save(removeSet(s, sheet.i))} onDropSet={() => save(addDropSet(s, sheet.i))}
             onSuperset={() => save(linkSuperset(s, sheet.i))} onUnlink={() => save(unlinkSuperset(s, sheet.i))} onRemove={() => save(removeExtra(s, sheet.i))} onClose={close} />
         );
       }

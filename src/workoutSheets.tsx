@@ -97,9 +97,9 @@ export function ExerciseSheet({ name, pr, target, onGuide, onClose }: { name: st
 }
 
 /** The three-dot menu of one exercise. */
-export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onReplace, onGuide, onNote, onAddSet, onRemoveSet, onSuperset, onUnlink, onRemove, onClose }: {
+export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onReplace, onGuide, onNote, onAddSet, onRemoveSet, onDropSet, onSuperset, onUnlink, onRemove, onClose }: {
   e: ExLog; w: Workouts; date: string; planned: boolean; hasNext: boolean; linked: boolean;
-  onReplace?: () => void; onGuide?: () => void; onNote: (t: string) => void; onAddSet: () => void; onRemoveSet: () => void; onSuperset: () => void; onUnlink: () => void; onRemove?: () => void; onClose: () => void;
+  onReplace?: () => void; onGuide?: () => void; onNote: (t: string) => void; onAddSet: () => void; onRemoveSet: () => void; onDropSet: () => void; onSuperset: () => void; onUnlink: () => void; onRemove?: () => void; onClose: () => void;
 }) {
   const prev = lastNote(w, e.name, date);
   const act = (f?: () => void) => () => { onClose(); f?.(); };
@@ -108,8 +108,9 @@ export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onReplace, 
       {onReplace ? <MenuRow label="Replace exercise" note="Pick another for the same muscle" onPress={act(onReplace)} /> : null}
       {onGuide ? <MenuRow label="How to do it" note="Steps, common mistakes and your history" onPress={act(onGuide)} /> : null}
       <MenuRow label="Add a set" onPress={act(onAddSet)} />
+      <MenuRow label="Add a drop set" note="Lighter weight straight after your last set. Not counted for records" onPress={act(onDropSet)} />
       {e.sets.length > 1 ? <MenuRow label="Remove last set" onPress={act(onRemoveSet)} /> : null}
-      {linked ? <MenuRow label="Unlink superset" note="Do the moves one after the other again" onPress={act(onUnlink)} /> : hasNext ? <MenuRow label="Superset with the next exercise" note="Alternate them, round by round" onPress={act(onSuperset)} /> : null}
+      {linked ? <MenuRow label="Unlink superset" note="Do the moves one after the other again" onPress={act(onUnlink)} /> : hasNext ? <MenuRow label="Superset with the next exercise" note="Alternate them, round by round" onPress={act(onSuperset)} /> : <MenuRow label="Superset with the next exercise" note="Needs another exercise after this one" onPress={() => {}} disabled />}
       {!planned && onRemove ? <MenuRow label="Remove exercise" tint="#FF8A80" onPress={act(onRemove)} /> : null}
       <View style={{ gap: 6 }}>
         <T size={12} weight="bold" tint={color.text2} style={{ letterSpacing: 0.8 }}>NOTE</T>

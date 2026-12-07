@@ -269,6 +269,13 @@ export function swapExercise(s: Session, i: number, newName: string, w: Workouts
 }
 export const addSet = (s: Session, i: number) =>
   patch(s, i, (e) => ({ ...e, sets: [...e.sets, e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 }] }));
+/** Adds a drop set: the last weight cut by a quarter, same reps, marked by hand so it never counts for records. */
+export const addDropSet = (s: Session, i: number) =>
+  patch(s, i, (e) => {
+    const base = [...e.sets].reverse().find((x) => x.type !== 'warmup') ?? e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 };
+    const kg = base.kg > 0 ? Math.max(1.25, Math.round((base.kg * 0.75) / 1.25) * 1.25) : 0;
+    return { ...e, sets: [...e.sets, { reps: base.reps, kg, type: 'drop' as const }] };
+  });
 export const removeSet = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, sets: e.sets.length > 1 ? e.sets.slice(0, -1) : e.sets }));
 
 /** An exercise the person did on top of the plan. Starts with the last weight they used for it. */
