@@ -104,13 +104,14 @@ export function suggestFor(w: Workouts, name: string, dose: string, before?: str
   const rpes = last.filter((x) => x.rpe).map((x) => x.rpe as number);
   const maxed = rpes.length > 0 && rpes.reduce((a, b) => a + b, 0) / rpes.length >= 9.5;
   const sameReps = last.map((x) => Math.min(max, Math.max(min, x.reps)));
+  const oneMore = last.map((x) => Math.min(max, Math.max(min, x.reps + 1)));
   if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => x.kg), reps: sameReps, why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
   if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), reps: last.map(() => min), why: `You did ${max} reps on every set last time. Go a little heavier.` };
   if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), reps: last.map(() => min), why: 'The reps came up short twice. Take a little off and build back up.' };
   // Stuck for three sessions: take a little off now, and build back up.
   const chrono = historyOf(w, name, 40).filter((h) => !before || h.date < before).reverse().map((h) => sessionScore(h.sets));
   if (stallOf(chrono) === 3 && last.some((x) => x.kg > 0)) return { kgs: last.map((x) => tidy(Math.max(0, Math.round((x.kg * 0.9) / 1.25) * 1.25))), reps: last.map(() => min), why: 'No progress for three sessions. Take 10% off, then build back up.' };
-  return { kgs: last.map((x) => x.kg), reps: sameReps, why: `Same as last time. Get ${max} reps on every set, then go up.` };
+  return { kgs: last.map((x) => x.kg), reps: oneMore, why: `Same weight as last time. Try one more rep on each set, up to ${max}. At ${max} on every set, add weight.` };
 }
 
 const setsFor = (dose: string, target: { kgs: number[]; reps?: number[] } | null): SetLog[] => {

@@ -112,13 +112,13 @@ t('effort feeds suggestions: 0 more reps holds the weight', () => {
   assert.ok((sg2?.kgs[0] ?? 0) > 60);
   assert.equal(setEffort(s2, 0, null).exercises[0].effort, undefined);
 });
-t('suggestion prefills reps from last time', () => {
+t('suggestion prefills one more rep than last time', () => {
   let s = mk();
   s = editSet(s, 0, 0, { kg: 60, reps: 10 });
   for (let k = 0; k < 3; k++) s = toggleSetOk(s, 0, k, k * 100000);
   const w = finish(emptyWorkouts, s, 9);
   const next = startSession('2026-12-09', day as never, w);
-  assert.deepEqual(next.exercises[0].sets.map((x) => [x.kg, x.reps]), [[60, 10], [60, 10], [60, 10]]);
+  assert.deepEqual(next.exercises[0].sets.map((x) => [x.kg, x.reps]), [[60, 11], [60, 11], [60, 11]]);
 });
 t('manual set kind override', () => {
   const s = setKind(mk(), 0, 0, 'warmup');
