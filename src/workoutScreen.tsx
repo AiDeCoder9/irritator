@@ -18,6 +18,7 @@ import { goalOf, mlText, nextSipAt, sessionMl, totalOf, workoutNudge } from './w
 import { cancelSipNudge, scheduleSipNudge } from './workoutNotify';
 import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
+import { ShareScreen } from './shareCard';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
@@ -137,6 +138,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
   const [sheet, setSheet] = useState<SheetState>(null);
   const [editing, setEditing] = useState(false);
   const [stage, setStage] = useState<'summary' | 'recap'>('summary');
+  const [sharing, setSharing] = useState(false);
   const [effortFor, setEffortFor] = useState<number | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
   const s: Session = stored ? syncWithPlan(stored, day, api.w) : startSession(date, day, api.w);
@@ -279,7 +281,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
     return (
       <View style={{ flex: 1, backgroundColor: color.black }}>
         {stage === 'recap' ? (
-          <MuscleRecap s={s} w={api.w} nextDay={nextDay ?? null} onDone={onBack} />
+          <MuscleRecap s={s} w={api.w} nextDay={nextDay ?? null} onDone={onBack} onShare={() => setSharing(true)} />
         ) : (
           <FinishSummary s={s} w={api.w} nextDay={nextDay ?? null} lastKg={water?.w.weightKg ?? null} onSave={() => setStage('recap')} onEdit={() => setEditing(true)} onRate={(i) => setSheet({ k: 'effort', i })} onChange={save}
             footer={records.length ? (
@@ -295,6 +297,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
             ) : null}
           />
         )}
+        {sharing ? <ShareScreen s={s} onClose={() => setSharing(false)} /> : null}
         {sheet?.k === 'effort' ? (
           <Sheet2Effort s={s} i={sheet.i} onPick={(v) => { save(setEffort(s, sheet.i, v)); setSheet(null); }} onClose={() => setSheet(null)} />
         ) : null}

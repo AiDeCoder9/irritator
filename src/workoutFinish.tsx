@@ -122,7 +122,7 @@ export function FinishSummary({ s, w, nextDay, lastKg, onSave, onEdit, onRate, o
 }
 
 /** What you trained today on the body map. One screen, no scrolling, made to be screenshotted for a story. */
-export function MuscleRecap({ s, w, nextDay, onDone }: { s: Session; w: Workouts; nextDay: DayPlan | null; onDone: () => void }) {
+export function MuscleRecap({ s, w, nextDay, onDone, onShare }: { s: Session; w: Workouts; nextDay: DayPlan | null; onDone: () => void; onShare: () => void }) {
   const { width, height } = useWindowDimensions();
   const load = muscleLoad(s.exercises);
   const today = setsByBucket(s.exercises);
@@ -176,7 +176,12 @@ export function MuscleRecap({ s, w, nextDay, onDone }: { s: Session; w: Workouts
         {empty.length ? <T size={13} tint="#F3E7A0">{`${empty.join(' and ')} ${empty.length === 1 ? 'is' : 'are'} still empty this week.${tomorrow ? ` Tomorrow: ${tomorrow.title}.` : ''}`}</T> : null}
       </View>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: '#0F0F11', borderTopWidth: 1, borderColor: color.line }}>
-        <Button label="Done" onPress={onDone} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Share your workout" onPress={onShare} style={({ pressed }) => ({ width: 120, height: 60, borderRadius: 18, borderWidth: 2, borderColor: color.yellow, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <T size={17} weight="bold" tint={color.yellow}>Share</T>
+          </Pressable>
+          <View style={{ flex: 1 }}><Button label="Done" onPress={onDone} /></View>
+        </View>
       </View>
     </View>
   );

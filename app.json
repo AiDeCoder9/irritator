@@ -43,6 +43,13 @@
       "react-native-notify-kit",
       "react-native-health-connect",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "IRRITATOR lets you pick a photo to put your workout numbers on. The photo stays on your phone.",
+          "cameraPermission": "IRRITATOR lets you take a photo to put your workout numbers on. The photo stays on your phone."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
