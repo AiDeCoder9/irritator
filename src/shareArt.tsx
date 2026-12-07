@@ -242,19 +242,20 @@ function A4({ d, show, c }: ArtProps) {
   );
 }
 function A5({ d, show, c }: ArtProps) {
-  const dots: { x: number; y: number; r: number }[] = [];
+  // One path for every dot: hundreds of separate circles made this template slow.
+  let dots = '';
   for (let gy = 0; gy < 32; gy++) {
     for (let gx = 0; gx < 18; gx++) {
       const x = gx * 22 + 11;
       const y = gy * 22 + 11;
       const r = Math.max(0, Math.min(10, 11 - Math.hypot(x - 195, y - 250) / 22));
-      if (r > 0.8) dots.push({ x, y, r });
+      if (r > 0.8) dots += `M${(x - r).toFixed(1)} ${y}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0`;
     }
   }
   const items = statItems(d, show);
   return (
     <>
-      <Svg style={abs({ left: 0, top: 0 })} width={390} height={693}>{dots.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={p.r} fill={c.ink} />)}</Svg>
+      <Svg style={abs({ left: 0, top: 0 })} width={390} height={693}><Path d={dots} fill={c.ink} /></Svg>
       <View style={abs({ left: 24, right: 24, bottom: 70 })}>
         <Brand col={c.ink} sp={3} />
         <Tx size={72} col={c.ink} kind="disp" fit>{nameOr(d, show, 'WORKOUT').toUpperCase()}</Tx>
@@ -391,9 +392,10 @@ function A11({ d, show, c }: ArtProps) {
   );
 }
 function A12({ d, show, c }: ArtProps) {
-  const lines: ReactNode[] = [];
-  for (let x = 0; x <= 390; x += 30) lines.push(<Line key={`x${x}`} x1={x} y1={0} x2={x} y2={693} />);
-  for (let y = 0; y <= 693; y += 30) lines.push(<Line key={`y${y}`} x1={0} y1={y} x2={390} y2={y} />);
+  let grid = '';
+  for (let x = 0; x <= 390; x += 30) grid += `M${x} 0V693`;
+  for (let y = 0; y <= 693; y += 30) grid += `M0 ${y}H390`;
+  const lines = <Path d={grid} />;
   return (
     <>
       <Svg style={abs({ left: 0, top: 0 })} width={390} height={693} stroke={c.accent} strokeOpacity={0.18}>{lines}</Svg>
@@ -558,13 +560,13 @@ function A19({ d, show, c }: ArtProps) {
   );
 }
 function A20({ d, show, c }: ArtProps) {
-  const dots: ReactNode[] = [];
-  for (let x = 8; x < 390; x += 16) for (let y = 8; y < 694; y += 16) dots.push(<Circle key={`${x}-${y}`} cx={x} cy={y} r={2} />);
+  let dots = '';
+  for (let x = 8; x < 390; x += 16) for (let y = 8; y < 694; y += 16) dots += `M${x - 2} ${y}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`;
   const mono = { fontFamily: 'monospace', fontWeight: '700' as const, textShadowColor: 'rgba(255,214,10,0.7)', textShadowRadius: 12 };
   const line = (t: string) => <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={[mono, { fontSize: 60, lineHeight: 70, color: c.ink, width: 342 }]}>{t}</Text>;
   return (
     <>
-      <Svg style={abs({ left: 0, top: 0 })} width={390} height={693} fill={c.ink} fillOpacity={0.1}>{dots}</Svg>
+      <Svg style={abs({ left: 0, top: 0 })} width={390} height={693}><Path d={dots} fill={c.ink} fillOpacity={0.1} /></Svg>
       <View style={abs({ left: 24, right: 24, top: 170 })}>
         <Text allowFontScaling={false} style={[mono, { fontSize: 16, letterSpacing: 3, color: c.ink, opacity: 0.8 }]}>{`IRRITATOR${show.name ? ` // ${d.title.toUpperCase()}` : ''}`}</Text>
         {show.sets ? line(`${d.sets} SETS`) : null}
