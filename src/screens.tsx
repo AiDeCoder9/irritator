@@ -610,6 +610,7 @@ export function SettingsScreen({
               value={s.reason}
               onChangeText={(t) => onChange({ reason: t })}
               multiline
+              placeholder="Why are you doing this? You will see it when you feel like skipping."
               placeholderTextColor={color.text2}
               style={{
                 minHeight: 64,
@@ -1014,14 +1015,16 @@ export function TakeoverScreen({
         <Hero size={56} tint={color.yellow}>
           {kindOf(s) === 'run' ? `Day ${s.streak + 1} starts with a run.` : `Day ${s.streak + 1} starts at the gym.`}
         </Hero>
-        <View style={{ gap: 6 }}>
-          <T size={15} tint={color.text2}>
-            You wrote this:
-          </T>
-          <T size={24} weight="bold" style={{ lineHeight: 30 }}>
-            {s.reason}
-          </T>
-        </View>
+        {s.reason.trim() ? (
+          <View style={{ gap: 6 }}>
+            <T size={15} tint={color.text2}>
+              You wrote this:
+            </T>
+            <T size={24} weight="bold" style={{ lineHeight: 30 }}>
+              {s.reason.trim()}
+            </T>
+          </View>
+        ) : null}
       </View>
 
       <View style={{ flex: 1, minHeight: 8 }} />

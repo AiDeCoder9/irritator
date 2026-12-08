@@ -18,7 +18,7 @@ const LADDER: ((c: Ctx) => string)[] = [
   () => 'Strength fades the longer you stay put. Your body is deciding today which way it goes.',
   (c) => `The gym is ${c.travelMin} minutes away. In ${c.travelMin} minutes the hard part is already over.`,
   () => "You won't feel like going. You never will. Nobody fit waited to feel like it.",
-  (c) => `You wrote: "${c.reason}" This is the exact moment that decides if you meant it.`,
+  (c) => (c.reason.trim() ? `You wrote: "${c.reason.trim()}" This is the exact moment that decides if you meant it.` : "This is the exact moment that decides if you meant it."),
   () => 'Scrolling will not build the body you want. Standing up will.',
   () => 'Tomorrow you will wish you went today. So go today.',
 ];
@@ -34,7 +34,7 @@ const RUN_LADDER: ((c: Ctx) => string)[] = [
   () => 'The first ten minutes are the only hard part. After that your legs take over.',
   () => 'The door is the first finish line. Open it, and the run has started.',
   () => "You won't feel like running. You never will. Nobody who ran today waited to feel like it.",
-  (c) => `You wrote: "${c.reason}" This is the exact moment that decides if you meant it.`,
+  (c) => (c.reason.trim() ? `You wrote: "${c.reason.trim()}" This is the exact moment that decides if you meant it.` : "This is the exact moment that decides if you meant it."),
   () => 'The run will not get shorter tomorrow. It will only get later.',
   () => 'Tomorrow you will wish you went today. So go today.',
 ];
