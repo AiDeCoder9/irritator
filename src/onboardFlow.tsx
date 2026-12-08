@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Mark } from './brandMark';
 import { type Goal, GOAL_LABEL, type Food } from './foodCore';
 import { HEALTH_FLAGS, type HealthFlag, safetyOf } from './goalCore';
 import { currentPlace, ensureLocationPermission, findAddress } from './gym';
@@ -301,7 +302,10 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
           <View style={{ gap: 18 }}>
             {step === STEP.doing ? (
               <>
-                <Text style={{ fontFamily: font.display, fontSize: 15, letterSpacing: 0.6, color: color.yellow, marginTop: 8 }}>IRRITATOR</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                  <Mark size={26} />
+                  <Text style={{ fontFamily: font.display, fontSize: 15, letterSpacing: 0.6, color: color.yellow }}>IRRITATOR</Text>
+                </View>
                 <Head size={36} title="What do you do?" sub="We will build your week around it. Change any answer later." />
                 <View style={{ gap: 10 }}>
                   {([['gym', 'Gym', 'Weights, machines, classes'], ['run', 'Run', 'Outdoors or treadmill'], ['both', 'Both', 'Pick the kind for each day']] as [Doing, string, string][]).map(([id, l, sub]) => (

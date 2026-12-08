@@ -1,6 +1,7 @@
 // After the workout: the summary, then the muscles worked and the week so far.
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { Mark } from './brandMark';
 import { MuscleMap } from './figure/Figure';
 import { BUCKETS, compareLast, muscleLoad, setCount, setsByBucket, volumeOf, WEEK_MAX, WEEK_MIN, weekSets } from './muscleStats';
 import type { DayPlan } from './planCore';
@@ -138,7 +139,10 @@ export function MuscleRecap({ s, w, nextDay, onDone, onShare }: { s: Session; w:
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <View style={{ flex: 1, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 96, gap: 12 }}>
         <View>
-          <T size={12} weight="bold" tint={color.yellow} style={{ letterSpacing: 2 }}>IRRITATOR</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Mark size={18} />
+            <T size={12} weight="bold" tint={color.yellow} style={{ letterSpacing: 2 }}>IRRITATOR</T>
+          </View>
           <T size={26} weight="bold" style={{ fontFamily: font.display, lineHeight: 34 }}>{s.title}</T>
           <T size={14} tint={color.text2}>{date}</T>
         </View>
