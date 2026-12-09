@@ -30,6 +30,8 @@ export type Water = {
   /** While you train, prompt a sip when this long has passed since your last drink. */
   workoutNudge: boolean;
   workoutEveryMin: number;
+  /** Size of one sip between sets. Separate from the bottle or glass you drink from during the day. */
+  gymSipMl: number;
 };
 
 export const waterDefaults: Water = {
@@ -48,7 +50,13 @@ export const waterDefaults: Water = {
   lastFromNotification: null,
   workoutNudge: true,
   workoutEveryMin: 20,
+  gymSipMl: 150,
 };
+
+export const GYM_SIPS = [100, 150, 200, 250];
+
+/** What one tap adds during a workout (25 to 500 ml, 150 until you choose). */
+export const gymSip = (w: Water) => (w.gymSipMl >= 25 && w.gymSipMl <= 500 ? Math.round(w.gymSipMl) : 150);
 
 /* ---------- goal ---------- */
 

@@ -8,6 +8,8 @@ import { Pill } from './workoutParts';
 import {
   baseGoal,
   goalOf,
+  GYM_SIPS,
+  gymSip,
   loadWater,
   logDrink,
   mlText,
@@ -264,6 +266,20 @@ export function WaterSettingsScreen({ api, onBack }: { api: WaterApi; onBack: ()
           </View>
           <T size={14} tint={color.text2}>
             Milliliters in one {w.container}. Past drinks keep their size.
+          </T>
+        </View>
+
+        <View style={{ gap: 10 }}>
+          <T size={14} weight="semibold" tint={color.text2}>
+            One sip while you train
+          </T>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {GYM_SIPS.map((m) => (
+              <Chip key={m} label={String(m)} a11y={`${m} milliliters per sip`} on={gymSip(w) === m} onPress={() => change((x) => ({ ...x, gymSipMl: m }))} />
+            ))}
+          </View>
+          <T size={14} tint={color.text2}>
+            Milliliters for each sip between sets. The workout screen uses this, not the bottle size above.
           </T>
         </View>
 

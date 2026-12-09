@@ -12,9 +12,9 @@ import { ymd } from './progressCore';
 import { color, font } from './theme';
 import { adjustTimer, isTimed, mmss, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
-import { Button, Card, LinkButton, T, topInset, useNow } from './ui';
+import { Button, Card, Chip, LinkButton, T, topInset, useNow } from './ui';
 import { FillBar } from './viz';
-import { goalOf, mlText, nextSipAt, sessionMl, totalOf, workoutNudge } from './waterCore';
+import { goalOf, GYM_SIPS, gymSip, mlText, nextSipAt, sessionMl, totalOf, workoutNudge } from './waterCore';
 import { cancelSipNudge, scheduleSipNudge } from './workoutNotify';
 import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
@@ -70,7 +70,7 @@ function WaterStrip({ water, now }: { water: WaterApi; now: number }) {
   const last = w.drinks.length ? w.drinks[w.drinks.length - 1].t : 0;
   const ago = last ? Math.floor((now - last) / 60_000) : null;
   const dry = ago == null || ago >= 20;
-  const sip = w.sizeMl || 250;
+  const sip = gymSip(w);
   return (
     <Card pad={14} bg="#26262B" style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -78,8 +78,14 @@ function WaterStrip({ water, now }: { water: WaterApi; now: number }) {
         <T size={14} weight="bold" tint={total >= goal ? color.ok : color.yellow}>{`${mlText(total)} of ${mlText(goal)}`}</T>
       </View>
       <T size={13} tint={dry ? color.yellow : color.text2}>
-        {ago == null ? 'No drink yet today. Take a few sips between sets.' : ago >= 20 ? `It has been ${ago} min since your last drink. Have some now.` : `Last drink ${ago} min ago.`}
+        {ago == null ? 'No drink yet today. Take a sip between sets.' : ago >= 20 ? `It has been ${ago} min since your last drink. Have some now.` : `Last drink ${ago} min ago.`}
       </T>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+        <T size={13} tint={color.text2}>One sip</T>
+        {GYM_SIPS.map((m) => (
+          <Chip key={m} label={String(m)} a11y={`${m} milliliters per sip`} on={sip === m} onPress={() => water.change((x) => ({ ...x, gymSipMl: m }))} />
+        ))}
+      </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1 }}><Button label={`+${sip} ml`} height={48} bg={color.surface} fg={color.yellow} onPress={() => water.drink(sip)} /></View>
         <View style={{ flex: 1 }}><Button label="+500 ml" height={48} bg={color.surface} fg={color.yellow} onPress={() => water.drink(500)} /></View>
@@ -169,7 +175,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
   const nextSip = water && barOn && water.w.workoutNudge ? nextSipAt(water.w, s.startedAt as number) : null;
   useEffect(() => {
     if (nextSip == null) return;
-    if (nextSip > Date.now()) scheduleSipNudge(nextSip).catch(() => {});
+    if (nextSip > Date.now()) scheduleSipNudge(nextSip, water ? gymSip(water.w) : 0).catch(() => {});
     return () => { cancelSipNudge().catch(() => {}); };
   }, [nextSip]);
   useEffect(() => {
@@ -573,7 +579,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
       {barOn && dock ? (
         <Dock timer={timer} now={now} label={dock.label} big={dock.big} button={dock.button} next={overRest ? timer?.next : undefined} onEdit={dock.onEdit} onMain={mainAction}
           onAdjust={adjust} onSkip={stopTimer} onRestSheet={() => focus >= 0 && setSheet({ k: 'rest', i: focus })}
-          sip={nudge && water ? { text: `${nudge.ago} min since a drink`, label: `+${water.w.sizeMl >= 400 ? 250 : water.w.sizeMl || 250} ml`, onDrink: () => water.drink(water.w.sizeMl >= 400 ? 250 : water.w.sizeMl || 250) } : null} />
+          sip={nudge && water ? { text: `${nudge.ago} min since a drink`, label: `+${gymSip(water.w)} ml`, onDrink: () => water.drink(gymSip(water.w)) } : null} />
       ) : null}
       {renderSheets()}
     </View>

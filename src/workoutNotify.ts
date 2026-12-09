@@ -36,10 +36,10 @@ export async function notifyCheckedIn(gymName?: string): Promise<void> {
 
 const SIP = 'workout-sip';
 /** A nudge if you have not had a drink by then. Re-armed after every drink, so it never stacks up. */
-export async function scheduleSipNudge(at: number): Promise<void> {
+export async function scheduleSipNudge(at: number, ml = 0): Promise<void> {
   await channel();
   await notifee.createTriggerNotification(
-    { id: SIP, title: 'Time for a sip', body: 'You have not logged water for a while. A few sips between sets.', data: { route: 'workout' }, android: { channelId: CHANNEL, pressAction: { id: 'default' } } },
+    { id: SIP, title: 'Time for a sip', body: ml ? `Have a sip, about ${ml} ml, between sets.` : 'You have not logged water for a while. A few sips between sets.', data: { route: 'workout' }, android: { channelId: CHANNEL, pressAction: { id: 'default' } } },
     { type: TriggerType.TIMESTAMP, timestamp: at, alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE } },
   );
 }
