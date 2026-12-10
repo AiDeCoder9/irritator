@@ -967,6 +967,154 @@ const goodMorning = () => {
     j => { const c = j.torsoPoint(BAR_ON_BACK.along, BAR_ON_BACK.fwd); const b = barbell(c, U, 0.85); return { back: b.back, beforeNearArm: b.front }; });
 };
 
+// ---------------------------------------------------------------- v4 additions, batch 2
+const machineShoulderPress = () => {
+  const seat = 2.0, root = w(-1.4, seat + 0.55), t = -6;
+  const leg: LegSpec = { ankle: ankleFlat(0.8), foot: 90 };
+  const hand = { x: root.x + 1.1 * U, y: root.y - 3.35 * U };
+  return X('machine-shoulder-press', 'Machine shoulder press', ['frontDelt', 'sideDelt'], ['triceps', 'traps'],
+    make({ root, torso: t, arm: { abs: [38, 176], reach: 0.8 }, leg }), make({ root, torso: t, arm: { abs: [176, 178] }, leg }),
+    j => ({
+      back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.4 * U, 0.34 * U, 0, U), ...pad(torsoAt(root, t, 1.4, -1.05), 3.4 * U, 0.36 * U, vang(torsoAxes(t, F).up), U), ...post(root.x - 1.0 * U, FLOOR - 8.0 * U, FLOOR, U)],
+      beforeNearArm: [...strut({ x: root.x - 1.0 * U, y: FLOOR - 7.4 * U }, j.R.grip, U, 0.2), ...barEnd(j.R.grip, U)],
+    }));
+};
+const cableLateral = () => {
+  const tx = CX + 4.2 * U, pul = { x: tx - 0.55 * U, y: FLOOR - 1.0 * U };
+  const mk = (arm: ArmSpec, t = 0) => stand({ ax: -0.2, t, arm });
+  return X('cable-lateral-raise', 'Cable lateral raise', ['sideDelt'], ['frontDelt', 'traps'], mk({ abs: [0, 4] }), mk({ abs: [86, 92], reach: 0.32, fore: 0.32 }, 2),
+    j => ({ back: tower(tx, FLOOR - 6.0 * U, FLOOR, U), beforeNearArm: [...cable(pul, j.R.grip, U).slice(0, 3), ...barEnd(j.R.grip, U)] }));
+};
+const backpackPress = () => X('backpack-shoulder-press', 'Backpack shoulder press', ['frontDelt', 'sideDelt'], ['triceps', 'traps'],
+  stand({ arm: { abs: [0, 178], reach: 0.24 } }), stand({ arm: { abs: [178, 178] } }), j => ({ beforeNearArm: backpack(j.R.grip, U) }));
+const elevatedPike = () => {
+  const W = w(1.6, 0.13), anchor = anc(W, 'wristR'), h = 1.6;
+  const a = 55, t0 = 125, up = torsoAxes(t0, F).up;
+  const S0 = { x: W.x - up.x * 2.4 * U, y: W.y - up.y * 2.4 * U };
+  const r0 = rootFromS(S0, t0);
+  const ankle = { x: 0, y: FLOOR - (h + 0.62) * U };
+  ankle.x = r0.x - Math.sqrt((legLen * 0.998) ** 2 - (ankle.y - r0.y) ** 2);
+  const mk = (t: number, S: Vec, reach = 1) => make({ root: rootFromS(S, t), torso: t, neck: 6, arm: { target: W, bend: -1, flat: 90, reach }, leg: { ankle, foot: a }, anchor });
+  return X('elevated-pike-push-up', 'Elevated pike push-up', ['frontDelt', 'triceps'], ['sideDelt', 'traps', 'chest'],
+    mk(t0, S0), mk(140, { x: W.x - 0.5 * U, y: FLOOR - 1.9 * U }, 0.85),
+    still([...mat(CX - 0.4 * U, CX + 3.4 * U, FLOOR, U), ...box(ankle.x - 1.2 * U, ankle.x + 0.9 * U, FLOOR - h * U, FLOOR, U)]));
+};
+const reversePecDeck = () => {
+  const seat = 2.0, root = w(-1.8, seat + 0.55), t = 8;
+  const leg: LegSpec = { ankle: ankleFlat(0.2), foot: 90 };
+  const chest = torsoAt(root, t, 1.6, 1.0);
+  const arm = (u: number): ArmSpec => ({ abs: [u, u] });
+  return X('reverse-pec-deck', 'Reverse pec deck', ['rearDelt'], ['traps', 'lats'], make({ root, torso: t, neck: -4, arm: arm(90), leg }), make({ root, torso: t, neck: -4, arm: arm(38), leg }),
+    j => ({
+      back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.4 * U, 0.34 * U, 0, U), ...pad(chest, 3.6 * U, 0.4 * U, vang(torsoAxes(t, F).up), U), ...post(chest.x + 0.3 * U, FLOOR - 7.4 * U, FLOOR, U)],
+      beforeNearArm: [...strut({ x: chest.x + 0.3 * U, y: j.R.grip.y }, j.R.grip, U, 0.2), ...barEnd(j.R.grip, U)],
+    }));
+};
+const cableReverseFly = () => {
+  const tx = CX + 4.6 * U, pul = { x: tx - 0.55 * U, y: FLOOR - 6.2 * U };
+  const mk = (a: number, r = 1) => stand({ ax: -0.3, t: 14, neck: -8, arm: { abs: [a, a], reach: r } });
+  return X('cable-reverse-fly', 'Cable reverse fly', ['rearDelt'], ['traps', 'lats'], mk(96), mk(52, 0.45),
+    j => ({ back: tower(tx, FLOOR - 9.0 * U, FLOOR, U), beforeNearArm: [...cable(pul, j.R.grip, U).slice(0, 3), ...barEnd(j.R.grip, U)] }));
+};
+const rearDeltRow = () => {
+  const o = { t: 62, hipH: 3.5, back: 1.2 };
+  return X('rear-delt-row', 'Rear delt row, elbows out', ['rearDelt'], ['traps', 'lats', 'biceps'],
+    hinge({ ...o, arm: { abs: [4, 4] } }), hinge({ ...o, arm: { abs: [108, 8], reach: 0.9 } }), dbs(0.32));
+};
+const towelPullApart = () => X('towel-pull-apart', 'Towel pull-apart', ['rearDelt'], ['traps'],
+  stand({ arm: { abs: [88, 90], reach: 1 } }), stand({ arm: { abs: [88, 90], reach: 0.3, fore: 0.3 } }), j => ({ beforeNearArm: towelRoll(j.R.grip, U) }));
+const towelIsoCurl = () => X('towel-isometric-curl', 'Towel isometric curl', ['biceps'], ['forearm'],
+  stand({ arm: { abs: [4, 100] }, armL: { abs: [4, 100] } }), stand({ arm: { abs: [8, 108] }, armL: { abs: [8, 108] } }), j => ({ beforeNearArm: towelRoll(j.R.grip, U) }));
+const overheadCable = () => {
+  const tx = CX - 4.2 * U, pul = { x: tx + 0.55 * U, y: FLOOR - 1.4 * U };
+  const mk = (el: number) => stand({ ax: 0.2, t: 8, neck: -4, arm: { abs: [176, el] } });
+  return X('overhead-cable-extension', 'Overhead cable extension', ['triceps'], ['frontDelt', 'abs'], mk(345), mk(178),
+    j => ({ back: tower(tx, FLOOR - 6.0 * U, FLOOR, U), beforeNearArm: cable(pul, j.R.grip, U, true) }));
+};
+const dbCalf = () => X('db-calf-raise', 'Dumbbell calf raise', ['calves'], [], ...(() => { const c = calfRaise(); return [c.start, c.end] as const; })(), dbSide());
+const stepCalf = () => {
+  const h = 0.8, toe = w(0.2, h + 0.04);
+  const mk = (a: number) => stand({ ankle: ankleFromToe(toe, a), foot: a, dx: -0.05, arm: { abs: [2, 4] } });
+  return X('step-calf-raise', 'Calf raise on a step', ['calves'], [], mk(112), mk(58), still(box(toe.x - 0.55 * U, toe.x + 1.6 * U, FLOOR - h * U, FLOOR, U)));
+};
+const legPressCalf = () => {
+  const root = w(-1.6, 1.75), t = -55, la = 125;
+  const p = (fa: number) => make({ root, torso: t, neck: -20, arm: { abs: [25, 40] }, leg: { ankle: at(root, 3.9, la), foot: fa } });
+  const up = torsoAxes(t, F).up;
+  return X('leg-press-calf-raise', 'Leg press calf raise', ['calves'], [], p(190), p(236), j => ({
+    back: [...strut(at(root, 0.6, la + 30), at(root, 5.6, la - 4), U, 0.3), ...strut(at(root, 1.0, 0), at(root, 0.4, 160), U), ...strut(at(root, 4.5, la - 6), { x: at(root, 4.5, la - 6).x, y: FLOOR }, U),
+      ...pad(torsoAt(root, t, 1.3, -1.0), 3.8 * U, 0.4 * U, vang(up), U), ...pad(torsoAt(root, t, -0.15, -1.0), 1.6 * U, 0.4 * U, vang(up) + 90, U), ...post(root.x + 0.2 * U, root.y + 0.9 * U, FLOOR, U)],
+    front: pad(at(at(j.R.ankle, 0.42, la), 0.3, 215), 2.0 * U, 0.3 * U, rot(215), U),
+  }));
+};
+const barbellShrug = () => X('barbell-shrug', 'Barbell shrug', ['traps'], ['forearm'], stand({ arm: { abs: [1, 2] } }), stand({ arm: { abs: [1, 2] }, shrug: 0.4 }), bar(0.8));
+const twoArmRow = () => { const b = row(); return X('two-arm-db-row', 'Two-arm dumbbell row', ['lats', 'traps', 'rearDelt'], ['biceps', 'lowerBack', 'forearm'], b.start, b.end, dbSide()); };
+const proneW = () => {
+  const root = w(-1.6, PRN);
+  return X('prone-w-raise', 'Prone W raise', ['rearDelt', 'traps'], ['lowerBack'],
+    make({ root, torso: 90, neck: 0, arm: { abs: [100, 60], reach: 0.5 }, leg: proneLegs }),
+    make({ root, torso: 86, neck: -6, arm: { abs: [158, 100], reach: 0.5 }, leg: proneLegs }), still(mat(CX - 6.0 * U, CX + 3.6 * U, FLOOR, U)));
+};
+const backpackHammer = () => { const c = curlPoses(); return X('backpack-hammer-curl', 'Backpack hammer curl', ['biceps', 'forearm'], ['frontDelt'], c.s, c.e, j => ({ beforeNearArm: backpack(j.R.grip, U) })); };
+const backpackWrist = () => {
+  const root = w(-1.6, 1.9 + 0.55), t = 30;
+  const leg: LegSpec = { ankle: ankleFlat(0.5), foot: 90 };
+  const Wr = { x: root.x + 2.1 * U, y: root.y - 0.55 * U };
+  return X('backpack-wrist-curl', 'Backpack wrist curl', ['forearm'], [],
+    make({ root, torso: t, neck: 20, arm: { target: Wr, bend: -1, fist: 35 }, leg }), make({ root, torso: t, neck: 20, arm: { target: Wr, bend: -1, fist: 150 }, leg }),
+    join(still(flatBench(root.x - 2.8 * U, root.x + 0.8 * U, FLOOR - 1.9 * U, FLOOR, U)), j => ({ beforeNearArm: backpack(j.R.grip, U) })));
+};
+const reverseLunge = () => {
+  const l = lunge(), front = ankleFlat(1.6);
+  const s = stand({ ankle: front, dx: -0.05, t: 2, arm: { angles: [2, 4, 0] } });
+  return X('reverse-lunge', 'Reverse lunge', ['quads', 'glutes'], ['hamstrings', 'calves'], s, l.end, l.attach);
+};
+const sumoSquat = () => squatPair({ id: 'sumo-squat', name: 'Sumo squat', prim: ['quads', 'glutes'], sec: ['hamstrings', 'abs'], hipH: 1.75, back: 0.95, t: 12, arm0: { abs: [4, 6] }, arm1: { abs: [3, 5] }, att: dbs(0.36) });
+const slideCurl = () => {
+  const S = w(-2.4, SUP), t = -116;
+  const mk = (ax: number) => make({ root: rootFromS(S, t), torso: t, neck: 12, arm: { abs: [80, 86], flat: true }, armL: { abs: [80, 86], flat: true }, leg: { ankle: ankleFlat(ax), foot: 90 }, legL: { ankle: ankleFlat(ax), foot: 90 } });
+  return X('slider-hamstring-curl', 'Slider or towel hamstring curl', ['hamstrings'], ['glutes', 'calves'], mk(3.7), mk(1.5), still(mat(CX - 5.8 * U, CX + 4.8 * U, FLOOR, U)));
+};
+const machineRow = () => {
+  const seat = 2.0, root = w(-1.6, seat + 0.55), t = 6;
+  const leg: LegSpec = { ankle: ankleFlat(0.9), foot: 90 };
+  const chest = torsoAt(root, t, 1.6, 1.0);
+  return X('machine-row', 'Machine row', ['lats', 'traps', 'rearDelt'], ['biceps', 'lowerBack', 'forearm'],
+    make({ root, torso: t, neck: -4, arm: { abs: [88, 88] }, leg }), make({ root, torso: t - 4, neck: -4, arm: { target: torsoAt(root, t - 4, 1.2, 0.95), bend: -1 }, leg }),
+    j => ({
+      back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.4 * U, 0.34 * U, 0, U), ...pad(chest, 3.4 * U, 0.4 * U, vang(torsoAxes(t, F).up), U), ...post(chest.x + 0.3 * U, FLOOR - 7.4 * U, FLOOR, U)],
+      beforeNearArm: [...strut({ x: chest.x + 0.9 * U, y: j.R.grip.y }, j.R.grip, U, 0.2), ...barEnd(j.R.grip, U)],
+    }));
+};
+
+const invertedRow = () => {
+  const ankle = w(3.3, LEN.ankleH), G = w(-0.6, 3.5);
+  const Lg = legLen * 0.998;
+  const build = (t: number) => {
+    const a = -t, d = dir(a, F);
+    const root = { x: ankle.x - d.x * Lg, y: ankle.y - d.y * Lg };
+    return make({ root, torso: t, neck: 6, arm: { target: G, bend: -1 }, leg: { abs: [a, a, a + 100] }, anchor: anc(ankle) });
+  };
+  const sh = (t: number) => { const j = solveFigure({ ...build(t), anchor: undefined }, U); return Math.hypot(j.R.grip.x - G.x, j.R.grip.y - G.y); };
+  const hang = solve((t) => Math.hypot(rootFromS({ x: 0, y: 0 }, t).x * 0 + 1, 1) * 0 + (() => { const r = build(t); const j = solveFigure({ ...r, anchor: undefined }, U); const S = addv(j.hip, shoulderOff(t)); return Math.hypot(S.x - G.x, S.y - G.y) - ARM * 0.985 * U; })(), -88, -30);
+  const pull = solve((t) => { const r = build(t); const j = solveFigure({ ...r, anchor: undefined }, U); const S = addv(j.hip, shoulderOff(t)); return Math.hypot(S.x - G.x, S.y - G.y) - 1.25 * U; }, -88, -30);
+  void sh;
+  return X('inverted-row', 'Inverted row under a table', ['lats', 'traps', 'rearDelt'], ['biceps', 'abs', 'forearm'], build(hang), build(pull),
+    still([...table(G.x - 4.2 * U, G.x + 0.5 * U, G.y - 0.35 * U, FLOOR, U)]));
+};
+const towelRowDoor = () => {
+  const ankle = ankleFlat(0.2), Lg = legLen * 0.995;
+  const body = (phi: number, G: Vec) => {
+    const root = { x: ankle.x - Math.sin(phi * Math.PI / 180) * Lg, y: ankle.y - Math.cos(phi * Math.PI / 180) * Lg };
+    return make({ root, torso: -phi, neck: 4, arm: { target: G, bend: -1 }, leg: { ankle, foot: 90 }, anchor: anc(ankle) });
+  };
+  const probe = body(30, { x: 0, y: 0 });
+  const S0 = addv(solveFigure({ ...probe, anchor: undefined }, U).hip, shoulderOff(-30));
+  const G = { x: S0.x + ARM * 0.985 * U, y: S0.y };
+  return X('towel-row-door', 'Towel row on a door frame', ['lats', 'traps', 'rearDelt'], ['biceps', 'forearm'], body(30, G), body(8, G),
+    j => ({ back: post(G.x + 0.35 * U, FLOOR - 9.5 * U, FLOOR, U, 0.5), beforeNearArm: strut(j.R.grip, { x: G.x + 0.35 * U, y: G.y }, U, 0.12) }));
+};
+
 const LIBRARY = (): Exercise[] => [
   machinePress(), inclinePress(), floorPress(), fly(), pushHandles(), inclinePush(), declinePush(), closePush(), tablePress(), highPlank(),
   seatedRow(), latPulldown(), oneArmRow(), chestRow(), backpackRow(), proneY(), proneT(),
@@ -977,6 +1125,8 @@ const LIBRARY = (): Exercise[] => [
   deadBug(), crunch(), revCrunch(), cableCrunch(), bicycle(), hollow(), abWheelEx(), sidePlank(), russian(), woodchop(), superman(), backExt(), shrug(), bagShrug(),
   dbBench(), skullCrusher(), pullover(), seatedLegCurl(), inclineCurl(), preacher(),
   pecDeck(), concentration(), straightArmPulldown(), singleLegRdl(), goodMorning(),
+  machineShoulderPress(), cableLateral(), backpackPress(), elevatedPike(), reversePecDeck(), cableReverseFly(), rearDeltRow(), towelPullApart(), towelIsoCurl(), overheadCable(),
+  dbCalf(), stepCalf(), legPressCalf(), barbellShrug(), twoArmRow(), proneW(), backpackHammer(), backpackWrist(), reverseLunge(), sumoSquat(), slideCurl(), machineRow(), invertedRow(), towelRowDoor(),
 ];
 
 /** Pose at progress t (0..1, already eased) through start -> [mid] -> end. */
