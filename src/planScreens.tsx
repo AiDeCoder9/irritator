@@ -9,6 +9,8 @@ import { Button, Chip, T, topInset } from './ui';
 import { Pill, Sheet } from './workoutParts';
 import { DAY_NAMES } from './phase';
 import { targetFor, weeklySets } from './setBudget';
+import { planAnswersFor } from './targetCore';
+import { TargetCard, TargetScreen } from './targetScreens';
 
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -315,13 +317,14 @@ const TROUBLES: { id: Trouble; label: string }[] = [
 
 type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise }: { api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null }: { weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [target, setTarget] = useState<number>(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
+  const [showTarget, setShowTarget] = useState(false);
   useEffect(() => {
     if (page == null) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (setPage(null), true));
@@ -437,6 +440,27 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
     </>
   );
 
+  if (showTarget) {
+    const blockedPace = input.minor || input.hideWeight;
+    return (
+      <TargetScreen
+        current={input.target ?? null}
+        weightKg={weightKg}
+        sex={sex}
+        level={input.experience}
+        blocked={blockedPace}
+        onBack={() => setShowTarget(false)}
+        onClear={() => { commit({ ...input, target: null }, tune); setShowTarget(false); setMsg('Target removed. Your plan stays as it is.'); }}
+        onSave={(t, c) => {
+          const a = planAnswersFor(c);
+          commit({ ...input, target: t, goal: a.goal, style: a.style, priority: a.priority }, tune);
+          setShowTarget(false);
+          setMsg(`Target saved: ${c.name}. The plan now follows it.`);
+        }}
+      />
+    );
+  }
+
   // Day page
   if (page != null) {
     const day = plan.days[page];
@@ -484,6 +508,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <TopBar onBack={onBack} title="Training plan" action={{ label: 'Adjust', onPress: () => setSheet('adjust') }} />
       <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 32, gap: 14 }}>
+        {!input.heart ? <TargetCard target={input.target ?? null} weightKg={weightKg} sex={sex} blocked={input.minor || input.hideWeight} level={input.experience} pushOn={!!input.push} onPress={() => setShowTarget(true)} /> : null}
         {block ? (
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

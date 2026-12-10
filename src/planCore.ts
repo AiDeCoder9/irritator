@@ -2,6 +2,7 @@
 import type { Kind } from './kinds';
 import { blockOf, bumpSets, currentCtx, deloadDose, setRange, setsIn, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
 import { targetFor, weeklySets } from './setBudget';
+import type { Target } from './targetCore';
 
 export type Style = 'strength' | 'size' | 'fitness';
 
@@ -46,6 +47,8 @@ export type PlanInput = {
   priority?: Group[];
   /** Push harder: more sets inside the same days, to meet a faster date. Never an extra day or exercise. */
   push?: boolean;
+  /** The physique card, size and date. The plan answers it sets (goal, style, priority) are stored as usual. */
+  target?: Target | null;
 };
 
 export type Line = { name: string; dose: string };
