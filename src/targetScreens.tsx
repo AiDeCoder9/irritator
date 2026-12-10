@@ -25,6 +25,23 @@ function Figure({ card, on, size = 30 }: { card: Card; on: boolean; size?: numbe
   );
 }
 
+/** The six look cards of one set, two to a row. Used on the Target screen and in setup. */
+export function LookGrid({ cards, id, onPick }: { cards: Card[]; id: string | null; onPick: (c: Card) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {cards.map((c) => {
+        const on = c.id === id;
+        return (
+          <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${c.name}. ${c.sub}`} onPress={() => onPick(c)} style={({ pressed }) => ({ width: '48.6%', minHeight: 72, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? '#26220A' : color.surface, borderWidth: 1.5, borderColor: on ? color.yellow : color.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Figure card={c} on={on} />
+            <T size={13} weight="bold" style={{ flex: 1 }}>{c.name}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Pace bar: what the date needs, against the most that is sensible. The white mark is a normal pace. */
 function PaceBar({ v }: { v: Verdict }) {
   const { needed, typical, best } = v.feas;
@@ -124,17 +141,7 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
             ))}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {cards.map((c) => {
-            const on = c.id === picked.id;
-            return (
-              <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${c.name}. ${c.sub}`} onPress={() => pick(c)} style={({ pressed }) => ({ width: '48.6%', minHeight: 72, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? '#26220A' : color.surface, borderWidth: 1.5, borderColor: on ? color.yellow : color.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                <Figure card={c} on={on} />
-                <T size={13} weight="bold" style={{ flex: 1 }}>{c.name}</T>
-              </Pressable>
-            );
-          })}
-        </View>
+        <LookGrid cards={cards} id={picked.id} onPick={pick} />
         <T size={13} tint={color.text2}>{picked.hint}</T>
         {sized ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.surface, borderRadius: 16, paddingHorizontal: 16, minHeight: 64 }}>

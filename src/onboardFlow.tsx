@@ -16,6 +16,7 @@ import {
   daysNote,
   type Doing,
   makeOnboardPlan,
+  safeCard,
   MINUTE_CHOICES,
   minuteLabel,
   nextStep,
@@ -29,6 +30,8 @@ import { time12 } from './phase';
 import type { PlanApi } from './planScreens';
 import { EXPERIENCE_LABEL, type Experience, noTune } from './plan';
 import type { State } from './store';
+import { cardsFor, cardById } from './targetCore';
+import { LookGrid } from './targetScreens';
 import { color, font } from './theme';
 import { useTimePicker } from './timePicker';
 import { FadeIn, T, topInset } from './ui';
@@ -154,9 +157,12 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
   const [a, setA] = useState<Answers>({
     ...answerDefaults,
     goal: tg.goal,
+    sex: tg.sex,
+    card: null,
     age: tg.age ?? 27,
     trainDays: s.days.every(Boolean) ? answerDefaults.trainDays : WEEK.filter((d) => s.days[d.n]).map((d) => d.n),
   });
+  const [lookSet, setLookSet] = useState<'m' | 'w'>(tg.sex === 'female' ? 'w' : 'm');
   const [kg, setKg] = useState(water.w.weightKg ?? 72);
   const [cm, setCm] = useState(tg.heightCm ?? 174);
   const [age, setAge] = useState(tg.age ?? 27);
@@ -202,12 +208,12 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
       if (doing === 'run') onChange({ kinds: s.kinds.map(() => 'run') as State['kinds'] });
     }
     if (from === STEP.goal) {
-      food.change((x) => ({ ...x, targets: { ...x.targets, goal: a.goal, age, heightCm: cm } }));
+      food.change((x) => ({ ...x, targets: { ...x.targets, goal: safeCard(answers)?.goal ?? a.goal, sex: a.sex ?? null, age, heightCm: cm } }));
       water.change((x) => setWeight(x, kg));
     }
     if (from === STEP.health) {
       const ed = health.includes('ed');
-      food.change((x) => ({ ...x, fast: ed ? { ...x.fast, enabled: false } : x.fast, targets: { ...x.targets, health, healthAsked: true, goalKg: ed ? null : x.targets.goalKg } }));
+      food.change((x) => ({ ...x, fast: ed ? { ...x.fast, enabled: false } : x.fast, targets: { ...x.targets, health, healthAsked: true, goalKg: ed ? null : x.targets.goalKg, goal: ed && x.targets.goal === 'lose' ? 'maintain' : x.targets.goal } }));
     }
     if (from === STEP.days) makePlanNow();
   };
@@ -320,17 +326,28 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
 
             {step === STEP.goal ? (
               <>
-                <Head title="What is your goal?" sub="This sets your calories, protein and training plan." />
-                <View style={{ gap: 10 }}>
-                  {([['lose', 'Lose fat', 'Steady loss, never crash', 'down'], ['maintain', 'Stay the same', 'Keep what you have', 'same'], ['build', 'Build muscle', 'Eat a little more', 'up']] as [Goal, string, string, string][]).map(([id, l, sub, ic]) => (
-                    <Choice key={id} label={l} sub={sub} icon={ic} on={a.goal === id} onPress={() => set({ goal: id })} />
+                <Head title="What look do you want?" sub="Pick the closest. This sets your calories, protein and training plan." />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([['m', 'Men'], ['w', 'Women']] as const).map(([k, l]) => (
+                    <Pill key={k} label={l} grow on={lookSet === k} onPress={() => setLookSet(k)} />
                   ))}
                 </View>
+                <LookGrid cards={cardsFor(lookSet).filter((c) => !(c.direction === 'loss' && age < 18))} id={a.card ?? null} onPick={(c) => set({ card: c.id, goal: c.goal })} />
+                {a.card ? <T size={13} tint={color.text2}>{cardById(a.card)?.hint ?? ''}</T> : <T size={13} tint={color.text2}>You can skip this. We will build a balanced plan. Set a target later on the Training plan screen.</T>}
                 <Label>About you</Label>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Counter label="Weight" value={`${kg} kg`} onLess={() => setKg(clampStep(kg, 30, 250, -1))} onMore={() => setKg(clampStep(kg, 30, 250, 1))} />
                   <Counter label="Height" value={`${cm} cm`} onLess={() => setCm(clampStep(cm, 120, 230, -1))} onMore={() => setCm(clampStep(cm, 120, 230, 1))} />
                   <Counter label="Age" value={`${age} yrs`} onLess={() => setAge(clampStep(age, 13, 90, -1))} onMore={() => setAge(clampStep(age, 13, 90, 1))} />
+                </View>
+                <View style={{ gap: 8 }}>
+                  <T size={13} weight="semibold" tint={color.text2}>Sex, optional</T>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {([['male', 'Male'], ['female', 'Female'], [null, 'Prefer not to say']] as const).map(([k, l]) => (
+                      <Pill key={l} label={l} grow on={(a.sex ?? null) === k} onPress={() => { set({ sex: k }); if (k) setLookSet(k === 'male' ? 'm' : 'w'); }} />
+                    ))}
+                  </View>
+                  <T size={13} tint={color.text2}>Used only so calorie and pace estimates fit you. Skip it and we use the middle of both. Stays on this phone.</T>
                 </View>
                 <T size={13} tint={color.text2}>This is your starting point for Daily targets. You can change it any time in Goals.</T>
               </>

@@ -1,6 +1,7 @@
 /** Pure logic for the first-run setup. No storage and no React. */
 import { defaultInput, type Experience, makePlan, type Plan, type PlanInput, scheduleOf } from './planCore';
-import type { Goal } from './foodCore';
+import type { Goal, Sex } from './foodCore';
+import { type Card, cardById } from './targetCore';
 import type { Kind } from './kinds';
 
 export type Doing = 'gym' | 'run' | 'both';
@@ -27,16 +28,30 @@ export type Answers = {
   experience: Experience;
   heart: boolean;
   hideWeight: boolean;
+  /** Optional: picks the look cards and the estimates. Null means not said. */
+  sex?: Sex | null;
+  /** The look card picked in setup, or null for none. */
+  card?: string | null;
 };
 
 export const answerDefaults: Answers = { doing: 'gym', goal: 'maintain', age: null, trainDays: [1, 3, 5], minutes: 45, experience: 'new', heart: false, hideWeight: false };
 
+/** The picked card, unless this person should not see it: a fat-loss card under 18 or with the eating-disorder answer. */
+export function safeCard(a: Answers): Card | null {
+  const c = cardById(a.card);
+  if (!c) return null;
+  if (c.direction === 'loss' && ((a.age != null && a.age < 18) || a.hideWeight)) return null;
+  return c;
+}
+
 export function planInputFor(a: Answers): PlanInput {
+  const card = safeCard(a);
   // Run-only: every training day is a run. Gym and both: let the plan choose, and "both" keeps whatever runs the goal calls for.
   const overrides: PlanInput['overrides'] = a.doing === 'run' ? Object.fromEntries(a.trainDays.map((d) => [d, 'run' as const])) : {};
   return {
     ...defaultInput,
-    goal: a.goal,
+    goal: card ? card.goal : a.goal,
+    ...(card ? { style: card.style, priority: card.priority.slice(0, 2), target: { card: card.id, sizeKg: card.unit === 'none' ? null : card.defaultKg, date: null, startedAt: Date.now() } } : {}),
     experience: a.experience,
     trainDays: a.trainDays,
     minutes: a.minutes,
