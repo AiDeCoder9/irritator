@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { Sex } from './feasibility';
 import { type Card, cardById, cardsFor, DATE_CHOICES, dateAfter, daysUntil, silhouette, type Target, verdictFor, type Verdict } from './targetCore';
 import { color, font } from './theme';
-import { Button, Chip, T, topInset } from './ui';
+import { Button, T, topInset } from './ui';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const niceDate = (ymd: string) => { const [, m, d] = ymd.split('-').map(Number); return `${d} ${MON[m - 1]}`; };
@@ -39,6 +39,15 @@ export function LookGrid({ cards, id, onPick }: { cards: Card[]; id: string | nu
         );
       })}
     </View>
+  );
+}
+
+/** A date choice that keeps its full label and wraps to the next line instead of squeezing. */
+function DateChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, justifyContent: 'center', backgroundColor: on ? color.yellow : color.surface2, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <T size={15} weight="semibold" tint={on ? color.ink : color.text}>{label}</T>
+    </Pressable>
   );
 }
 
@@ -130,7 +139,7 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
         <T size={20} weight="bold" style={{ fontFamily: font.display, flex: 1 }}>Target</T>
         {current ? <Pressable accessibilityRole="button" accessibilityLabel="Remove target" onPress={onClear} style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}><T size={14} weight="semibold" tint={color.text2}>Remove</T></Pressable> : null}
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T size={14} weight="bold">Your look</T>
           <View style={{ flexDirection: 'row', gap: 4, backgroundColor: color.surface, borderRadius: 20, padding: 3 }}>
@@ -162,8 +171,8 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
           <View style={{ gap: 8 }}>
             <T size={14} weight="bold">By when?</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {keep ? <Chip label={`Keep ${niceDate(keep)}`} on={when === 'keep'} onPress={() => setWhen('keep')} /> : null}
-              {DATE_CHOICES.map((o) => <Chip key={o.label} label={o.label} on={when !== 'keep' && when === o.months} onPress={() => setWhen(o.months)} />)}
+              {keep ? <DateChip label={`Keep ${niceDate(keep)}`} on={when === 'keep'} onPress={() => setWhen('keep')} /> : null}
+              {DATE_CHOICES.map((o) => <DateChip key={o.label} label={o.label} on={when !== 'keep' && when === o.months} onPress={() => setWhen(o.months)} />)}
             </View>
           </View>
         ) : null}
