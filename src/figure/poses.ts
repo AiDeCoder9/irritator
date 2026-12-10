@@ -868,6 +868,105 @@ const backExt = () => {
 const shrug = () => X('db-shrug', 'Dumbbell shrug', ['traps'], ['forearm'], stand({ arm: { abs: [1, 2] } }), stand({ arm: { abs: [1, 2] }, shrug: 0.4 }), dbSide());
 const bagShrug = () => X('backpack-shrug', 'Backpack shrug', ['traps'], ['forearm'], stand({ arm: { abs: [12, 14] } }), stand({ arm: { abs: [12, 14] }, shrug: 0.4 }), j => ({ beforeNearArm: backpack(j.R.grip, U) }));
 
+
+// ---------------------------------------------------------------- v4 additions (own poses)
+const benchRoot = () => w(1.0, 2.0 + 0.52);
+const flatBenchEq = (root: Vec) => still(flatBench(root.x - 4.1 * U, root.x + 0.9 * U, FLOOR - 2.0 * U, FLOOR, U));
+const benchLegs: LegSpec = { ankle: ankleFlat(3.0), foot: 90 };
+const dbBench = () => {
+  const root = benchRoot(), t = -90, S = addv(root, shoulderOff(t));
+  const chest = addv(root, torsoOff(t, 1.78, 0.6 + 0.17));
+  return X('db-bench-press', 'Dumbbell bench press', ['chest'], ['triceps', 'frontDelt'],
+    make({ root, torso: t, arm: { target: addv(S, { x: 0.15 * U, y: -(ARM - 0.03) * U }), bend: -1 }, leg: benchLegs }),
+    make({ root, torso: t, arm: { target: chest, bend: -1, reach: 0.6 }, leg: benchLegs }),
+    join(flatBenchEq(root), dbs(0.34)));
+};
+const skullCrusher = () => {
+  const root = benchRoot(), t = -90;
+  return X('skull-crusher', 'Skull crusher', ['triceps'], ['frontDelt'],
+    make({ root, torso: t, arm: { abs: [178, 178] }, leg: benchLegs }),
+    make({ root, torso: t, arm: { abs: [172, 262] }, leg: benchLegs }),
+    join(flatBenchEq(root), dbs(0.34)));
+};
+const pullover = () => {
+  const root = benchRoot(), t = -90;
+  return X('db-pullover', 'Dumbbell pullover', ['chest', 'lats'], ['triceps', 'frontDelt'],
+    make({ root, torso: t, arm: { abs: [178, 178] }, leg: benchLegs }),
+    make({ root, torso: t, arm: { abs: [238, 238] }, leg: benchLegs }),
+    join(flatBenchEq(root), dbs(0.4)));
+};
+const seatedLegCurl = () => {
+  const seat = 2.3, root = w(-1.4, seat + 0.55), t = -10;
+  const arm: ArmSpec = { abs: [12, 40] };
+  const s = make({ root, torso: t, arm, leg: { abs: [88, 84, 172] } });
+  const e = make({ root, torso: t, arm, leg: { abs: [88, 6, 92] } });
+  return X('seated-leg-curl', 'Seated leg curl', ['hamstrings'], ['calves'], s, e, j => {
+    const fn = frontN(j.R.aCalf, F);
+    const r = addv(at(j.R.ankle, -0.3, j.R.aCalf), { x: -fn.x * 0.5 * U, y: -fn.y * 0.5 * U });
+    return {
+      back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.6 * U, 0.34 * U, 0, U), ...pad(torsoAt(root, t, 1.3, -1.0), 3.0 * U, 0.36 * U, vang(torsoAxes(t, F).up), U)],
+      front: [...strut(j.R.knee, r, U, 0.18), ...roller(r, U, 0.3)],
+    };
+  });
+};
+const inclineCurl = () => {
+  const ang = 55, t = -(90 - ang), seatX = CX - 0.6 * U, seatY = FLOOR - 2.0 * U;
+  const root = { x: seatX + 0.55 * U, y: seatY - 0.62 * U };
+  const leg: LegSpec = { abs: [88, 6, 92] };
+  return X('incline-db-curl', 'Incline dumbbell curl', ['biceps'], ['forearm'],
+    make({ root, torso: t, arm: { abs: [-8, -8] }, leg }), make({ root, torso: t, arm: { abs: [-14, 140] }, leg }),
+    join(still(inclineBench(seatX, seatY, FLOOR, U, ang, 1)), dbs(0.34)));
+};
+const preacher = () => {
+  const seat = 1.9, root = w(-1.6, seat + 0.55), t = 14;
+  const leg: LegSpec = { abs: [88, 6, 92] };
+  const padA = 52; // slope of the preacher pad, deg from down
+  const arm = (el: number): ArmSpec => ({ abs: [padA, el] });
+  const s = make({ root, torso: t, neck: -6, arm: arm(padA), leg }), e = make({ root, torso: t, neck: -6, arm: arm(168), leg });
+  return X('preacher-curl', 'Preacher curl', ['biceps'], ['forearm'], s, e, j => {
+    const c = at(torsoAt(root, t, 1.6, 0.35), 1.1, padA);
+    return { back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.4 * U, 0.34 * U, 0, U), ...post(c.x + 0.2 * U, c.y + 0.4 * U, FLOOR, U)], beforeNearArm: [...pad(c, 2.6 * U, 0.4 * U, rot(padA) , U), ...dumbbell(j.R.grip, U, 0.34).front] };
+  });
+};
+
+const pecDeck = () => {
+  const seat = 2.0, root = w(-1.4, seat + 0.55), t = -6;
+  const leg: LegSpec = { ankle: ankleFlat(0.8), foot: 90 };
+  const arm = (u: number): ArmSpec => ({ abs: [u, 178] });
+  const att: Att = j => ({
+    back: [...post(root.x - 0.1 * U, FLOOR - seat * U, FLOOR, U), ...pad({ x: root.x + 0.2 * U, y: FLOOR - seat * U + 0.17 * U }, 2.4 * U, 0.34 * U, 0, U), ...pad(torsoAt(root, t, 1.4, -1.05), 3.4 * U, 0.36 * U, vang(torsoAxes(t, F).up), U), ...post(root.x - 1.0 * U, FLOOR - 7.0 * U, FLOOR, U)],
+    beforeNearArm: [...strut(j.R.elbow, { x: root.x - 1.0 * U, y: j.R.elbow.y }, U, 0.2), ...pad(addv(j.R.elbow, { x: 0.05 * U, y: -0.9 * U }), 2.2 * U, 0.32 * U, 90, U)],
+  });
+  return X('pec-deck', 'Pec deck', ['chest'], ['frontDelt'], make({ root, torso: t, arm: arm(52), leg }), make({ root, torso: t, arm: arm(92), leg }), att);
+};
+const concentration = () => {
+  const seat = 1.9, root = w(-0.5, seat + 0.55), t = 48;
+  const leg: LegSpec = { abs: [76, 6, 92] };
+  const mk = (el: number) => make({ root, torso: t, neck: -34, arm: { abs: [4, el] }, leg });
+  return X('concentration-curl', 'Concentration curl', ['biceps'], ['forearm'], mk(4), mk(146),
+    join(still(flatBench(root.x - 1.6 * U, root.x + 1.1 * U, FLOOR - seat * U, FLOOR, U)), dbs(0.34)));
+};
+const straightArmPulldown = () => {
+  const tx = CX + 4.6 * U, pul = { x: tx - 0.55 * U, y: FLOOR - 8.8 * U };
+  const mk = (a: number) => stand({ ax: -0.3, t: 20, neck: -12, arm: { abs: [a, a] } });
+  return X('straight-arm-pulldown', 'Straight-arm pulldown', ['lats'], ['triceps', 'abs'], mk(142), mk(18),
+    j => ({ back: tower(tx, FLOOR - 9.4 * U, FLOOR, U), beforeNearArm: cable(pul, j.R.grip, U) }));
+};
+const singleLegRdl = () => {
+  const ankle = ankleFlat(-0.2), anchor = anc(ankle);
+  const s = stand({ ax: -0.2, arm: { abs: [3, 3] } });
+  const root = { x: ankle.x - 1.0 * U, y: FLOOR - 3.6 * U };
+  const e = make({ root, torso: 80, neck: -26, arm: { abs: [4, 4] }, leg: { ankle, foot: 90 }, legL: { abs: [-84, -84, -40] }, anchor });
+  return X('single-leg-rdl', 'Single-leg Romanian deadlift', ['hamstrings', 'glutes'], ['lowerBack', 'forearm'], s, e, dbs(0.34));
+};
+const goodMorning = () => {
+  const ankle = ankleFlat(-0.3), anchor = anc(ankle);
+  const pose = (t: number, root: Vec) => make({ root, torso: t, neck: -t * 0.3, arm: { target: addv(root, torsoOff(t, BAR_ON_BACK.along, BAR_ON_BACK.fwd)), bend: 1, reach: 0.72 }, leg: { ankle, foot: 90 }, anchor });
+  const r0 = { x: ankle.x - 0.05 * U, y: standY(ankle, -0.05 * U) };
+  return X('good-morning', 'Good morning', ['hamstrings', 'glutes'], ['lowerBack'], pose(3, r0), pose(70, { x: ankle.x - 1.25 * U, y: FLOOR - 3.7 * U }),
+    j => { const c = j.torsoPoint(BAR_ON_BACK.along, BAR_ON_BACK.fwd); const b = barbell(c, U, 0.85); return { back: b.back, beforeNearArm: b.front }; });
+};
+
 const LIBRARY = (): Exercise[] => [
   machinePress(), inclinePress(), floorPress(), fly(), pushHandles(), inclinePush(), declinePush(), closePush(), tablePress(), highPlank(),
   seatedRow(), latPulldown(), oneArmRow(), chestRow(), backpackRow(), proneY(), proneT(),
@@ -876,6 +975,8 @@ const LIBRARY = (): Exercise[] => [
   goblet(), bwSquat(), boxSquat(), sitStand(), wallSit(), legPress(), legExt(), stepUp(), rdl(), dbRdl(), hipHinge(), legCurl(),
   bridge(), dbBridge(), slBridge(), hipThrust(), cableKick(), donkey(), birdDog(), calfRaise(), seatedCalf(), slCalf(),
   deadBug(), crunch(), revCrunch(), cableCrunch(), bicycle(), hollow(), abWheelEx(), sidePlank(), russian(), woodchop(), superman(), backExt(), shrug(), bagShrug(),
+  dbBench(), skullCrusher(), pullover(), seatedLegCurl(), inclineCurl(), preacher(),
+  pecDeck(), concentration(), straightArmPulldown(), singleLegRdl(), goodMorning(),
 ];
 
 /** Pose at progress t (0..1, already eased) through start -> [mid] -> end. */
