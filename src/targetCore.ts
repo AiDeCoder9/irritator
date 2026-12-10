@@ -46,6 +46,8 @@ export type Target = {
   /** Date as YYYY-MM-DD, or null for no deadline. */
   date: string | null;
   startedAt: number;
+  /** When the 4-week check-in was last answered. */
+  checkedAt?: number;
 };
 
 /** Silhouette path on a 60 by 70 canvas: shoulders, waist, hips as half widths. */

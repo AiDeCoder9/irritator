@@ -10,7 +10,8 @@ import { Pill, Sheet } from './workoutParts';
 import { DAY_NAMES } from './phase';
 import { targetFor, weeklySets } from './setBudget';
 import { planAnswersFor } from './targetCore';
-import { TargetCard, TargetScreen } from './targetScreens';
+import { CheckinCard, TargetCard, TargetScreen } from './targetScreens';
+import { checkinDue, checkinFor } from './checkinCore';
 
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -317,7 +318,7 @@ const TROUBLES: { id: Trouble; label: string }[] = [
 
 type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal }: { onGoal?: (g: PlanGoal) => boolean; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [] }: { weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal) => boolean; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -503,6 +504,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
   const block = plan.block;
   const pushStyle: Style = input.style ?? (input.goal === 'build' ? 'size' : 'fitness');
   const canPush = !input.heart && !input.minor && !input.hideWeight && input.experience !== 'new' && pushStyle !== 'fitness' && plan.sessions > 0;
+  const checkin = !input.heart && !input.minor && !input.hideWeight && checkinDue(input.target ?? null, Date.now()) ? checkinFor(input.target!, weightLog, waist, Date.now()) : null;
   const gaps = input.push && canPush ? pushGaps(plan, pushStyle) : [];
   const nextSession = ORDER.map((_, i) => ORDER[(ORDER.indexOf(today) + 1 + i) % 7]).find((d) => plan.days[d].kind !== 'rest');
   return (
@@ -510,6 +512,16 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
       <TopBar onBack={onBack} title="Training plan" action={{ label: 'Adjust', onPress: () => setSheet('adjust') }} />
       <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 32, gap: 14 }}>
         {!input.heart ? <TargetCard target={input.target ?? null} weightKg={weightKg} sex={sex} blocked={input.minor || input.hideWeight} level={input.experience} pushOn={!!input.push} onPress={() => setShowTarget(true)} /> : null}
+        {checkin && input.target ? (
+          <CheckinCard
+            c={checkin}
+            canPush={canPush && !input.push}
+            onMove={() => commit({ ...input, target: { ...input.target!, date: checkin.newDate, checkedAt: Date.now() } }, tune)}
+            onKeep={() => commit({ ...input, target: { ...input.target!, checkedAt: Date.now() } }, tune)}
+            onPush={() => commit({ ...input, push: true, target: { ...input.target!, checkedAt: Date.now() } }, tune)}
+            onChange={() => setShowTarget(true)}
+          />
+        ) : null}
         {block ? (
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

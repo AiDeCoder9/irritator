@@ -3,6 +3,7 @@ import { Animated, BackHandler, Easing, Pressable, ScrollView, View } from 'reac
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Sex } from './feasibility';
+import type { Checkin } from './checkinCore';
 import { type Card, cardById, cardsFor, DATE_CHOICES, dateAfter, daysUntil, silhouette, type Target, verdictFor, type Verdict } from './targetCore';
 import { color, font } from './theme';
 import { Button, T, topInset } from './ui';
@@ -190,6 +191,31 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderColor: color.line }}>
         <Button label="Save target" onPress={() => onSave(draft, picked)} />
+      </View>
+    </View>
+  );
+}
+
+/** 4-week check-in: how the real pace compares with the date, and what to do about it. */
+export function CheckinCard({ c, canPush, onMove, onKeep, onPush, onChange }: { c: Checkin; canPush: boolean; onMove: () => void; onKeep: () => void; onPush: () => void; onChange: () => void }) {
+  const col = c.state === 'behind' ? color.yellow : c.state === 'need-data' ? color.text2 : '#7DDB8A';
+  const btn = (label: string, onPress: () => void, primary = false) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ minHeight: 48, borderRadius: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? color.yellow : '#1F1F23', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <T size={14} weight="bold" tint={primary ? '#14120A' : color.text}>{label}</T>
+    </Pressable>
+  );
+  return (
+    <View style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: color.surface, padding: 16, gap: 10, borderWidth: 1.5, borderColor: col }}>
+      <T size={18} weight="bold" style={{ fontFamily: font.display }}>4-week check-in</T>
+      <T size={14}>{c.line}</T>
+      {c.state !== 'need-data' ? (
+        <T size={13} tint={color.text2}>{`${kgText(c.doneKg)} kg so far. Your pace is ${kgText(Math.max(0, c.perMonth))} kg a month. Your date needs ${kgText(Math.round(c.neededPerMonth * 10) / 10)}.${c.waistCm != null ? ` Waist ${c.waistCm > 0 ? '+' : ''}${kgText(c.waistCm)} cm.` : ''}`}</T>
+      ) : null}
+      <View style={{ gap: 8 }}>
+        {c.state === 'behind' && c.newDate ? btn(`Move date to ${niceDate(c.newDate)}`, onMove, true) : null}
+        {c.state === 'behind' && canPush ? btn('Turn on Push harder', onPush) : null}
+        {c.state === 'behind' ? btn('Change target', onChange) : null}
+        {btn(c.state === 'behind' ? 'Keep my date' : 'Got it', onKeep, c.state !== 'behind')}
       </View>
     </View>
   );
