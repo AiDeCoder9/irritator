@@ -684,7 +684,7 @@ export default function App() {
       ) : route === 'trainSetup' ? (
         <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
       ) : route === 'train' ? (
-        plan.saved ? <TrainScreen api={plan} s={state} weightKg={water.w.weightKg} sex={food.f.targets.sex} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
+        plan.saved ? <TrainScreen api={plan} s={state} weightKg={water.w.weightKg} sex={food.f.targets.sex} onGoal={(g) => { if (food.f.targets.goal === g) return false; food.change((x) => ({ ...x, targets: { ...x.targets, goal: g, restKcal: null } })); return true; }} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
       ) : route === 'workout' ? (
         <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} nextDay={plan.saved?.plan.days[(new Date(now).getDay() + 1) % 7] ?? null} equipment={plan.saved?.input.equipment} avoid={plan.saved?.input.avoid} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (

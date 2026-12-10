@@ -317,7 +317,7 @@ const TROUBLES: { id: Trouble; label: string }[] = [
 
 type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null }: { weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal }: { onGoal?: (g: PlanGoal) => boolean; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -455,7 +455,8 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
           const a = planAnswersFor(c);
           commit({ ...input, target: t, goal: a.goal, style: a.style, priority: a.priority }, tune);
           setShowTarget(false);
-          setMsg(`Target saved: ${c.name}. The plan now follows it.`);
+          const food = onGoal?.(a.goal);
+          setMsg(`Target saved: ${c.name}. The plan now follows it.${food ? ' Your calorie goal now matches.' : ''}`);
         }}
       />
     );
