@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Pressable, ScrollView, View } from 'react-native';
+import { Animated, BackHandler, Easing, Modal, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Sex } from './feasibility';
 import type { Checkin } from './checkinCore';
+import { answerChips, BELLY_OPTS, LIFT_OPTS, type LookAnswers, pickLook, WANT_OPTS } from './lookPick';
 import { type Card, cardById, cardsFor, DATE_CHOICES, dateAfter, daysUntil, silhouette, type Target, verdictFor, type Verdict } from './targetCore';
 import { color, font } from './theme';
 import { Button, T, topInset } from './ui';
@@ -27,7 +28,7 @@ function Figure({ card, on, size = 30 }: { card: Card; on: boolean; size?: numbe
 }
 
 /** The six look cards of one set, two to a row. Used on the Target screen and in setup. */
-export function LookGrid({ cards, id, onPick }: { cards: Card[]; id: string | null; onPick: (c: Card) => void }) {
+export function LookGrid({ cards, id, onPick, suggested = null }: { cards: Card[]; id: string | null; onPick: (c: Card) => void; suggested?: string | null }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {cards.map((c) => {
@@ -36,6 +37,7 @@ export function LookGrid({ cards, id, onPick }: { cards: Card[]; id: string | nu
           <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${c.name}. ${c.sub}`} onPress={() => onPick(c)} style={({ pressed }) => ({ width: '48.6%', minHeight: 72, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? '#26220A' : color.surface, borderWidth: 1.5, borderColor: on ? color.yellow : color.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
             <Figure card={c} on={on} />
             <T size={13} weight="bold" style={{ flex: 1 }}>{c.name}</T>
+            {suggested === c.id ? <View style={{ position: 'absolute', top: -9, right: 10, backgroundColor: color.yellow, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}><T size={11} weight="bold" tint={color.ink}>Suggested for you</T></View> : null}
           </Pressable>
         );
       })}
@@ -119,6 +121,8 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
   const [id, setId] = useState<string>(startCard && !(blocked && startCard.direction === 'loss') ? startCard.id : cardsFor(set)[2].id);
   const picked = cardById(id) ?? cardsFor(set)[0];
   const [kg, setKg] = useState<number>(current?.sizeKg ?? picked.defaultKg);
+  const [help, setHelp] = useState(false);
+  const [sugg, setSugg] = useState<string | null>(null);
   const keep = current?.date ?? null;
   const [when, setWhen] = useState<number | null | 'keep'>(keep ? 'keep' : null);
   useEffect(() => {
@@ -135,12 +139,14 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
   const cards = cardsFor(set).filter((c) => !(blocked && c.direction === 'loss'));
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
+      {help ? <LookHelp set={set} noLoss={blocked} onClose={() => setHelp(false)} onPick={(c) => { setSet(c.set); setId(c.id); setKg(c.defaultKg || 0); setSugg(c.id); setHelp(false); }} /> : null}
       <View style={{ paddingTop: topInset, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><T size={28} tint={color.text2}>‹</T></Pressable>
         <T size={20} weight="bold" style={{ fontFamily: font.display, flex: 1 }}>Target</T>
         {current ? <Pressable accessibilityRole="button" accessibilityLabel="Remove target" onPress={onClear} style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}><T size={14} weight="semibold" tint={color.text2}>Remove</T></Pressable> : null}
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 14 }}>
+        <HelpRow title={sugg ? 'Change my answers' : 'Not sure? Help me choose'} sub={sugg ? 'Based on your last answers' : 'Three quick questions'} onPress={() => setHelp(true)} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T size={14} weight="bold">Your look</T>
           <View style={{ flexDirection: 'row', gap: 4, backgroundColor: color.surface, borderRadius: 20, padding: 3 }}>
@@ -151,7 +157,7 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
             ))}
           </View>
         </View>
-        <LookGrid cards={cards} id={picked.id} onPick={pick} />
+        <LookGrid cards={cards} id={picked.id} onPick={pick} suggested={sugg} />
         <T size={13} tint={color.text2}>{picked.hint}</T>
         {sized ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.surface, borderRadius: 16, paddingHorizontal: 16, minHeight: 64 }}>
@@ -218,5 +224,95 @@ export function CheckinCard({ c, canPush, onMove, onKeep, onPush, onChange }: { 
         {btn(c.state === 'behind' ? 'Keep my date' : 'Got it', onKeep, c.state !== 'behind')}
       </View>
     </View>
+  );
+}
+
+/** Row that opens "Help me choose". */
+export function HelpRow({ title = 'Not sure? Help me choose', sub = 'Three quick questions', onPress }: { title?: string; sub?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress} style={({ pressed }) => ({ minHeight: 64, borderRadius: 18, borderWidth: 1.5, borderColor: color.yellow, backgroundColor: color.surface, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#26220A', alignItems: 'center', justifyContent: 'center' }}><T size={20} weight="bold" tint={color.yellow}>?</T></View>
+      <View style={{ flex: 1 }}>
+        <T size={16} weight="bold">{title}</T>
+        <T size={13} tint={color.text2}>{sub}</T>
+      </View>
+      <T size={20} tint={color.yellow}>›</T>
+    </Pressable>
+  );
+}
+
+const QUESTIONS: { k: keyof LookAnswers; t: string; s: string; o: [string, string][] }[] = [
+  { k: 'belly', t: 'Look at your stomach in the mirror', s: 'Pick the closest. No numbers needed.', o: BELLY_OPTS },
+  { k: 'lift', t: 'Do you look like you lift?', s: 'Think about how others see you.', o: LIFT_OPTS },
+  { k: 'want', t: 'What do you want most?', s: 'You can change this later.', o: WANT_OPTS },
+];
+
+/** Full-screen: three questions, then one suggested look. Nothing is saved until the user picks. */
+export function LookHelp({ set, noLoss, onPick, onClose }: { set: 'm' | 'w'; noLoss: boolean; onPick: (c: Card) => void; onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const [ans, setAns] = useState<Partial<LookAnswers>>({});
+  const back = () => (step > 0 ? setStep(step - 1) : onClose());
+  const done = step >= 3;
+  const r = done ? pickLook(ans as LookAnswers, set, noLoss) : null;
+  const card = r ? cardById(r.id) : null;
+  const nextCard = r?.nextId ? cardById(r.nextId) : null;
+  const q = QUESTIONS[Math.min(step, 2)];
+  return (
+    <Modal animationType="slide" onRequestClose={back} statusBarTranslucent navigationBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: color.black, paddingTop: topInset }}>
+        <View style={{ paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><T size={28} tint={color.text2}>‹</T></Pressable>
+          <T size={17} weight="bold" style={{ flex: 1 }}>Help me choose</T>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 4 }}>
+          {[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= step ? color.yellow : color.line }} />)}
+        </View>
+        {!done ? (
+          <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24, gap: 20 }}>
+            <View style={{ gap: 8 }}>
+              <T size={26} weight="bold" style={{ fontFamily: font.display }}>{q.t}</T>
+              <T size={15} tint={color.text2}>{q.s}</T>
+            </View>
+            <View style={{ gap: 10 }}>
+              {q.o.map(([v, l]) => (
+                <Pressable key={v} accessibilityRole="button" accessibilityLabel={l} onPress={() => { setAns({ ...ans, [q.k]: v }); setStep(step + 1); }} style={({ pressed }) => ({ minHeight: 60, borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface, paddingHorizontal: 18, justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <T size={17}>{l}</T>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+        ) : card && r ? (
+          <View style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24 }}>
+              <View style={{ backgroundColor: color.surface, borderRadius: 24, borderWidth: 1, borderColor: color.line, padding: 20, gap: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                  <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#26220A', alignItems: 'center', justifyContent: 'center' }}><Figure card={card} on size={46} /></View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <T size={13} weight="bold" tint={color.yellow}>Best fit for you</T>
+                    <T size={24} weight="bold" style={{ fontFamily: font.display }}>{card.name}</T>
+                    <T size={14} tint={color.text2}>{card.sub}</T>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {answerChips(ans as LookAnswers).map((t) => <View key={t} style={{ backgroundColor: color.surface2, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}><T size={13}>{t}</T></View>)}
+                </View>
+                <T size={16}>{r.why}</T>
+                {r.next && nextCard ? (
+                  <View style={{ backgroundColor: color.surface2, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.yellow, alignItems: 'center', justifyContent: 'center' }}><T size={14} weight="bold" tint={color.ink}>2</T></View>
+                    <T size={14} style={{ flex: 1 }}>{r.next}</T>
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 20, gap: 4 }}>
+              <Button label={`Pick ${card.name}`} onPress={() => onPick(card)} />
+              <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><T size={15}>See all looks</T></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => { setStep(0); setAns({}); }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={14} tint={color.text2}>Answer again</T></Pressable>
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </Modal>
   );
 }

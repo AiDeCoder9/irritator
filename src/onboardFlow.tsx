@@ -31,7 +31,7 @@ import type { PlanApi } from './planScreens';
 import { EXPERIENCE_LABEL, type Experience, noTune } from './plan';
 import type { State } from './store';
 import { cardsFor, cardById } from './targetCore';
-import { LookGrid } from './targetScreens';
+import { HelpRow, LookGrid, LookHelp } from './targetScreens';
 import { color, font } from './theme';
 import { useTimePicker } from './timePicker';
 import { FadeIn, T, topInset } from './ui';
@@ -163,6 +163,8 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
     trainDays: s.days.every(Boolean) ? answerDefaults.trainDays : WEEK.filter((d) => s.days[d.n]).map((d) => d.n),
   });
   const [lookSet, setLookSet] = useState<'m' | 'w'>(tg.sex === 'female' ? 'w' : 'm');
+  const [help, setHelp] = useState(false);
+  const [sugg, setSugg] = useState<string | null>(null);
   const [kg, setKg] = useState(water.w.weightKg ?? 72);
   const [cm, setCm] = useState(tg.heightCm ?? 174);
   const [age, setAge] = useState(tg.age ?? 27);
@@ -327,12 +329,14 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
             {step === STEP.goal ? (
               <>
                 <Head title="What look do you want?" sub="Pick the closest. This sets your calories, protein and training plan." />
+                <HelpRow title={sugg ? 'Change my answers' : 'Not sure? Help me choose'} sub={sugg ? 'Based on your last answers' : 'Three quick questions'} onPress={() => setHelp(true)} />
+                {help ? <LookHelp set={lookSet} noLoss={age < 18} onClose={() => setHelp(false)} onPick={(c) => { setLookSet(c.set); set({ card: c.id, goal: c.goal }); setSugg(c.id); setHelp(false); }} /> : null}
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {([['m', 'Men'], ['w', 'Women']] as const).map(([k, l]) => (
                     <Pill key={k} label={l} grow on={lookSet === k} onPress={() => setLookSet(k)} />
                   ))}
                 </View>
-                <LookGrid cards={cardsFor(lookSet).filter((c) => !(c.direction === 'loss' && age < 18))} id={a.card ?? null} onPick={(c) => set({ card: c.id, goal: c.goal })} />
+                <LookGrid cards={cardsFor(lookSet).filter((c) => !(c.direction === 'loss' && age < 18))} id={a.card ?? null} suggested={sugg} onPick={(c) => set({ card: c.id, goal: c.goal })} />
                 {a.card ? <T size={13} tint={color.text2}>{cardById(a.card)?.hint ?? ''}</T> : <T size={13} tint={color.text2}>You can skip this. We will build a balanced plan. Set a target later on the Training plan screen.</T>}
                 <Label>About you</Label>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
