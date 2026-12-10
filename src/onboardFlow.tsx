@@ -342,9 +342,9 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
                 </View>
                 <View style={{ gap: 8 }}>
                   <T size={13} weight="semibold" tint={color.text2}>Sex, optional</T>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {([['male', 'Male'], ['female', 'Female'], [null, 'Prefer not to say']] as const).map(([k, l]) => (
-                      <Pill key={l} label={l} grow on={(a.sex ?? null) === k} onPress={() => { set({ sex: k }); if (k) setLookSet(k === 'male' ? 'm' : 'w'); }} />
+                      <Pill key={l} label={l} on={(a.sex ?? null) === k} onPress={() => { set({ sex: k }); if (k) setLookSet(k === 'male' ? 'm' : 'w'); }} />
                     ))}
                   </View>
                   <T size={13} tint={color.text2}>Used only so calorie and pace estimates fit you. Skip it and we use the middle of both. Stays on this phone.</T>
