@@ -1,13 +1,14 @@
 import { perRound, splitCircuit } from './circuitCore';
-import { type ReactNode, useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, BackHandler, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ABS_LABEL, applyTrouble, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Saved, type Trouble, undoTune } from './plan';
+import { ABS_LABEL, applyTrouble, groupOf, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Plan as PlanType, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Chip, T, topInset } from './ui';
 import { Pill, Sheet } from './workoutParts';
 import { DAY_NAMES } from './phase';
+import { targetFor, weeklySets } from './setBudget';
 
 const GOAL_LABEL: Record<PlanGoal, string> = { lose: 'Lose fat', maintain: 'Stay the same', build: 'Build muscle' };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -28,6 +29,35 @@ function Option({ label, on, onPress }: { label: string; on: boolean; onPress: (
       <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.ink }}>{on ? '✓' : ''}</Text>
     </Pressable>
   );
+}
+
+
+/** A switch that slides its knob with one strong ease-out. Used for Push harder. */
+function Slide({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
+  const x = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(x, { toValue: on ? 1 : 0, duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1), useNativeDriver: true }).start();
+  }, [on, x]);
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on }} onPress={onPress} style={({ pressed }) => ({ width: 56, height: 48, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+      <View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: on ? color.yellow : '#3A3A41', justifyContent: 'center' }}>
+        <Animated.View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: on ? color.ink : color.text, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }] }} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Push harder: muscles still under their weekly range once the plan is built, worst first. */
+function pushGaps(plan: PlanType, style: Style): { name: string; have: number; want: number }[] {
+  const w = weeklySets(plan, groupOf);
+  const out: { name: string; have: number; want: number }[] = [];
+  for (const [g, name] of PRIORITY_CHOICES) {
+    if (g === 'abs' || g === 'forearms') continue;
+    const have = Math.round(w[g]?.direct ?? 0);
+    const want = targetFor(g, style, true).floor;
+    if (have < want) out.push({ name, have, want });
+  }
+  return out.sort((a, b) => b.want - b.have - (a.want - a.have)).slice(0, 3);
 }
 
 export type PlanContext = { goal: PlanGoal; minor: boolean; heart: boolean; hideWeight: boolean; scheduled: number };
@@ -446,6 +476,9 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
   const td = plan.days[today];
   const tparts = splitCircuit(td.lines);
   const block = plan.block;
+  const pushStyle: Style = input.style ?? (input.goal === 'build' ? 'size' : 'fitness');
+  const canPush = !input.heart && !input.minor && !input.hideWeight && input.experience !== 'new' && pushStyle !== 'fitness' && plan.sessions > 0;
+  const gaps = input.push && canPush ? pushGaps(plan, pushStyle) : [];
   const nextSession = ORDER.map((_, i) => ORDER[(ORDER.indexOf(today) + 1 + i) % 7]).find((d) => plan.days[d].kind !== 'rest');
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -490,6 +523,20 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
                 <View style={{ flex: 1 }}><Button label="Keep full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => commit(input, { ...tune, declinedWeek: weekOf(Date.now()) })} /></View>
               </View>
             )}
+          </View>
+        ) : null}
+
+        {canPush ? (
+          <View style={{ marginHorizontal: 16, borderRadius: 18, backgroundColor: color.surface, padding: 16, paddingRight: 8, gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T size={16} weight="bold">Push harder</T>
+                <T size={13} tint={color.text2}>{input.push ? 'One more set on your main lifts and more for muscles that are behind. Same days.' : 'Adds sets so you can reach a faster date. Off keeps the normal plan.'}</T>
+              </View>
+              <Slide on={!!input.push} label="Push harder" onPress={() => { commit({ ...input, push: !input.push }, tune); setMsg(input.push ? 'Push harder is off. Back to the normal plan.' : 'Push harder is on. Sessions run about 5 minutes longer.'); }} />
+            </View>
+            {input.push && block?.deload ? <T size={13} tint={color.text2}>Paused during the easy week. It comes back after.</T> : null}
+            {input.push && !block?.deload && gaps.length ? <T size={13} tint={color.text2} style={{ paddingRight: 8 }}>{`Most your days and session length fit: ${gaps.map((g) => `${g.name.toLowerCase()} ${g.have} of ${g.want}`).join(', ')} sets a week. A longer session or one more day gets closer.`}</T> : null}
           </View>
         ) : null}
 
