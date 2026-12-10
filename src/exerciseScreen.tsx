@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { EquipIcon } from './equipIcons';
+import { isStretch, STRETCH_WHY } from './stretchTag';
 import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
 import { MuscleMap } from './figure/Figure';
 import { ProgressChart } from './progressChart';
@@ -70,6 +71,12 @@ export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: st
 
         {tab === 'summary' ? (
           <>
+            {isStretch(name) ? (
+              <Card pad={16} style={{ gap: 4, borderWidth: 1.5, borderColor: color.yellow }}>
+                <T size={15} weight="bold" tint={color.yellow}>Stretch exercise</T>
+                <T size={14} tint={color.text2}>{STRETCH_WHY}</T>
+              </Card>
+            ) : null}
             {info.primary.length ? (
               <Card pad={18} style={{ gap: 12 }}>
                 <MuscleMap primary={info.primary} secondary={info.secondary} label={`Muscles worked: ${muscleList(info.primary)}`} />

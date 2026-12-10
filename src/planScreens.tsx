@@ -10,6 +10,7 @@ import { Pill, Sheet } from './workoutParts';
 import { DAY_NAMES } from './phase';
 import { targetFor, weeklySets } from './setBudget';
 import { planAnswersFor } from './targetCore';
+import { isStretch } from './stretchTag';
 import { CheckinCard, TargetCard, TargetScreen } from './targetScreens';
 import { checkinDue, checkinFor } from './checkinCore';
 
@@ -474,7 +475,10 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
           <T size={13} tint={color.text2} style={{ paddingBottom: 4 }}>{day.kind === 'rest' ? 'Rest day. Walk, stretch, sleep well.' : `${day.lines.length} items · about ${day.minutes} min`}</T>
           {parts.main.map((l, i) => (
             <Pressable key={i} accessibilityRole={onExercise ? 'button' : undefined} accessibilityLabel={onExercise ? `How to do ${l.name}` : l.name} disabled={!onExercise} onPress={() => onExercise?.(l.name)} style={({ pressed }) => ({ minHeight: 60, borderRadius: 14, backgroundColor: color.surface, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-              <T size={16} weight="semibold" style={{ flex: 1 }}>{l.name}</T>
+              <View style={{ flex: 1 }}>
+                <T size={16} weight="semibold">{l.name}</T>
+                {isStretch(l.name) ? <T size={12} weight="bold" tint={color.yellow}>Stretch</T> : null}
+              </View>
               <T size={15} weight="bold" tint={color.yellow}>{l.dose}</T>
             </Pressable>
           ))}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { infoFor } from './exerciseInfo';
+import { isStretch } from './stretchTag';
 import { muscleShare } from './exercisePick';
 import { MuscleMap } from './figure/Figure';
 import { plannedMuscles } from './muscleStats';
@@ -347,7 +348,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
             <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderRadius: 14, backgroundColor: color.surface, paddingLeft: 14, paddingRight: 4 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}. Muscles and details`} onPress={() => setSheet({ k: 'muscles', i })} style={{ flex: 1, minHeight: 56, justifyContent: 'center' }}>
                 <T size={16} weight="semibold">{e.name}</T>
-                <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · ${infoFor(e.name).primary.slice(0, 2).map((m) => m).join(', ') || 'muscle info soon'}`}</T>
+                <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · ${infoFor(e.name).primary.slice(0, 2).map((m) => m).join(', ') || 'muscle info soon'}${isStretch(e.name) ? ' · Stretch' : ''}`}</T>
               </Pressable>
               {!e.circuit ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={`Replace ${e.name}`} onPress={() => setSheet({ k: 'replace', i })} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
