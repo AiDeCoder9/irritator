@@ -2,6 +2,7 @@
 import type { Kind } from './kinds';
 import { blockOf, bumpSets, currentCtx, deloadDose, setRange, setsIn, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
 import { targetFor, weeklySets } from './setBudget';
+import { isStretch } from './stretchTag';
 import type { Target } from './targetCore';
 
 export type Style = 'strength' | 'size' | 'fitness';
@@ -387,6 +388,20 @@ function strength(focus: keyof typeof GROUPS, count: number, i: PlanInput, used:
     if (c) {
       seen.add(c.name);
       lines.push({ name: c.name, dose: dose(i, c) });
+    }
+  }
+  // One stretched-position exercise per muscle: swap an accessory of the same muscle for one. Main lifts and lifts you are progressing on stay.
+  if (i.style !== 'fitness') {
+    const gOf = (n: string) => LIB.find((e) => e.name === n)?.group;
+    for (const g of new Set(lines.map((l) => gOf(l.name)))) {
+      if (!g || ['abs', 'obliques', 'lowerBack', 'forearms', 'traps'].includes(g)) continue;
+      if (lines.some((l) => gOf(l.name) === g && isStretch(l.name))) continue;
+      const at = lines.map((_, ix) => ix).filter((ix) => ix >= 2 && gOf(lines[ix].name) === g && !ctx?.keep.includes(lines[ix].name));
+      const c = eligible(g, i, ctx).find((e) => isStretch(e.name) && !seen.has(e.name));
+      if (!at.length || !c) continue;
+      const ix = at[at.length - 1];
+      seen.add(c.name);
+      lines[ix] = { name: c.name, dose: dose(i, c) };
     }
   }
   return lines;

@@ -2,7 +2,7 @@
 // so the app tags them. A tag only; plans are not changed by it.
 const STRETCH = new Set<string>([
   'Dumbbell or cable fly', 'Pec deck', 'Incline dumbbell press',
-  'Straight-arm pulldown', 'Lat pulldown', 'Pull-ups or assisted pull-ups',
+  'Straight-arm pulldown', 'Lat pulldown', 'One-arm dumbbell row', 'Pull-ups or assisted pull-ups',
   'Cable lateral raise',
   'Incline dumbbell curl', 'Preacher curl',
   'Overhead triceps extension', 'Overhead cable extension',
