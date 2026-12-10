@@ -1,6 +1,9 @@
 // Weekly hard sets per muscle: how many a plan gives, and how many it should give.
 // Pure. Research and numbers: claude/irritator-exercise-sets-research.md
-import { groupOf, type Group, type Plan, type Style } from './planCore';
+import type { Group, Plan, Style } from './planCore';
+
+/** Looks up a library exercise's muscle. Passed in so this file never imports planCore at run time. */
+export type GroupOf = (name: string) => Group | undefined;
 
 /** Direct sets count fully. Indirect work counts a fraction (bench press gives triceps about half a set). */
 export const INDIRECT: Partial<Record<Group, Partial<Record<Group, number>>>> = {
@@ -20,7 +23,7 @@ const setsOf = (dose: string) => Number(dose.match(SETS)?.[1] ?? 0);
 export type Weekly = Partial<Record<Group, { direct: number; total: number }>>;
 
 /** Sets per muscle over one plan week. Runs, stretches and unknown names are skipped. */
-export function weeklySets(plan: Pick<Plan, 'days'>): Weekly {
+export function weeklySets(plan: Pick<Plan, 'days'>, groupOf: GroupOf): Weekly {
   const out: Weekly = {};
   const add = (g: Group, d: number, t: number) => {
     const c = (out[g] ??= { direct: 0, total: 0 });
@@ -57,8 +60,8 @@ export function targetFor(g: Group, style: Style, push: boolean): Range {
 
 export type Verdict = 'low' | 'ok' | 'high';
 /** Which muscles are under or over their range. Muscles the plan does not train are 'low' only if asked for. */
-export function checkBudget(plan: Pick<Plan, 'days'>, style: Style, push: boolean, groups: Group[]): Partial<Record<Group, { sets: number; verdict: Verdict; range: Range }>> {
-  const w = weeklySets(plan);
+export function checkBudget(plan: Pick<Plan, 'days'>, style: Style, push: boolean, groups: Group[], groupOf: GroupOf): Partial<Record<Group, { sets: number; verdict: Verdict; range: Range }>> {
+  const w = weeklySets(plan, groupOf);
   const out: Partial<Record<Group, { sets: number; verdict: Verdict; range: Range }>> = {};
   for (const g of groups) {
     const sets = w[g]?.direct ?? 0;

@@ -1,6 +1,7 @@
 /** Pure logic for the training plan. No storage and no React, so it can be tested alone. */
 import type { Kind } from './kinds';
-import { blockOf, bumpSets, currentCtx, deloadDose, setRange, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
+import { blockOf, bumpSets, currentCtx, deloadDose, setRange, setsIn, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
+import { targetFor, weeklySets } from './setBudget';
 
 export type Style = 'strength' | 'size' | 'fitness';
 
@@ -43,6 +44,8 @@ export type PlanInput = {
   style?: Style;
   /** Up to two muscle groups to bring up. They go first and get an extra exercise and set. */
   priority?: Group[];
+  /** Push harder: more sets inside the same days, to meet a faster date. Never an extra day or exercise. */
+  push?: boolean;
 };
 
 export type Line = { name: string; dose: string };
@@ -503,6 +506,51 @@ function learn(lines: Line[], i: PlanInput, ctx: PlanCtx | undefined, block: Blo
   });
 }
 
+
+/** The most direct sets one muscle gets in a single session. */
+const SESSION_CAP = 10;
+
+/**
+ * Push harder. Adds a set to the two main lifts of each session, then (size style) brings muscles under their weekly
+ * range up toward it, one set at a time, never past 5 sets an exercise, 10 a muscle a session, or the weekly ceiling.
+ * It never adds a day or an exercise. Returns the weekdays that changed.
+ */
+function pushUp(days: DayPlan[], style: Style): Set<number> {
+  const changed = new Set<number>();
+  const gym = days.filter((d) => d.kind === 'gym' && d.focus !== 'mobility' && d.focus !== 'abs');
+  for (const d of gym) {
+    d.lines.forEach((l, k) => {
+      if (k > 1 || !groupOf(l.name)) return;
+      const nd = bumpSets(l.dose, 1);
+      if (nd !== l.dose) { d.lines[k] = { ...l, dose: nd }; changed.add(d.weekday); }
+    });
+  }
+  if (style !== 'size') return changed;
+  for (let pass = 0; pass < 4; pass++) {
+    const w = weeklySets({ days }, groupOf);
+    let moved = false;
+    for (const [gk, v] of Object.entries(w)) {
+      const g = gk as Group;
+      const r = targetFor(g, style, true);
+      let have = v?.direct ?? 0;
+      if (have >= r.floor) continue;
+      for (const d of gym) {
+        const here = d.lines.filter((l) => groupOf(l.name) === g).reduce((a, l) => a + setsIn(l.dose), 0);
+        if (here >= SESSION_CAP) continue;
+        const k = d.lines.findIndex((l) => groupOf(l.name) === g && setsIn(l.dose) > 0 && setsIn(l.dose) < 5);
+        if (k < 0 || have + 1 > r.ceil) continue;
+        d.lines[k] = { ...d.lines[k], dose: bumpSets(d.lines[k].dose, 1) };
+        changed.add(d.weekday);
+        have += 1;
+        moved = true;
+        if (have >= r.floor) break;
+      }
+    }
+    if (!moved) break;
+  }
+  return changed;
+}
+
 const emptyDay = (wd: number): DayPlan => ({ weekday: wd, kind: 'rest', focus: 'rest', title: 'Rest', minutes: 0, lines: [{ name: 'Walk 20 minutes if you feel like it', dose: 'optional' }] });
 
 export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | undefined = currentCtx()): Plan {
@@ -573,6 +621,15 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
     days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
   }
 
+  // Push harder. An easy week wins, and so do the gentle plans (new, heart, under 18, eating-disorder answer).
+  const style: Style = i.style ?? (i.goal === 'build' ? 'size' : 'fitness');
+  let pushed = false;
+  if (i.push && !block.deload && !i.heart && !i.minor && !input.hideWeight && i.experience !== 'new' && style !== 'fitness') {
+    const changed = pushUp(days, style);
+    for (const wd of changed) days[wd] = { ...days[wd], minutes: days[wd].minutes + 5 };
+    pushed = changed.size > 0;
+  }
+
   // A flexibility day goes on a rest day, best after a leg day.
   let flexDayNote = false;
   if (i.flex === 'day') {
@@ -605,6 +662,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
       if (alt) engine.set(`stall:${name}`, ctx.skipped?.includes(name) ? `Left out ${name}: you skipped it three times.` : ctx.dropped.includes(name) ? `Left out ${name}: you swapped it out twice.` : `Swapped ${name} for a variation: no progress in ${ctx.stall[name]} sessions.`);
     }
   }
+  if (pushed) why.push('Push harder is on: one more set on your main lifts and more sets for muscles under their weekly range, about 5 minutes longer per session. Same days, same exercises. Turn it off any time.');
   if (tune.level !== 0 || Object.keys(tune.moved).length) why.push('This plan was adjusted from how your weeks went. You can undo it under small changes.');
   if (i.experience === 'new' && sessions > 5) why.push('That is a lot of days for someone starting out. Keep a day or two light and listen to your body.');
   if (i.goal === 'lose') why.push(runs ? 'Strength keeps your muscle while you lose fat. The run adds steady effort on top.' : 'Strength keeps your muscle while you lose fat. Add walking on rest days.');
