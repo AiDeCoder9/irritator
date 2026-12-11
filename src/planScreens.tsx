@@ -319,7 +319,7 @@ const TROUBLES: { id: Trouble; label: string }[] = [
 
 type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [] }: { weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal) => boolean; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [] }: { weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -452,13 +452,21 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
         level={input.experience}
         blocked={blockedPace}
         onBack={() => setShowTarget(false)}
-        onClear={() => { commit({ ...input, target: null }, tune); setShowTarget(false); setMsg('Target removed. Your plan stays as it is.'); }}
+        onClear={() => {
+          const back = input.target?.foodBefore;
+          // Only put the calorie goal back if nobody has changed it since the target set it.
+          const reverted = back ? onGoal?.(back, input.goal) : null;
+          commit({ ...input, target: null }, tune);
+          setShowTarget(false);
+          setMsg(`Target removed. Your plan stays as it is.${reverted ? ' Your calorie goal is back to what it was before.' : ''}`);
+        }}
         onSave={(t, c) => {
           const a = planAnswersFor(c);
-          commit({ ...input, target: t, goal: a.goal, style: a.style, priority: a.priority }, tune);
+          const prev = onGoal?.(a.goal) ?? null;
+          const before = input.target?.foodBefore ?? prev ?? undefined;
+          commit({ ...input, target: before ? { ...t, foodBefore: before } : t, goal: a.goal, style: a.style, priority: a.priority }, tune);
           setShowTarget(false);
-          const food = onGoal?.(a.goal);
-          setMsg(`Target saved: ${c.name}. The plan now follows it.${food ? ' Your calorie goal now matches.' : ''}`);
+          setMsg(`Target saved: ${c.name}. The plan now follows it.${prev ? ' Your calorie goal now matches.' : ''}`);
         }}
       />
     );

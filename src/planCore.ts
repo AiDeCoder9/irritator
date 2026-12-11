@@ -231,6 +231,24 @@ const LIB: Ex[] = [
   { name: 'Backpack wrist curl', group: 'forearms', eq: ALL, avoid: ['wrists'] },
   { name: 'Reverse lunge', group: 'glutes', eq: ALL, avoid: ['knees'] },
   { name: 'Sumo squat', group: 'glutes', eq: GD, avoid: ['knees'] },
+  // v5 additions: stretched-position choices for dumbbell and no-equipment plans, and deeper pools
+  { name: 'Leaning lateral raise', group: 'shoulders', eq: GD },
+  { name: 'Deficit pike push-up on books', group: 'shoulders', eq: N, avoid: ['shoulders', 'wrists'] },
+  { name: 'Deficit push-up on books or chairs', group: 'chest', eq: N, avoid: ['shoulders', 'wrists'] },
+  { name: 'Backpack pullover', group: 'back', eq: ALL, avoid: ['shoulders'] },
+  { name: 'Table biceps curl', group: 'biceps', eq: N },
+  { name: 'Backpack overhead triceps extension', group: 'triceps', eq: ALL, avoid: ['shoulders'] },
+  { name: 'Bulgarian split squat', group: 'glutes', eq: ALL, avoid: ['knees'] },
+  { name: 'Curtsy lunge', group: 'glutes', eq: ALL, avoid: ['knees'] },
+  { name: 'Cable pull-through', group: 'glutes', eq: G, avoid: ['back'] },
+  { name: 'Frog pump', group: 'glutes', eq: ALL },
+  { name: 'Dumbbell side bend', group: 'obliques', eq: GD, avoid: ['back'] },
+  { name: 'Pallof press', group: 'obliques', eq: G },
+  { name: 'Side plank with hip dip', group: 'obliques', eq: ALL, avoid: ['wrists'] },
+  { name: 'Swimmer, face down', group: 'lowerBack', eq: ALL },
+  { name: 'Reverse hyperextension on a bench', group: 'lowerBack', eq: GD, avoid: ['back'] },
+  { name: 'Towel wring', group: 'forearms', eq: ALL, hold: true },
+  { name: 'Book pinch hold', group: 'forearms', eq: ALL, hold: true },
 ];
 
 /** Every library exercise with its muscle group, for the exercise guide. */

@@ -48,6 +48,8 @@ export type Target = {
   startedAt: number;
   /** When the 4-week check-in was last answered. */
   checkedAt?: number;
+  /** The calorie goal before this target changed it, so removing the target can put it back. */
+  foodBefore?: 'lose' | 'maintain' | 'build';
 };
 
 /** Silhouette path on a 60 by 70 canvas: shoulders, waist, hips as half widths. */
