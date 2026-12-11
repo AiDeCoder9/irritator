@@ -5,6 +5,7 @@ import { Animated, BackHandler, Easing, Pressable, ScrollView, Text, View } from
 import { endEasyNow, startEasyNow } from './planEngine';
 import { ABS_LABEL, applyTrouble, groupOf, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Plan as PlanType, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
+import { REST_DAY, restingHrHint } from './restDay';
 import { color, font } from './theme';
 import { Button, Chip, T, topInset } from './ui';
 import { Pill, Sheet } from './workoutParts';
@@ -320,7 +321,21 @@ const TROUBLES: { id: Trouble; label: string }[] = [
 
 type SheetKind = null | 'adjust' | 'changes' | 'pickday' | 'focus' | 'trouble' | 'hurt';
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [] }: { weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+function RestDayCard() {
+  return (
+    <View style={{ borderRadius: 18, backgroundColor: color.surface, padding: 16, gap: 12 }}>
+      {REST_DAY.map((r) => (
+        <View key={r.title} style={{ gap: 2 }}>
+          <T size={15} weight="bold">{r.title}</T>
+          <T size={14} tint={color.text2}>{r.detail}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [], nightHr }: { nightHr?: Record<string, number>; weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+  const hrHint = nightHr ? restingHrHint(nightHr, Date.now()) : null;
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -482,6 +497,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
         <TopBar onBack={() => setPage(null)} title={`${DAY_NAMES[page]} · ${day.title}`} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 8 }}>
           <T size={13} tint={color.text2} style={{ paddingBottom: 4 }}>{day.kind === 'rest' ? 'Rest day. Walk, stretch, sleep well.' : `${day.lines.length} items · about ${day.minutes} min`}</T>
+          {day.kind === 'rest' ? <RestDayCard /> : null}
           {parts.main.map((l, i) => (
             <Pressable key={i} accessibilityRole={onExercise ? 'button' : undefined} accessibilityLabel={onExercise ? `How to do ${l.name}` : l.name} disabled={!onExercise} onPress={() => onExercise?.(l.name)} style={({ pressed }) => ({ minHeight: 60, borderRadius: 14, backgroundColor: color.surface, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               <View style={{ flex: 1 }}>
@@ -581,6 +597,7 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
           <View style={{ marginHorizontal: 16, borderRadius: 18, backgroundColor: color.surface, padding: 16, gap: 8 }}>
             <T size={15} weight="bold">{tune.deloadWeek === weekOf(Date.now()) ? 'Easy week is on' : 'Feeling beat up?'}</T>
             <T size={13} tint={color.text2}>{tune.deloadWeek === weekOf(Date.now()) ? 'Same exercises, about 40% fewer sets. Your next block of four weeks starts next week.' : 'Sore joints, bad sleep or a rough week? Take an easy week now: about 40% fewer sets for 7 days. Your block of four weeks starts again after it.'}</T>
+            {hrHint && tune.deloadWeek !== weekOf(Date.now()) ? <T size={13} weight="semibold" tint={color.yellow}>{hrHint.text}</T> : null}
             {tune.deloadWeek === weekOf(Date.now()) ? (
               <Button label="Back to full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => { commit(input, endEasyNow(tune)); setMsg('Back to full sets.'); }} />
             ) : (

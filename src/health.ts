@@ -169,6 +169,8 @@ export type HealthData = {
   weights: { t: number; kg: number }[];
   /** Active calories burned since midnight, or null if not allowed or not recorded. */
   activeKcal: number | null;
+  /** Lowest heart rate overnight (midnight to 7 am) per date, last 28 days. Empty when not allowed or not recorded. */
+  nightHr: Record<string, number>;
   /** Which extras are allowed, so the screen can say what is missing. */
   allowed: { sleep: boolean; weight: boolean; burn: boolean; heart: boolean };
 };
@@ -184,7 +186,7 @@ export async function readHealthData(now = Date.now()): Promise<HealthData | nul
   const g = await grantedTypes();
   const allowed = { sleep: g.includes('SleepSession'), weight: g.includes('Weight'), burn: g.includes('ActiveCaloriesBurned'), heart: g.includes('HeartRate') };
   if (!allowed.sleep && !allowed.weight && !allowed.burn) return null;
-  const out: HealthData = { nights: {}, weights: [], activeKcal: null, allowed };
+  const out: HealthData = { nights: {}, weights: [], activeKcal: null, nightHr: {}, allowed };
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
 
@@ -218,6 +220,31 @@ export async function readHealthData(now = Date.now()): Promise<HealthData | nul
       out.activeKcal = typeof k === 'number' && k > 0 ? Math.round(k) : null;
     } catch {
       // leave null
+    }
+  }
+  if (allowed.heart) {
+    try {
+      const days = Array.from({ length: 28 }, (_, i) => {
+        const d = new Date(now - i * DAYMS);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+      });
+      const rs = await Promise.all(
+        days.map((t) =>
+          aggregateRecord({ recordType: 'HeartRate', timeRangeFilter: { operator: 'between', startTime: iso(t), endTime: iso(Math.min(t + 7 * 3_600_000, now)) } })
+            .then((r) => (typeof r.BPM_MIN === 'number' && r.BPM_MIN > 0 ? r.BPM_MIN : null))
+            .catch(() => null),
+        ),
+      );
+      days.forEach((t, i) => {
+        const v = rs[i];
+        if (v != null) {
+          const d = new Date(t);
+          out.nightHr[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] = Math.round(v);
+        }
+      });
+    } catch {
+      // leave empty
     }
   }
   return out;
