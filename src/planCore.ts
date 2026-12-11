@@ -69,6 +69,10 @@ export type Tune = {
   blockStartWeek?: number | null;
   /** The week number you said yes to an easy week for. */
   easyWeek?: number | null;
+  /** A week you called an easy week yourself because you felt beat up. The block of four restarts the week after. */
+  deloadWeek?: number | null;
+  /** The block start before that, so going back to full sets puts the block back. */
+  deloadFrom?: number | null;
   /** The week number you said no to an easy week for. */
   declinedWeek?: number | null;
   /** Changes the engine made that you undid. Weekly ones end with @week. */

@@ -37,11 +37,11 @@ export function weekOf(now: number): number {
 
 export type Block = { week: 1 | 2 | 3 | 4; /** Week 4 of a block: an easy week is due. */ due: boolean; /** You said yes to it, so the sets are cut. */ deload: boolean; round: number };
 /** Three weeks of building, then one easy week that waits for your yes. Missing start means this is the first week. */
-export function blockOf(now: number, t: { blockStartWeek?: number | null; easyWeek?: number | null }): Block {
+export function blockOf(now: number, t: { blockStartWeek?: number | null; easyWeek?: number | null; deloadWeek?: number | null }): Block {
   const wk = weekOf(now);
   const n = Math.max(0, wk - (t.blockStartWeek ?? wk));
   const week = ((n % 4) + 1) as 1 | 2 | 3 | 4;
-  return { week, due: week === 4, deload: week === 4 && t.easyWeek === wk, round: Math.floor(n / 4) };
+  return { week, due: week === 4, deload: (week === 4 && t.easyWeek === wk) || t.deloadWeek === wk, round: Math.floor(n / 4) };
 }
 
 const SETS = /^(\d+)(\s*×)/;
@@ -109,4 +109,14 @@ export function ctxFrom(w: Workouts, now: number, groupOf: (name: string) => str
   const lazy = Object.entries(skips).filter(([k, n]) => n >= 3 && !scores[k]?.some((x) => now - atNoon(x.date) < 21 * DAY)).map(([k]) => k);
   const dropped = [...new Set([...Object.entries(swapped).filter(([, n]) => n >= 2).map(([k]) => k), ...lazy])];
   return { now, weekly, stall, dropped, skipped: lazy, keep };
+}
+
+/** Start an easy week now, at any point in the block. The next block of four starts the week after. */
+export function startEasyNow<T extends { blockStartWeek?: number | null; deloadWeek?: number | null; deloadFrom?: number | null; declinedWeek?: number | null }>(t: T, now: number): T {
+  const wk = weekOf(now);
+  return { ...t, deloadWeek: wk, deloadFrom: t.blockStartWeek ?? null, blockStartWeek: wk + 1, declinedWeek: null };
+}
+/** Go back to full sets and put the block back where it was. */
+export function endEasyNow<T extends { blockStartWeek?: number | null; deloadWeek?: number | null; deloadFrom?: number | null }>(t: T): T {
+  return { ...t, deloadWeek: null, blockStartWeek: t.deloadFrom ?? t.blockStartWeek ?? null, deloadFrom: null };
 }

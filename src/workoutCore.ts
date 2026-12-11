@@ -64,7 +64,7 @@ export const complete = (e: ExLog) => e.sets.length > 0 && e.sets.every((x) => x
 export type PR = { kg: number; reps: number; date: string };
 /** A gym visit that has started. Today shows the workout while it lasts. */
 export type Visit = { at: number; gymId: string | null; left: boolean };
-export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR>; visit?: Visit | null; /** Rest in seconds after a set, chosen per exercise. */ rest?: Record<string, number> };
+export type Workouts = { sessions: Record<string, Session>; prs: Record<string, PR>; visit?: Visit | null; /** Rest in seconds after a set, chosen per exercise. */ rest?: Record<string, number>; /** One rest time for every exercise that has none of its own. Missing means automatic. */ restDefault?: number; /** Bar and plate set for the plate line. */ plates?: { unit: 'kg' | 'lb'; bar: number } };
 
 export const emptyWorkouts: Workouts = { sessions: {}, prs: {}, visit: null };
 
@@ -256,7 +256,7 @@ export function restByDose(name: string, dose?: string): number {
   if (top >= 15) return Math.min(base, 60);
   return base;
 }
-export const restFor = (w: Workouts, name: string, dose?: string) => w.rest?.[name] ?? restByDose(name, dose);
+export const restFor = (w: Workouts, name: string, dose?: string) => w.rest?.[name] ?? (w.restDefault != null && !(dose && isTimed(name, dose)) ? w.restDefault : restByDose(name, dose));
 /** Swap one exercise for another. Sets restart from the suggestion for the new exercise. */
 export function swapExercise(s: Session, i: number, newName: string, w: Workouts): Session {
   const e = s.exercises[i];
@@ -434,3 +434,26 @@ export const setWorkoutNote = (s: Session, text: string): Session => {
   const { note: _n, ...rest } = s;
   return text.trim() ? { ...rest, note: text.trim().slice(0, 300) } : rest;
 };
+
+/** Warm-up ramp before the first working set: [percent of the working weight, reps]. Heavier lifts get more steps. Under 30 kg there is nothing to ramp. */
+export function warmupPlan(topKg: number): { kg: number; reps: number }[] {
+  if (!(topKg >= 30)) return [];
+  const steps: [number, number][] = topKg >= 100 ? [[0.4, 8], [0.6, 5], [0.8, 3]] : topKg >= 60 ? [[0.5, 8], [0.75, 4]] : [[0.6, 6]];
+  const out: { kg: number; reps: number }[] = [];
+  for (const [pct, reps] of steps) {
+    const kg = Math.round((topKg * pct) / 2.5) * 2.5;
+    if (kg > 0 && kg < topKg && !out.some((x) => x.kg === kg)) out.push({ kg, reps });
+  }
+  return out;
+}
+/** The working weight of an exercise: its heaviest set that is not already a warm-up. */
+export const workingTop = (e: ExLog): number => Math.max(0, ...e.sets.filter((x) => x.type !== 'warmup').map((x) => x.kg));
+export const hasWarmups = (e: ExLog) => e.sets.some((x) => x.type === 'warmup');
+/** Puts the warm-up sets in front of the first set. They never count for records or suggestions. Does nothing if there are warm-ups already or no weight yet. */
+export const addWarmups = (s: Session, i: number): Session =>
+  patch(s, i, (e) => {
+    if (hasWarmups(e)) return e;
+    const ramp = warmupPlan(workingTop(e));
+    if (!ramp.length) return e;
+    return { ...e, sets: [...ramp.map((r): SetLog => ({ reps: r.reps, kg: r.kg, type: 'warmup' })), ...e.sets] };
+  });

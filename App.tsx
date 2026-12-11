@@ -63,6 +63,7 @@ import { seriesOf } from './src/measureCore';
 import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, TargetsScreen, useFood } from './src/foodScreens';
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen } from './src/progressScreen';
+import { PRWallScreen } from './src/prWall';
 import { bumpsFor, goalOf, mlText, setWeight, totalOf } from './src/waterCore';
 import { lastDays, ymd } from './src/progressCore';
 import { weekReview } from './src/reviewCore';
@@ -84,7 +85,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -404,7 +405,7 @@ export default function App() {
       workout: prevRoute.current === 'train' ? 'train' : 'today',
       exercise: from, library: 'settings', updates: 'settings', privacy: 'settings', backup: 'settings', starterSettings: 'settings', health: 'settings',
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
-      goals: 'progress', commit: 'goals', measure: 'progress', review: 'progress',
+      goals: 'progress', prs: 'progress', commit: 'goals', measure: 'progress', review: 'progress',
       mealTimes: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
@@ -689,7 +690,7 @@ export default function App() {
       ) : route === 'workout' ? (
         <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} nextDay={plan.saved?.plan.days[(new Date(now).getDay() + 1) % 7] ?? null} equipment={plan.saved?.input.equipment} avoid={plan.saved?.input.avoid} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (
-        <ExerciseScreen name={exName} api={workouts} sex={food.f.targets.sex} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : 'Training plan'} />
+        <ExerciseScreen name={exName} api={workouts} sex={food.f.targets.sex} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : from === 'prs' ? 'Lift records' : 'Training plan'} />
       ) : route === 'library' ? (
         <ExerciseLibraryScreen onBack={() => setRoute('settings')} onOpen={(n) => { setExName(n); go('exercise', 'library'); }} />
       ) : route === 'updates' ? (
@@ -697,7 +698,7 @@ export default function App() {
       ) : route === 'privacy' ? (
         <PrivacyScreen onBack={() => setRoute('settings')} />
       ) : route === 'backup' ? (
-        <BackupScreen onBack={() => setRoute('settings')} />
+        <BackupScreen onBack={() => setRoute('settings')} workouts={workouts} />
       ) : route === 'starterSettings' ? (
         <StarterSettingsScreen api={starter} onBack={() => setRoute('settings')} onPermissions={ensurePermissions} />
       ) : route === 'today' && starter.st.enabled && idle ? (
@@ -829,6 +830,7 @@ export default function App() {
           onReview={() => setRoute('review')}
           onGoals={() => setRoute('goals')}
           onMeasure={() => setRoute('measure')}
+          onRecords={() => setRoute('prs')}
           onLogWeight={(kg) => water.change((x) => setWeight(x, kg))}
           onApply={(delta) =>
             food.change((f) => {
@@ -837,6 +839,8 @@ export default function App() {
             })
           }
         />
+      ) : route === 'prs' ? (
+        <PRWallScreen prs={workouts.w.prs} now={now} onBack={() => setRoute('progress')} onExercise={(n) => { setExName(n); go('exercise', 'prs'); }} />
       ) : route === 'water' ? (
         <WaterScreen api={water} now={now} onSettings={() => setRoute('waterSettings')} />
       ) : route === 'waterSettings' ? (

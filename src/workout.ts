@@ -11,7 +11,7 @@ export function loadWorkouts(): Workouts {
     const raw = Storage.getItemSync(KEY);
     if (!raw) return emptyWorkouts;
     const x = JSON.parse(raw);
-    return { sessions: x.sessions ?? {}, prs: x.prs ?? {}, visit: x.visit ?? null, rest: x.rest ?? {} };
+    return { sessions: x.sessions ?? {}, prs: x.prs ?? {}, visit: x.visit ?? null, rest: x.rest ?? {}, ...(x.restDefault != null ? { restDefault: x.restDefault } : {}), ...(x.plates ? { plates: x.plates } : {}) };
   } catch {
     return emptyWorkouts;
   }

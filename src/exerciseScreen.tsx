@@ -5,6 +5,7 @@ import { EquipIcon } from './equipIcons';
 import { isStretch, STRETCH_WHY } from './stretchTag';
 import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
 import { MuscleMap } from './figure/Figure';
+import { plateauHint } from './plateauCore';
 import { ProgressChart } from './progressChart';
 import { ymd } from './progressCore';
 import { color, font } from './theme';
@@ -144,6 +145,7 @@ export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: st
         {tab === 'history' ? (
           hist.length ? (
             <>
+            {plateauHint(hist) ? <Card pad={16} style={{ gap: 4, borderWidth: 1.5, borderColor: color.yellow }}><T size={15} weight="bold" tint={color.yellow}>{plateauHint(hist)!.headline}</T><T size={14} tint={color.text2}>{plateauHint(hist)!.tip}</T></Card> : null}
             <ProgressChart hist={hist} />
             <Card pad={18} style={{ gap: 0 }}>
               {hist.map((h, i) => (

@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { plateauHint } from './plateauCore';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
@@ -24,7 +25,7 @@ import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, 
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
   addDropSet, addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
-  prText, removeExtra, removeSet, restAfter, restFor, roundDone, saveWorkouts, setBody, setEffort, setKind, setNote, setsText, startSession, startWorkout, supersetRounds, swapExercise, sweatLoss,
+  prText, addWarmups, hasWarmups, warmupPlan, workingTop, removeExtra, removeSet, restAfter, restFor, roundDone, saveWorkouts, setBody, setEffort, setKind, setNote, setsText, startSession, startWorkout, supersetRounds, swapExercise, sweatLoss,
   syncWithPlan, toggleRound, toggleSetOk, undoRound, unlinkSuperset, volumeSets, type Effort, type Session, type SetLog, type Workouts,
 } from './workout';
 
@@ -394,11 +395,13 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
 
   const headerRow = (i: number) => {
     const e = s.exercises[i];
+    const plateau = plateauHint(historyOf(api.w, e.name, 10).filter((h) => h.date !== date));
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}. Collapse`} onPress={() => setOpen(null)} style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}>
           <T size={18} weight="bold" style={{ fontFamily: font.display, lineHeight: 24 }}>{e.name}</T>
           <T size={13} tint={color.text2}>{`${e.planned ? e.dose : 'Extra'} · rest ${mmss(restFor(api.w, e.name, e.dose))}${prs[e.name] ? ` · PR ${prText(prs[e.name])}` : ''}`}</T>
+          {plateau ? <T size={12} weight="semibold" tint={color.yellow}>{`${plateau.headline}. ${plateau.tip}`}</T> : null}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Muscles worked by ${e.name}`} onPress={() => setSheet({ k: 'muscles', i })} style={{ minWidth: 52, height: 56, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 48 }}>
@@ -595,7 +598,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         const e = ex(sheet.i);
         if (!e) return null;
         const timed = isTimed(e.name, e.dose);
-        return <EditSheet e={e} k={sheet.set} weight={usesWeight(e, timed)} timed={timed} lastText={lastText(history[e.name]?.[0]?.sets, sheet.set)} onEdit={(v) => save(editSet(s, sheet.i, sheet.set, v))} onLog={() => logSet(sheet.i, sheet.set)} onClose={close} />;
+        return <EditSheet e={e} k={sheet.set} weight={usesWeight(e, timed)} timed={timed} lastText={lastText(history[e.name]?.[0]?.sets, sheet.set)} plates={api.w.plates} onPlates={(c) => api.change((x) => ({ ...x, plates: c }))} onEdit={(v) => save(editSet(s, sheet.i, sheet.set, v))} onLog={() => logSet(sheet.i, sheet.set)} onClose={close} />;
       }
       case 'kind': {
         const e = ex(sheet.i);
@@ -613,7 +616,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         return (
           <ExerciseMenu e={e} w={api.w} date={date} planned={e.planned} hasNext={!!s.exercises[sheet.i + 1] && !s.exercises[sheet.i + 1].circuit && !e.circuit} linked={!!e.ss}
             onReplace={!finished && !e.circuit ? () => setSheet({ k: 'replace', i: sheet.i }) : undefined} onGuide={onExercise ? () => onExercise(e.name) : undefined}
-            onNote={(t) => save(setNote(s, sheet.i, t))} onAddSet={() => save(addSet(s, sheet.i))} onRemoveSet={() => save(removeSet(s, sheet.i))} onDropSet={() => save(addDropSet(s, sheet.i))}
+            onWarmup={usesWeight(e, isTimed(e.name, e.dose)) && !hasWarmups(e) && warmupPlan(workingTop(e)).length ? () => save(addWarmups(s, sheet.i)) : undefined} onNote={(t) => save(setNote(s, sheet.i, t))} onAddSet={() => save(addSet(s, sheet.i))} onRemoveSet={() => save(removeSet(s, sheet.i))} onDropSet={() => save(addDropSet(s, sheet.i))}
             onSuperset={() => save(linkSuperset(s, sheet.i))} onUnlink={() => save(unlinkSuperset(s, sheet.i))} onRemove={() => save(removeExtra(s, sheet.i))} onClose={close} />
         );
       }
@@ -625,7 +628,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
       case 'rest': {
         const e = ex(sheet.i);
         if (!e) return null;
-        return <RestSheet name={e.name} current={restFor(api.w, e.name, e.dose)} onPick={(sec) => api.change((x) => ({ ...x, rest: { ...(x.rest ?? {}), [e.name]: sec } }))} onClose={close} />;
+        return <RestSheet name={e.name} current={restFor(api.w, e.name, e.dose)} defaultSec={api.w.restDefault ?? null} onPick={(sec) => api.change((x) => ({ ...x, rest: { ...(x.rest ?? {}), [e.name]: sec } }))} onDefault={(sec) => api.change((x) => { const { restDefault: _r, ...rest } = x; return sec == null ? rest : { ...rest, restDefault: sec }; })} onClose={close} />;
       }
       case 'wmenu':
         return (

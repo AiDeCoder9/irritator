@@ -4,13 +4,25 @@ import { ScrollView, Share, TextInput, View } from 'react-native';
 
 import { applyBackup, backupText, parseBackup, type Parsed } from './backup';
 import { dateText } from './goalCore';
+import { importCsv } from './importCore';
+import type { Workouts } from './workoutCore';
 import { color, font } from './theme';
 import { Button, Card, Hero, LinkButton, T, topInset, Titled } from './ui';
 
 const input = { minHeight: 120, borderRadius: 16, backgroundColor: color.surface2, color: color.text, fontFamily: font.body, fontSize: 14, padding: 14, textAlignVertical: 'top' } as const;
 
 /** Share a backup, or paste one to restore. Text only, so it needs no new permissions. */
-export function BackupScreen({ onBack }: { onBack: () => void }) {
+export function BackupScreen({ onBack, workouts }: { onBack: () => void; workouts?: { w: Workouts; change: (f: (x: Workouts) => Workouts) => void } }) {
+  const [csv, setCsv] = useState('');
+  const [imp, setImp] = useState<string | null>(null);
+  const doImport = () => {
+    if (!workouts) return;
+    const r = importCsv(csv, workouts.w, Date.now());
+    if (!r.ok) return setImp(r.problem);
+    workouts.change(() => r.workouts);
+    setCsv('');
+    setImp(`Added ${r.sessions} workouts (${r.sets} sets, ${r.exercises} exercises) from ${r.source}, ${r.from} to ${r.to}.${r.skippedDays ? ` ${r.skippedDays} days already had a workout and were left alone.` : ''} Your records are updated.`);
+  };
   const [text, setText] = useState('');
   const [checked, setChecked] = useState<Parsed | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -52,6 +64,18 @@ export function BackupScreen({ onBack }: { onBack: () => void }) {
             Backup and restore
           </Titled>
         </View>
+
+        {workouts && !done ? (
+          <Card pad={18} style={{ gap: 10 }}>
+            <T size={17} weight="bold">Import past workouts</T>
+            <T size={14} tint={color.text2}>
+              Moving from Strong or Hevy? Export your data as CSV in that app, open the file as text, copy it all and paste it here. Days that already have a workout here are left alone. Weights are read as kg unless the column says lb.
+            </T>
+            <TextInput value={csv} onChangeText={(t) => { setCsv(t); setImp(null); }} multiline placeholder="Paste the CSV here" placeholderTextColor={color.text2} accessibilityLabel="Workout CSV text" style={input} />
+            <Button label="Import workouts" onPress={doImport} bg={color.surface2} fg={color.text} height={52} disabled={csv.trim().length < 20} />
+            {imp ? <T size={14} tint={/^Added/.test(imp) ? color.yellow : '#FF8A80'}>{imp}</T> : null}
+          </Card>
+        ) : null}
 
         {done ? (
           <Card pad={18} style={{ gap: 6 }}>

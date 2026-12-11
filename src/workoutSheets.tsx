@@ -97,8 +97,8 @@ export function ExerciseSheet({ name, pr, target, onGuide, onClose }: { name: st
 }
 
 /** The three-dot menu of one exercise. */
-export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onReplace, onGuide, onNote, onAddSet, onRemoveSet, onDropSet, onSuperset, onUnlink, onRemove, onClose }: {
-  e: ExLog; w: Workouts; date: string; planned: boolean; hasNext: boolean; linked: boolean;
+export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onWarmup, onReplace, onGuide, onNote, onAddSet, onRemoveSet, onDropSet, onSuperset, onUnlink, onRemove, onClose }: {
+  e: ExLog; w: Workouts; date: string; planned: boolean; hasNext: boolean; linked: boolean; onWarmup?: () => void;
   onReplace?: () => void; onGuide?: () => void; onNote: (t: string) => void; onAddSet: () => void; onRemoveSet: () => void; onDropSet: () => void; onSuperset: () => void; onUnlink: () => void; onRemove?: () => void; onClose: () => void;
 }) {
   const prev = lastNote(w, e.name, date);
@@ -107,6 +107,7 @@ export function ExerciseMenu({ e, w, date, planned, hasNext, linked, onReplace, 
     <Sheet title={e.name} onClose={onClose}>
       {onReplace ? <MenuRow label="Replace exercise" note="Pick another for the same muscle" onPress={act(onReplace)} /> : null}
       {onGuide ? <MenuRow label="How to do it" note="Steps, common mistakes and your history" onPress={act(onGuide)} /> : null}
+      {onWarmup ? <MenuRow label="Add warm-up sets" note="A short ramp up to your working weight. Not counted for records" onPress={act(onWarmup)} /> : null}
       <MenuRow label="Add a set" onPress={act(onAddSet)} />
       <MenuRow label="Add a drop set" note="Lighter weight straight after your last set. Not counted for records" onPress={act(onDropSet)} />
       {e.sets.length > 1 ? <MenuRow label="Remove last set" onPress={act(onRemoveSet)} /> : null}
@@ -167,8 +168,8 @@ export function AddSheet({ mine, skip, onAdd, onClose }: { mine: string[]; skip:
   );
 }
 
-/** Rest time for this exercise from now on, or no rest at all. */
-export function RestSheet({ name, current, onPick, onClose }: { name: string; current: number; onPick: (sec: number) => void; onClose: () => void }) {
+/** Rest time for this exercise from now on, or no rest at all. Also one default for every exercise. */
+export function RestSheet({ name, current, defaultSec, onPick, onDefault, onClose }: { name: string; current: number; defaultSec?: number | null; onPick: (sec: number) => void; onDefault?: (sec: number | null) => void; onClose: () => void }) {
   return (
     <Sheet title="Rest time" onClose={onClose}>
       <T size={14} tint={color.text2}>{`After each set of ${name}, from now on.`}</T>
@@ -176,6 +177,16 @@ export function RestSheet({ name, current, onPick, onClose }: { name: string; cu
         {[60, 90, 120, 180].map((sec) => <Pill key={sec} label={mmss(sec)} on={current === sec} onPress={() => { onPick(sec); onClose(); }} a11y={`Rest ${mmss(sec)} after each set of ${name}`} />)}
         <Pill label="No rest" on={current === 0} onPress={() => { onPick(0); onClose(); }} />
       </View>
+      {onDefault ? (
+        <>
+          <T size={12} weight="bold" tint={color.text2} style={{ letterSpacing: 0.8, paddingTop: 6 }}>FOR EVERY EXERCISE</T>
+          <T size={13} tint={color.text2}>Used where you have not picked a time. Automatic gives heavy lifts longer and light ones shorter.</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Pill label="Automatic" on={defaultSec == null} onPress={() => { onDefault(null); onClose(); }} />
+            {[60, 90, 120, 180].map((sec) => <Pill key={sec} label={mmss(sec)} on={defaultSec === sec} onPress={() => { onDefault(sec); onClose(); }} a11y={`Default rest ${mmss(sec)} for every exercise`} />)}
+          </View>
+        </>
+      ) : null}
     </Sheet>
   );
 }

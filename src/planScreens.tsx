@@ -2,6 +2,7 @@ import { perRound, splitCircuit } from './circuitCore';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { endEasyNow, startEasyNow } from './planEngine';
 import { ABS_LABEL, applyTrouble, groupOf, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Plan as PlanType, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { color, font } from './theme';
@@ -572,6 +573,18 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
                 <View style={{ flex: 1 }}><Button label="Start easy week" height={48} onPress={() => commit(input, { ...tune, easyWeek: weekOf(Date.now()), declinedWeek: null })} /></View>
                 <View style={{ flex: 1 }}><Button label="Keep full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => commit(input, { ...tune, declinedWeek: weekOf(Date.now()) })} /></View>
               </View>
+            )}
+          </View>
+        ) : null}
+
+        {!easyDue && plan.sessions > 0 ? (
+          <View style={{ marginHorizontal: 16, borderRadius: 18, backgroundColor: color.surface, padding: 16, gap: 8 }}>
+            <T size={15} weight="bold">{tune.deloadWeek === weekOf(Date.now()) ? 'Easy week is on' : 'Feeling beat up?'}</T>
+            <T size={13} tint={color.text2}>{tune.deloadWeek === weekOf(Date.now()) ? 'Same exercises, about 40% fewer sets. Your next block of four weeks starts next week.' : 'Sore joints, bad sleep or a rough week? Take an easy week now: about 40% fewer sets for 7 days. Your block of four weeks starts again after it.'}</T>
+            {tune.deloadWeek === weekOf(Date.now()) ? (
+              <Button label="Back to full sets" bg={color.surface2} fg={color.text} height={48} onPress={() => { commit(input, endEasyNow(tune)); setMsg('Back to full sets.'); }} />
+            ) : (
+              <Button label="Take an easy week now" bg={color.surface2} fg={color.text} height={48} onPress={() => { commit(input, startEasyNow(tune, Date.now())); setMsg('Easy week is on. About 40% fewer sets until next week.'); }} />
             )}
           </View>
         ) : null}

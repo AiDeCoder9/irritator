@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { equipmentFor } from './exerciseInfo';
-import { plateText } from './liftCore';
+import { DEFAULT_PLATES, PLATE_CHOICES, plateLabel, plateLine, type PlateCfg } from './liftCore';
 import { color, font } from './theme';
 import { mmss, overBy, timeLeft, type HoldTimer } from './timerCore';
 import { T, useKeyboardHeight } from './ui';
@@ -89,7 +89,7 @@ export function SetRow({ n, kind, last, kg, reps, weight, ok, onKg, onReps, onTi
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 /** Set the weight and reps of one set with our own keypad. Changes apply at once; "Done and log" also ticks the set. */
-export function EditSheet({ e, k, weight, timed, lastText, onEdit, onLog, onClose }: { e: ExLog; k: number; weight: boolean; timed: boolean; lastText: string | null; onEdit: (v: { kg?: number; reps?: number }) => void; onLog: () => void; onClose: () => void }) {
+export function EditSheet({ e, k, weight, timed, lastText, plates: cfg = DEFAULT_PLATES, onPlates, onEdit, onLog, onClose }: { e: ExLog; k: number; weight: boolean; timed: boolean; lastText: string | null; plates?: PlateCfg; onPlates?: (c: PlateCfg) => void; onEdit: (v: { kg?: number; reps?: number }) => void; onLog: () => void; onClose: () => void }) {
   const [buf, setBuf] = useState<string | null>(null);
   const x = e.sets[k];
   if (!x) return null;
@@ -104,7 +104,8 @@ export function EditSheet({ e, k, weight, timed, lastText, onEdit, onLog, onClos
   };
   const bump = (d: number) => { setBuf(null); onEdit({ kg: Math.max(0, Math.round((x.kg + d) * 100) / 100) }); };
   const lastKg = lastText ? parseFloat(lastText) : NaN;
-  const plates = weight && /barbell/i.test(equipmentFor(e.name).join(' ')) && x.kg > 0 ? plateText(x.kg) : null;
+  const barbell = /barbell/i.test(equipmentFor(e.name).join(' '));
+  const plates = weight && barbell && x.kg > 0 ? plateLine(x.kg, cfg) : null;
   const btn = (label: string, onPress: () => void, a11y: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 12, backgroundColor: '#26262B', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
       <T size={22} weight="bold">{label}</T>
@@ -144,6 +145,11 @@ export function EditSheet({ e, k, weight, timed, lastText, onEdit, onLog, onClos
         </View>
       ) : null}
       {plates ? <T size={14} tint={color.text2}>{plates}</T> : null}
+      {weight && barbell && onPlates ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {PLATE_CHOICES.map((c) => <Pill key={plateLabel(c)} label={plateLabel(c)} on={c.unit === cfg.unit && c.bar === cfg.bar} onPress={() => onPlates(c)} a11y={`Use a ${plateLabel(c)} for the plate line`} />)}
+        </View>
+      ) : null}
       {weight ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {KEYS.map((key) => (
