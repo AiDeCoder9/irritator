@@ -59,7 +59,8 @@ import { sleepCard } from './src/sleepCore';
 import { achievementsOf, earnedIds } from './src/achievementsCore';
 import { BadgePopup } from './src/badgePopup';
 import * as CH from './src/challengeCore';
-import { ChallengeCard, ChallengeDone, ChallengesScreen, OfferScreen } from './src/challengeScreens';
+import { rescheduleChallenge } from './src/challengeNotify';
+import { ChallengeCard, ChallengeDone, ChallengesScreen, OfferScreen, PosterScreen } from './src/challengeScreens';
 import { useChallenges } from './src/challengeStore';
 import { MeasureScreen, useMeasures } from './src/measureScreen';
 import { seriesOf } from './src/measureCore';
@@ -88,7 +89,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -161,7 +162,8 @@ export default function App() {
   const workouts = useWorkouts();
   const chs = useChallenges();
   const [offerPick, setOfferPick] = useState<CH.Offer | null>(null);
-  const [chDone, setChDone] = useState<CH.ChallengeId | null>(null);
+  const [chDone, setChDone] = useState<CH.Done | null>(null);
+  const [poster, setPoster] = useState<CH.Done | null>(null);
   const measures = useMeasures();
   const planCtx = {
     goal: food.f.targets.goal,
@@ -230,8 +232,13 @@ export default function App() {
     const r = CH.reconcile(chs.c, chInput, Date.now());
     if (r.next === chs.c) return;
     chs.change(() => r.next);
-    if (r.completed) setChDone(r.completed.id);
+    if (r.completed) setChDone(r.completed);
   }, [chInput, chs.c, ymd(now)]);
+  const chDayOffer = useMemo(() => CH.suggestDay(chs.c, chInput, now), [chs.c, chInput, ymd(now)]);
+  // One reminder on the last day, only when you are 1 or 2 away.
+  useEffect(() => {
+    rescheduleChallenge(chs.c.active, chInput).catch(() => {});
+  }, [chs.c.active, chInput]);
   const freshBadges = useMemo(() => (state.badgesSeen ? earnedNow.filter((id) => !state.badgesSeen!.includes(id)) : []), [earnedNow, state.badgesSeen]);
   useEffect(() => {
     if (state.onboarded && state.badgesSeen == null) update({ badgesSeen: earnedNow });
@@ -374,6 +381,7 @@ export default function App() {
   useEffect(() => {
     const open = (r?: unknown) => {
       if (r === 'review') setRoute('review');
+      if (r === 'challenges') { setFrom('today'); setRoute('challenges'); }
       if (r === 'workout') setRoute('workout');
       if (r === 'move') setRoute('today');
       if (r === 'addMeal') {
@@ -423,7 +431,7 @@ export default function App() {
       workout: prevRoute.current === 'train' ? 'train' : 'today',
       exercise: from, library: 'settings', updates: 'settings', privacy: 'settings', backup: 'settings', starterSettings: 'settings', health: 'settings',
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
-      challenges: from, challengeOffer: 'challenges', goals: 'progress', prs: 'progress', commit: 'goals', measure: 'progress', review: 'progress',
+      challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: 'progress', prs: 'progress', commit: 'goals', measure: 'progress', review: 'progress',
       mealTimes: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
@@ -864,9 +872,11 @@ export default function App() {
           offer={offerPick}
           onBack={() => setRoute(from === 'challenges' ? 'challenges' : 'today')}
           onAccept={() => { chs.change((x) => CH.accept(x, offerPick)); setRoute('challenges'); }}
-          onKeep={() => { chs.change((x) => CH.decline(x, Date.now())); setRoute('today'); }}
+          onKeep={() => { chs.change((x) => (offerPick.kind === 'DAY' ? CH.declineDay(x, Date.now()) : CH.decline(x, Date.now()))); setRoute('today'); }}
           onPick={() => setRoute('challenges')}
         />
+      ) : route === 'challengePoster' && poster ? (
+        <PosterScreen d={poster} inp={chInput} onBack={() => setRoute('challenges')} />
       ) : route === 'challenges' ? (
         <ChallengesScreen
           c={chs.c}
@@ -877,6 +887,8 @@ export default function App() {
           onBack={() => setRoute(from === 'progress' ? 'progress' : 'today')}
           onOpen={(o) => { setOfferPick(o); go('challengeOffer', 'challenges'); }}
           onDrop={() => chs.change(CH.dropActive)}
+          onDropDay={() => chs.change(CH.dropDay)}
+          onShare={(d) => { setPoster(d); go('challengePoster', 'challenges'); }}
           onPause={(p) => chs.change((x) => CH.setPaused(x, p))}
         />
       ) : route === 'prs' ? (
@@ -912,7 +924,17 @@ export default function App() {
           onWater={() => setRoute('water')}
           train={loggedToday ? null : todayOf(plan.saved?.plan, now)}
           onTrain={() => setRoute('train')}
-          challenge={<ChallengeCard c={chs.c} offer={chOffer} inp={chInput} now={now} onPress={() => (chs.c.active || !chOffer ? go('challenges', 'today') : (setOfferPick(chOffer), go('challengeOffer', 'today')))} />}
+          challenge={
+            <ChallengeCard
+              c={chs.c}
+              offer={chOffer}
+              dayOffer={chDayOffer}
+              inp={chInput}
+              now={now}
+              onMain={() => (chs.c.active || !chOffer ? go('challenges', 'today') : (setOfferPick(chOffer), go('challengeOffer', 'today')))}
+              onDay={(o) => (o ? (setOfferPick(o), go('challengeOffer', 'today')) : go('challenges', 'today'))}
+            />
+          }
         />
       );
   }
@@ -964,7 +986,7 @@ export default function App() {
         </Pressable>
       ) : null}
       {laterPicker.sheet}
-      <ChallengeDone id={chDone} onClose={() => setChDone(null)} />
+      <ChallengeDone d={chDone} onClose={() => setChDone(null)} onShare={(d) => { setChDone(null); setPoster(d); go('challengePoster', 'challenges'); }} />
       <BadgePopup ids={freshBadges} onClose={() => update({ badgesSeen: earnedNow })} />
     </View>
   );
