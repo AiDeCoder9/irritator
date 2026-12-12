@@ -130,6 +130,7 @@ const ROW_ICON: Record<string, GlyphName> = {
   'Training plan': 'dumbbell',
   Goals: 'target',
   'Weekly review': 'chart',
+  Challenges: 'target',
 };
 
 /** A row inside a Card with pad 8. Hairline above every row but the first. */

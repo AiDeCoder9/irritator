@@ -1,6 +1,6 @@
 import { hoursText, SLEEP_MAX, SLEEP_MIN, type SleepCardModel } from './sleepCore';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { activeGym, travelOf } from './gym';
@@ -101,6 +101,7 @@ export function TodayScreen({
   onTrain,
   onLaterChange,
   onLaterNow,
+  challenge,
 }: {
   s: State;
   now: number;
@@ -122,6 +123,8 @@ export function TodayScreen({
   onWater?: () => void;
   onLaterChange?: () => void;
   onLaterNow?: () => void;
+  /** The challenge card, drawn below the workout card. */
+  challenge?: ReactNode;
   onToggle: () => void;
   onTest: () => void;
   onSchedule: () => void;
@@ -286,6 +289,8 @@ export function TodayScreen({
             </Card>
           </Pressable>
         ) : null}
+
+        {challenge}
 
         {sleep ? (
           <Card pad={18} style={{ gap: 12 }}>

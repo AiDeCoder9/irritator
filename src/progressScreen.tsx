@@ -216,9 +216,13 @@ export function ProgressScreen({
   workouts,
   onMeasure,
   onRecords,
+  badges = 0,
+  onChallenges,
 }: {
   onMeasure?: () => void;
   onRecords?: () => void;
+  badges?: number;
+  onChallenges?: () => void;
   workouts?: Workouts;
   s: State;
   water: Water;
@@ -291,6 +295,7 @@ export function ProgressScreen({
 
         <Card pad={8}>
           <Row first title="Goals" sub="Weight, BMI, calories, water, gym days" right={<Chevron />} onPress={onGoals} />
+          {onChallenges ? <Row title="Challenges" sub={badges ? `${badges} badge${badges === 1 ? '' : 's'} earned` : 'A weekly goal, with a badge to earn'} right={<Chevron />} onPress={onChallenges} /> : null}
           {onRecords ? <Row title="Lift records" sub="Your best lifts by muscle" right={<Chevron />} onPress={onRecords} /> : null}
           {onMeasure ? <Row title="Body measurements" sub="Waist, chest, hips, arm, thigh, neck" right={<Chevron />} onPress={onMeasure} /> : null}
           <Row title="Weekly review" sub="The last 7 days in one place" right={<Chevron />} onPress={onReview} />
