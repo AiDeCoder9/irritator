@@ -1,6 +1,6 @@
 import { hoursText, SLEEP_MAX, SLEEP_MIN, type SleepCardModel } from './sleepCore';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { activeGym, travelOf } from './gym';
@@ -18,7 +18,8 @@ import { useTimePicker } from './timePicker';
 import type { State } from './store';
 import { color, font, SKIP_WAIT_SEC, TAKEOVER_AFTER_MIN } from './theme';
 import { Button, Card, Chevron, Chip, Hero, LinkButton, Row, Stepper, Steps, T, Tape, Toggle, topInset, Titled } from './ui';
-import { Drop, Flag, Ring } from './art';
+import { Drop, Flag, GlyphTile, Ring } from './art';
+import { alarmFull, orderFor, type Focus, type Id } from './todayCore';
 import { Dumbbell, FillBar, Moon, Sunrise } from './viz';
 
 type Patch = (p: Partial<State>) => void;
@@ -102,6 +103,8 @@ export function TodayScreen({
   onLaterChange,
   onLaterNow,
   challenge,
+  focus = 'alarm',
+  gymPct,
 }: {
   s: State;
   now: number;
@@ -125,6 +128,10 @@ export function TodayScreen({
   onLaterNow?: () => void;
   /** The challenge card, drawn below the workout card. */
   challenge?: ReactNode;
+  /** Which part of the day matters now. That card moves up and lights. */
+  focus?: Focus;
+  /** How far today's workout is: 0 to 100. */
+  gymPct?: number;
   onToggle: () => void;
   onTest: () => void;
   onSchedule: () => void;
@@ -139,32 +146,31 @@ export function TodayScreen({
   const fg = on ? color.ink : color.text;
   const soft = on ? color.inkSoft : color.text2;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: color.black }}>
-      <ScrollView contentContainerStyle={{ ...page, flexGrow: 1 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Hero size={30} tint={color.text}>
-            Today
-          </Hero>
-          <View style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: color.yellow, justifyContent: 'center' }}>
-            <T size={14} weight="bold" tint={color.yellow}>
-              Day {s.streak + 1}
-            </T>
-          </View>
+  const order = orderFor(focus);
+  const compactAlarm = (
+    <Card pad={16} style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={14} weight="semibold" tint={color.text2}>{on ? `Next alarm, ${dayName(s.alarmAt!)}${nextRun ? ', run' : ''}` : 'Alarm is off'}</T>
+          <T size={24} weight="bold" style={{ fontVariant: ['tabular-nums'] }}>{`${hour12} ${ampm}`}</T>
         </View>
-
-        {laterBy != null ? (
-          <Card bg={color.black} pad={20} style={{ gap: 10, borderWidth: 2, borderColor: color.yellow }}>
-            <T size={13} weight="bold" tint={color.yellow}>Training later today</T>
-            <T size={28} weight="bold">{`Leave home at ${timeText(laterBy)}`}</T>
-            <T size={14} tint={color.text2}>{`The countdown starts ${inText(laterBy - s.countdownMin * 60_000 - now)}. No reminders until then.`}</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {onLaterChange ? <View style={{ flex: 1 }}><Button label="Change time" height={48} bg={color.surface2} fg={color.text} onPress={onLaterChange} /></View> : null}
-              {onLaterNow ? <View style={{ flex: 1 }}><Button label="Go now" height={48} onPress={onLaterNow} /></View> : null}
-            </View>
-          </Card>
-        ) : null}
-
+        <Toggle on={on} onPress={onToggle} label="Alarm" tone="yellow" />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {DAY_ORDER.map((d) => (
+          <View key={d} accessible accessibilityLabel={`${DAY_NAMES[d]} ${s.days[d] ? 'on' : 'off'}`} style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: s.days[d] ? color.surface2 : 'transparent', borderWidth: s.days[d] ? 0 : 1.5, borderColor: color.line }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 12, color: s.days[d] ? color.text : color.text2 }}>{DAY_LETTERS[d]}</Text>
+          </View>
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" onPress={onSchedule} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        <T size={15} weight="bold">Edit schedule ›</T>
+      </Pressable>
+    </Card>
+  );
+  const full = alarmFull(focus);
+  const nodes: Record<Id, ReactNode> = {
+    alarm: full ? (<>
         <Card bg={on ? color.yellow : color.surface} pad={24} radius={32} style={{ gap: 10, overflow: 'hidden' }}>
           <Sunrise tint={on ? color.ink : color.yellow} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -215,9 +221,11 @@ export function TodayScreen({
             </T>
           </Pressable>
         </Card>
-
+</>) : compactAlarm,
+    form: (<>
         {formCard(s, now)}
-
+</>),
+    place: (<>
         {nextRun ? (
           <Card pad={18} style={{ gap: 4 }}>
             <T size={14} weight="semibold" tint={color.text2}>
@@ -253,7 +261,8 @@ export function TodayScreen({
           </Card>
         </Pressable>
         )}
-
+</>),
+    workout: (<>
         {gymNow && onLog ? (
           <Card bg={color.yellow} pad={20} radius={28} style={{ gap: 10, overflow: 'hidden' }}>
             <View pointerEvents="none" style={{ position: 'absolute', right: -8, top: -6, opacity: 0.16 }}>
@@ -289,9 +298,11 @@ export function TodayScreen({
             </Card>
           </Pressable>
         ) : null}
-
+</>),
+    challenge: (<>
         {challenge}
-
+</>),
+    sleep: (<>
         {sleep ? (
           <Card pad={18} style={{ gap: 12 }}>
             {sleep.bed ? (
@@ -317,7 +328,8 @@ export function TodayScreen({
             ) : null}
           </Card>
         ) : null}
-
+</>),
+    safety: (<>
         {safetyPrompt && onSafety ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Health and safety questions" onPress={onSafety} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Card pad={18} style={{ gap: 4 }}>
@@ -330,7 +342,8 @@ export function TodayScreen({
             </Card>
           </Pressable>
         ) : null}
-
+</>),
+    food: (<>
         {food && onFood ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Food" onPress={onFood} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -354,7 +367,8 @@ export function TodayScreen({
             </Card>
           </Pressable>
         ) : null}
-
+</>),
+    water: (<>
         {water && onWater ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Water" onPress={onWater} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -373,6 +387,72 @@ export function TodayScreen({
             </Card>
           </Pressable>
         ) : null}
+</>),
+  };
+  /** The card that matters now gets a yellow outline and a short label. The yellow workout card already stands out. */
+  const boxed = (id: Id, node: ReactNode): ReactNode => {
+    const label = id === 'food' && focus === 'food' ? 'Meal time' : id === 'sleep' && focus === 'sleep' ? 'Wind down' : id === 'workout' && focus === 'gym' && !gymNow ? "Today's workout" : null;
+    if (!label) return node;
+    return (
+      <View style={{ gap: 6 }}>
+        <T size={14} weight="bold" tint={color.yellow}>{label}</T>
+        <View style={{ borderRadius: 28, borderWidth: 2, borderColor: color.yellow, overflow: 'hidden' }}>{node}</View>
+      </View>
+    );
+  };
+  const ringItems: { key: string; label: string; icon: 'dumbbell' | 'drop' | 'food' | 'moon'; pct: number; lit: boolean; tint: string; onPress?: () => void }[] = [
+    { key: 'gym', label: 'Gym', icon: 'dumbbell', pct: gymPct ?? 0, lit: focus === 'gym' || focus === 'done', tint: color.yellow, onPress: gymNow && onLog ? onLog : onTrain },
+    ...(water ? [{ key: 'water', label: 'Water', icon: 'drop' as const, pct: water.pct ?? 0, lit: false, tint: color.water, onPress: onWater }] : []),
+    ...(food ? [{ key: 'food', label: 'Food', icon: 'food' as const, pct: food.target > 0 ? Math.min(100, (food.eaten / food.target) * 100) : 0, lit: focus === 'food', tint: color.yellow, onPress: onFood }] : []),
+    ...(sleep ? [{ key: 'sleep', label: 'Sleep', icon: 'moon' as const, pct: sleep.slept?.pct ?? 0, lit: focus === 'sleep', tint: color.yellow }] : []),
+  ];
+  const ringsRow = (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {ringItems.map((r) => {
+        const done = r.pct >= 100;
+        return (
+          <Pressable key={r.key} disabled={!r.onPress} accessibilityRole={r.onPress ? 'button' : undefined} accessibilityLabel={`${r.label}, ${Math.round(r.pct)} percent${r.lit ? ', needs you now' : ''}`} onPress={r.onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingTop: 10, paddingBottom: 8, borderRadius: 20, backgroundColor: r.lit ? 'rgba(255,214,10,0.12)' : color.surface, borderWidth: r.lit ? 1.5 : 0, borderColor: color.yellow, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Ring pct={r.pct} size={52} stroke={6} tint={done ? color.ok : r.tint}>
+              <GlyphTile name={r.icon} size={26} />
+            </Ring>
+            <T size={12} weight={r.lit ? 'bold' : 'semibold'} tint={r.lit ? color.yellow : color.text2}>{r.label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: color.black }}>
+      <ScrollView contentContainerStyle={{ ...page, flexGrow: 1 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Hero size={30} tint={color.text}>
+            Today
+          </Hero>
+          <View style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: color.yellow, justifyContent: 'center' }}>
+            <T size={14} weight="bold" tint={color.yellow}>
+              Day {s.streak + 1}
+            </T>
+          </View>
+        </View>
+
+        {laterBy != null ? (
+          <Card bg={color.black} pad={20} style={{ gap: 10, borderWidth: 2, borderColor: color.yellow }}>
+            <T size={13} weight="bold" tint={color.yellow}>Training later today</T>
+            <T size={28} weight="bold">{`Leave home at ${timeText(laterBy)}`}</T>
+            <T size={14} tint={color.text2}>{`The countdown starts ${inText(laterBy - s.countdownMin * 60_000 - now)}. No reminders until then.`}</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {onLaterChange ? <View style={{ flex: 1 }}><Button label="Change time" height={48} bg={color.surface2} fg={color.text} onPress={onLaterChange} /></View> : null}
+              {onLaterNow ? <View style={{ flex: 1 }}><Button label="Go now" height={48} onPress={onLaterNow} /></View> : null}
+            </View>
+          </Card>
+        ) : null}
+
+        {ringsRow}
+
+        {order.map((id) => (
+          <Fragment key={id}>{boxed(id, nodes[id])}</Fragment>
+        ))}
 
         {notes.map((n) => (
           <T key={n} size={15} weight="semibold" tint={color.yellow}>

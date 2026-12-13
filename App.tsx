@@ -55,7 +55,8 @@ import { rescheduleReview } from './src/reviewNotify';
 import { isActive, judge } from './src/verifyCore';
 import { stepsSince } from './src/health';
 import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary, sleepText } from './src/health';
-import { sleepCard } from './src/sleepCore';
+import { sleepCard, wakeAt as sleepWakeAt } from './src/sleepCore';
+import { focusOf, pctOf } from './src/todayCore';
 import { achievementsOf, earnedIds } from './src/achievementsCore';
 import { BadgePopup } from './src/badgePopup';
 import * as CH from './src/challengeCore';
@@ -373,6 +374,23 @@ export default function App() {
     const t = planToday && planToday.kind !== 'rest' ? planToday : null;
     return { title: t ? t.title : 'Extra training', minutes: t ? t.minutes : 0, all: sess.exercises.map((e) => ({ name: e.name, dose: e.planned ? e.dose : 'extra' })), done: doneCount(sess), total: sess.exercises.length, finished: loggedToday };
   })();
+
+  // Which part of the day matters now: Today lights that card and moves it to the top.
+  const wakeMs = sleepWakeAt(state, now);
+  const todayFocus = focusOf({
+    now,
+    alarmAt: state.alarmAt,
+    atGym: !!gymNow && !loggedToday,
+    loggedAt: todaySession?.finishedAt ?? null,
+    workoutWaiting: !loggedToday && !!todayOf(plan.saved?.plan, now),
+    mealTimes: food.f.remind.times,
+    mealsOn: !safety.hideFood,
+    eatenKcal: foodToday.kcal,
+    targetKcal: foodTarget.kcal,
+    bedAt: state.sleep.enabled && wakeMs != null ? wakeMs - state.sleep.hours * 3_600_000 : null,
+    wakeAt: state.sleep.enabled ? wakeMs : null,
+  });
+
 
   // Sunday review reminders, and opening the review when its notification is tapped.
   useEffect(() => {
@@ -924,6 +942,8 @@ export default function App() {
           onWater={() => setRoute('water')}
           train={loggedToday ? null : todayOf(plan.saved?.plan, now)}
           onTrain={() => setRoute('train')}
+          focus={todayFocus}
+          gymPct={loggedToday ? 100 : gymNow ? pctOf(gymNow.done, gymNow.total) : 0}
           challenge={
             <ChallengeCard
               c={chs.c}
