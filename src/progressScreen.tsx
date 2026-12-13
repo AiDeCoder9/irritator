@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { achievementsOf } from './achievementsCore';
 import type { Workouts } from './workoutCore';
@@ -8,7 +8,10 @@ import type { State } from './store';
 import { color, font } from './theme';
 import { Button, Card, Chevron, Hero, LinkButton, Row, T, topInset, Titled } from './ui';
 import type { ReactNode } from 'react';
-import { Bolt, Drop, Mountain, Ring, Walker, WeightLine } from './art';
+import { Bolt, Drop, Glyph, Mountain, Ring, Walker, WeightLine } from './art';
+import { prWall } from './prCore';
+import { plateauHint } from './plateauCore';
+import { historyOf, prText } from './workoutCore';
 import { FillBar } from './viz';
 import { formOf } from './formCore';
 import { nudgeFor, weightChange, weightRate } from './weightCore';
@@ -49,7 +52,19 @@ function Dot({ c }: { c: Cell }) {
   );
 }
 
-function Stat({ value, label, sub, visual }: { value: string; label: string; sub?: string; visual?: ReactNode }) {
+function Stat({ value, label, sub, visual, wide }: { value: string; label: string; sub?: string; visual?: ReactNode; wide?: boolean }) {
+  if (wide) {
+    return (
+      <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T size={14} weight="semibold" tint={color.text2}>{label}</T>
+          <Hero size={32} tint={color.text}>{value}</Hero>
+          {sub ? <T size={14} tint={color.text2}>{sub}</T> : null}
+        </View>
+        {visual}
+      </Card>
+    );
+  }
   return (
     <Card pad={16} style={{ flex: 1, gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -218,11 +233,17 @@ export function ProgressScreen({
   onRecords,
   badges = 0,
   onChallenges,
+  challengeStrip,
+  badgeCase,
 }: {
   onMeasure?: () => void;
   onRecords?: () => void;
   badges?: number;
   onChallenges?: () => void;
+  /** The active challenge card, drawn under the summary. */
+  challengeStrip?: ReactNode;
+  /** The badges you have earned from challenges. */
+  badgeCase?: ReactNode;
   workouts?: Workouts;
   s: State;
   water: Water;
@@ -245,6 +266,20 @@ export function ProgressScreen({
     if (total >= goal) waterDays++;
   }
 
+  const [tab, setTab] = useState<'show' | 'strength' | 'body' | 'trophies'>('show');
+  const f = formOf(s.history, s.days, now);
+  const left = Math.max(0, st.weekScheduled - st.weekDone);
+  const weekLine = st.weekScheduled === 0 ? 'No gym days this week' : left === 0 ? 'Week done. Well played.' : left === 1 ? 'One more day closes your week' : `${left} more days close your week`;
+  const streakLine = st.best > st.streak ? `Your best is ${st.best}.` : st.streak > 0 ? "That's your best so far." : 'Go today and it starts again.';
+  const wall = workouts ? prWall(workouts.prs, now) : null;
+  const latest = wall ? wall.groups.flatMap((g) => g.items).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3) : [];
+  const stuck = workouts
+    ? Object.keys(workouts.prs).map((n) => ({ n, h: plateauHint(historyOf(workouts, n, 10)) })).filter((x) => x.h).sort((a, b) => b.h!.stuck - a.h!.stuck).slice(0, 2)
+    : [];
+  const logged = workouts ? Object.values(workouts.sessions).filter((x) => x.finishedAt != null).length : 0;
+  const hideWeight = safetyOf(targets.health).hideWeight;
+  const TABS: [typeof tab, string][] = [['show', 'Showing up'], ['strength', 'Strength'], ['body', 'Body'], ['trophies', 'Trophies']];
+
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
@@ -252,58 +287,129 @@ export function ProgressScreen({
           Progress
         </Titled>
 
-        <Card bg={color.yellow} pad={24} radius={32} style={{ gap: 6, overflow: 'hidden' }}>
-          <Bolt />
-          <T size={14} weight="bold" tint={color.inkSoft}>
-            Days in a row
-          </T>
-          <Hero size={110} tint={color.ink} fit>
-            {String(st.streak)}
-          </Hero>
-          <T size={15} weight="semibold" tint={color.inkSoft}>
-            {st.best > st.streak ? `Your best is ${st.best}.` : st.streak > 0 ? "That's your best so far." : 'Go today and it starts again.'}
-          </T>
+        <Card pad={20} radius={28} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, overflow: 'hidden' }}>
+          <Bolt size={150} tint={color.yellow} opacity={0.07} />
+          <Ring pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} size={104} stroke={12}>
+            <View style={{ alignItems: 'center' }}>
+              <T size={28} weight="bold" style={{ fontVariant: ['tabular-nums'] }}>{`${st.weekDone}/${st.weekScheduled}`}</T>
+              <T size={12} weight="semibold" tint={color.text2}>gym days</T>
+            </View>
+          </Ring>
+          <View style={{ flex: 1, gap: 10 }}>
+            <T size={22} weight="bold">{weekLine}</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: color.yellow }}>
+                <Glyph name="bolt" size={16} tint={color.ink} />
+                <T size={14} weight="bold" tint={color.ink}>{`${st.streak} days in a row`}</T>
+              </View>
+              <View style={{ justifyContent: 'center', height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: color.surface2 }}>
+                <T size={14} weight="bold">{`Form ${f.score}`}</T>
+              </View>
+            </View>
+            <T size={13} tint={color.text2}>{streakLine}</T>
+          </View>
         </Card>
 
-        <Card pad={18} style={{ gap: 14 }}>
-          <T size={14} weight="semibold" tint={color.text2}>
-            Last 14 days
-          </T>
-          <View style={{ flexDirection: 'row' }}>{cells.slice(0, 7).map((c) => <Dot key={c.date} c={c} />)}</View>
-          <View style={{ flexDirection: 'row' }}>{cells.slice(7).map((c) => <Dot key={c.date} c={c} />)}</View>
-        </Card>
+        {challengeStrip}
 
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" visual={<Ring pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} size={44} stroke={7} />} />
-          <Stat value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" visual={<Ring pct={st.consistency ?? 0} size={44} stroke={7} tint={color.ok} />} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" visual={<Drop pct={(waterDays / 7) * 100} w={34} />} />
-          <Stat value={String(st.runs)} label="Runs" sub="Logged in the last 28 days" visual={<Walker size={44} tint={color.water} />} />
+        <View style={{ flexDirection: 'row', gap: 2, padding: 3, backgroundColor: color.surface, borderRadius: 18 }}>
+          {TABS.map(([k, label]) => (
+            <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={({ pressed }) => ({ flex: 1, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? color.yellow : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <T size={13} weight="bold" tint={tab === k ? color.ink : color.text2}>{label}</T>
+            </Pressable>
+          ))}
         </View>
 
-        <FormCard s={s} now={now} />
-
-        {workouts ? <AchievementsCard s={s} workouts={workouts} /> : null}
-
-        {safetyOf(targets.health).hideWeight ? null : (
+        {tab === 'show' ? (
           <>
-            <WeightCard water={water} targets={targets} now={now} onLogWeight={onLogWeight} onApply={onApply} />
-            <GoalCard water={water} targets={targets} now={now} />
+            <Card pad={18} style={{ gap: 14 }}>
+              <T size={14} weight="semibold" tint={color.text2}>
+                Last 14 days
+              </T>
+              <View style={{ flexDirection: 'row' }}>{cells.slice(0, 7).map((c) => <Dot key={c.date} c={c} />)}</View>
+              <View style={{ flexDirection: 'row' }}>{cells.slice(7).map((c) => <Dot key={c.date} c={c} />)}</View>
+            </Card>
+            <Stat wide value={`${st.weekDone} of ${st.weekScheduled}`} label="This week" sub="Gym days, Monday on" visual={<Ring pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} size={64} stroke={9} />} />
+            <Stat wide value={st.consistency == null ? '–' : `${st.consistency}%`} label="Consistency" sub="Scheduled days you went, last 28" visual={<Ring pct={st.consistency ?? 0} size={64} stroke={9} tint={color.yellow} />} />
+            <Stat wide value={`${waterDays} of 7`} label="Water goal" sub="Days you hit your goal" visual={<Drop pct={(waterDays / 7) * 100} w={52} />} />
+            <Stat wide value={String(st.runs)} label="Runs" sub="Logged in the last 28 days" visual={<Walker size={64} tint={color.water} />} />
+            <FormCard s={s} now={now} />
+            <Card pad={8}>
+              <Row first title="Weekly review" sub="The last 7 days in one place" right={<Chevron />} onPress={onReview} />
+            </Card>
+            <T size={13} tint={color.text2}>
+              History starts the day this screen was added. Earlier days are not counted. A missed day counts as a skip. Excused days don't count for or against you.
+            </T>
           </>
-        )}
+        ) : null}
 
-        <Card pad={8}>
-          <Row first title="Goals" sub="Weight, BMI, calories, water, gym days" right={<Chevron />} onPress={onGoals} />
-          {onChallenges ? <Row title="Challenges" sub={badges ? `${badges} badge${badges === 1 ? '' : 's'} earned` : 'A weekly goal, with a badge to earn'} right={<Chevron />} onPress={onChallenges} /> : null}
-          {onRecords ? <Row title="Lift records" sub="Your best lifts by muscle" right={<Chevron />} onPress={onRecords} /> : null}
-          {onMeasure ? <Row title="Body measurements" sub="Waist, chest, hips, arm, thigh, neck" right={<Chevron />} onPress={onMeasure} /> : null}
-          <Row title="Weekly review" sub="The last 7 days in one place" right={<Chevron />} onPress={onReview} />
-        </Card>
+        {tab === 'strength' ? (
+          <>
+            {latest.length ? (
+              <Card pad={0} style={{ overflow: 'hidden' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', padding: 16, paddingBottom: 6 }}>
+                  <T size={14} weight="semibold" tint={color.text2}>Latest records</T>
+                  <T size={13} tint={color.text2}>{wall && wall.fresh ? `${wall.fresh} in the last 2 weeks` : `${wall?.total ?? 0} lifts`}</T>
+                </View>
+                {latest.map((it, i) => (
+                  <View key={it.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
+                    <View style={{ flex: 1 }}>
+                      <T size={16} weight="semibold">{it.name}</T>
+                      {it.est1rm ? <T size={13} tint={color.text2}>{`About ${it.est1rm} kg for one rep`}</T> : null}
+                    </View>
+                    <T size={16} weight="bold" tint={color.yellow}>{prText(it)}</T>
+                  </View>
+                ))}
+              </Card>
+            ) : (
+              <Card pad={18} style={{ gap: 6 }}>
+                <T size={17} weight="bold">No records yet</T>
+                <T size={14} tint={color.text2}>Finish a workout with weights and your best lifts show up here. You can also import old workouts in Backup and restore.</T>
+              </Card>
+            )}
+            {stuck.map((x) => (
+              <Card key={x.n} pad={16} style={{ gap: 4, borderWidth: 1.5, borderColor: color.yellow }}>
+                <T size={16} weight="bold">{x.n}</T>
+                <T size={15} weight="bold" tint={color.yellow}>{x.h!.headline}</T>
+                <T size={14} tint={color.text2}>{x.h!.tip}</T>
+              </Card>
+            ))}
+            <Stat wide value={String(logged)} label="Workouts logged" sub="Finished and saved" visual={<Ring pct={Math.min(100, (logged / 50) * 100)} size={64} stroke={9} />} />
+            {onRecords ? <Card pad={8}><Row first title="Lift records" sub="Your best lifts by muscle" right={<Chevron />} onPress={onRecords} /></Card> : null}
+          </>
+        ) : null}
 
-        <T size={13} tint={color.text2}>
-          History starts the day this screen was added. Earlier days are not counted. A missed day counts as a skip. Excused days don't count for or against you.
-        </T>
+        {tab === 'body' ? (
+          <>
+            {hideWeight ? null : (
+              <>
+                <WeightCard water={water} targets={targets} now={now} onLogWeight={onLogWeight} onApply={onApply} />
+                <GoalCard water={water} targets={targets} now={now} />
+              </>
+            )}
+            <Card pad={8}>
+              {onMeasure ? <Row first title="Body measurements" sub="Waist, chest, hips, arm, thigh, neck" right={<Chevron />} onPress={onMeasure} /> : null}
+              <Row first={!onMeasure} title="Goals" sub="Weight, BMI, calories, water, gym days" right={<Chevron />} onPress={onGoals} />
+            </Card>
+          </>
+        ) : null}
+
+        {tab === 'trophies' ? (
+          <>
+            {badgeCase ? (
+              <Card pad={18} style={{ gap: 14 }}>
+                <T size={14} weight="semibold" tint={color.text2}>Challenge badges</T>
+                {badgeCase}
+              </Card>
+            ) : null}
+            {workouts ? <AchievementsCard s={s} workouts={workouts} /> : null}
+            {onChallenges ? (
+              <Card pad={8}>
+                <Row first title="Challenges" sub={badges ? `${badges} badge${badges === 1 ? '' : 's'} earned` : 'A weekly goal, with a badge to earn'} right={<Chevron />} onPress={onChallenges} />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
       </ScrollView>
     </View>
   );

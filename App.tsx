@@ -61,7 +61,7 @@ import { achievementsOf, earnedIds } from './src/achievementsCore';
 import { BadgePopup } from './src/badgePopup';
 import * as CH from './src/challengeCore';
 import { rescheduleChallenge } from './src/challengeNotify';
-import { ChallengeCard, ChallengeDone, ChallengesScreen, OfferScreen, PosterScreen } from './src/challengeScreens';
+import { ChallengeCard, ChallengeDone, ChallengesScreen, OfferScreen, PosterScreen, TrophyCase } from './src/challengeScreens';
 import { useChallenges } from './src/challengeStore';
 import { MeasureScreen, useMeasures } from './src/measureScreen';
 import { seriesOf } from './src/measureCore';
@@ -876,6 +876,8 @@ export default function App() {
           onMeasure={() => setRoute('measure')}
           onRecords={() => setRoute('prs')}
           badges={CH.earnedIds(chs.c).length}
+          challengeStrip={chs.c.active ? <ChallengeCard c={chs.c} offer={null} dayOffer={null} inp={chInput} now={now} onMain={() => go('challenges', 'progress')} onDay={() => {}} /> : null}
+          badgeCase={<TrophyCase c={chs.c} onShare={(d) => { setPoster(d); go('challengePoster', 'challenges'); }} />}
           onChallenges={() => go('challenges', 'progress')}
           onLogWeight={(kg) => water.change((x) => setWeight(x, kg))}
           onApply={(delta) =>
