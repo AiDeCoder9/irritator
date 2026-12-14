@@ -14,6 +14,7 @@ These docs describe the app as it is on `main` at commit `5465bdb` (version 0.6.
 | [Alarm and check-in](alarm-and-checkin.md) | The alarm, nags, phases, streaks, background geofencing and the PR #1 fix |
 | [Development](development.md) | Setting up, running, testing, building the APK and shipping updates |
 | [Known issues and tech debt](known-issues.md) | Bugs, dead code and stale docs found while writing these pages |
+| [Fix plan](fix-plan.md) | How the known issues would be fixed, in six batches, with open decisions |
 | [Roadmap](roadmap.md) | The 14 ranked picks from the gap review, each with a short spec |
 | [Spec: fair streaks](specs/01-fair-streaks.md) | Detailed spec for pick 1 |
 | [Spec: shrink, don't skip](specs/02-shrink-dont-skip.md) | Detailed spec for pick 2 |
