@@ -1,41 +1,32 @@
-# IRRITATOR: alarm test build (spike 1)
+# IRRITATOR
 
-This build tests the riskiest part first: does an alarm, a countdown and escalating nags survive on your Samsung S24 Ultra?
+An Android fitness app built around a gym alarm that keeps nagging until you check in at the gym. Around the alarm it has generated training plans, workout logging, food, water, sleep, body measurements, challenges and progress. Everything is stored on the phone, with no account and no server of its own.
 
-What works:
-- Its own alarm (rings over the lock screen), dismiss to start your countdown (5 to 30 min, steps of 5)
-- Nags: a quiet one at half time, loud ones at leave-by, +3, +6, +9 minutes, then a full-screen motivation screen at +10
-- Skip needs a 30-second wait and a typed reason (streak resets)
-- "I'm at the gym" is a manual button that stands in for gym check-in until location and steps exist
+Built with Expo SDK 58 and React Native. Version 0.6.0.
 
-Not built yet: gym check-in (location and steps), app locking, progress screen, decay estimate.
+## Documentation
 
-## Set up the phone (once)
-1. Settings > About phone > Software information, tap Build number 7 times.
-2. Settings > Developer options > turn on USB debugging.
-3. Plug the phone into your computer and accept the "Allow USB debugging" prompt.
+All documentation is in [`docs/`](docs/README.md):
 
-## Build and install
-Needs Node 20 or newer and Android Studio (for the Android SDK and its bundled JDK).
+- [Features](docs/features.md): what the app does, area by area
+- [Architecture](docs/architecture.md): code layout, how screens are chosen, what runs when
+- [Data model](docs/data-model.md): every saved key, its shape, retention and backup
+- [Alarm and check-in](docs/alarm-and-checkin.md): alarm, nags, phases, streaks and background check-in
+- [Development](docs/development.md): set up, run, test, build the APK and ship updates
+- [Known issues and tech debt](docs/known-issues.md)
+- [Roadmap](docs/roadmap.md), with detailed specs for [fair streaks](docs/specs/01-fair-streaks.md), [shrink, don't skip](docs/specs/02-shrink-dont-skip.md) and the [accountability buddy](docs/specs/03-accountability-buddy.md)
 
-    cd irritator-app
-    npm install
-    npx expo run:android
+## Quick start
 
-The first build takes 5 to 15 minutes. It installs a development build on your phone. This will not work in Expo Go.
-If it says it can't find the SDK, set ANDROID_HOME to your Android SDK folder (Android Studio > Settings > Languages & Frameworks > Android SDK shows the path).
+Needs Node 20 or newer, Android Studio and an Android phone with USB debugging. Expo Go will not work, because the app uses native modules.
 
-## Allow things on the phone
-1. Open IRRITATOR, press "Turn alarm on". Allow notifications.
-2. When "Alarms & reminders" opens, turn it on for IRRITATOR, go back, press "Turn alarm on" again.
-3. Settings > Battery > Background usage limits > Never sleeping apps > add IRRITATOR. Also Settings > Apps > IRRITATOR > Battery > Unrestricted.
-4. If the alarm doesn't light up the lock screen, check Settings > Apps > IRRITATOR > Notifications and allow lock screen and full-screen notifications.
+```bash
+npm install
+npx expo run:android
+```
 
-## Tests to run (and tell me what happened)
-Use the 5-minute countdown. Use "Try it: ring in 30 seconds" (bottom of the home screen) each time.
-1. Phone locked, screen off: does the alarm screen appear on time? Is there sound?
-2. Same, but swipe IRRITATOR away from recent apps first.
-3. Same, but restart the phone after pressing the button.
-4. Same, but leave the phone untouched for 30 minutes before pressing nothing (set alarm, then wait).
-5. After dismissing: do the nags arrive at the right times, and does the full screen appear at +10 minutes?
-For anything that fails, note how late it was or whether it never came. Keep your normal Samsung Clock alarm as a backup for the first few mornings.
+The first build takes 5 to 15 minutes. Then allow notifications, "Alarms & reminders" and unrestricted battery for IRRITATOR. Full steps are in [Development](docs/development.md).
+
+## Getting the app without building it
+
+Every push to `main` builds an APK in GitHub Actions and publishes it as a prerelease named `build-<number>`. Download the `.apk` on the phone and install it. Installed apps also update themselves from these releases and from over-the-air JavaScript updates.

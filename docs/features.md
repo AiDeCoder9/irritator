@@ -1,0 +1,170 @@
+# Features
+
+This page lists what a user can do in IRRITATOR today, grouped by area. Each section names the main files so you can find the code. For saved data see [Data model](data-model.md); for the alarm's timing rules see [Alarm and check-in](alarm-and-checkin.md).
+
+The app has three tabs while no alarm is in progress: **Today**, **Progress** and **Settings**. While an alarm is in progress, the alarm screens take over the whole app.
+
+## 1. First-run setup (onboarding)
+
+Files: `src/onboardFlow.tsx`, `src/onboardCore.ts`
+
+An 8-step flow, shown until `state.onboarded` is true:
+
+1. **What you do:** gym, run or both. "I do not work out yet" switches on the Starter walking program instead.
+2. **Goal:** a "look" card, weight, height, age and sex.
+3. **Health flags:** eating disorder, diabetes, GLP-1 medication, heart, thyroid, liver, cholesterol. An eating-disorder answer hides weight, food targets and fasting.
+4. **Training:** days, minutes per session and experience.
+5. **Plan and alarm time:** shows the generated plan and an alarm time you can shift by 15 minutes. "Use this as my schedule" applies the plan's days to the alarm.
+6. **Gym:** current location or an address, check-in radius (50, 100 or 200 m), travel time, or "I only run".
+7. **Permissions:** notifications, location and battery settings.
+8. **You are set:** "Turn alarm on" schedules the first alarm and marks setup done.
+
+The goal, days, plan and gym steps can be skipped. Run-only users skip the gym step.
+
+## 2. The gym alarm (the core feature)
+
+Files: `src/alarm.ts`, `src/phase.ts`, `src/screens.tsx`, `src/motivation.ts`, `src/ringCore.ts`
+
+- **Alarm:** rings over the lock screen at your set time on your chosen weekdays. Each weekday can have its own time and can be a gym day or a run day. Days with the alarm off are rest days.
+- **Re-rings:** until you dismiss it, the alarm rings again every 1, 2, 3, 5, 10 or 15 minutes (default 5), for up to 3 hours.
+- **Countdown:** dismissing starts a leave-by countdown of 5 to 30 minutes (default 20).
+- **Nags:** a message every 5 minutes, quiet before leave-by and loud after it, each stronger than the last.
+- **Takeover:** 10 minutes after leave-by a full-screen motivation screen appears.
+- **"I'll train later today":** pick a time later today; the countdown and nags restart from there.
+- **Skip:** the skip button unlocks after a 30-second wait and a typed reason of at least 3 characters. Skipping resets the streak to 0. The typed reason is not saved (see [Known issues](known-issues.md)).
+- **Excuse:** Injured, Sick or Travelling. The day is logged as excused and the streak is kept. There is no limit on excuses.
+- **Missed day:** if you have not checked in 2 hours after leave-by (or after leaving home, or after the alarm if it was never dismissed), the open app records the day as skipped and resets the streak.
+
+Full timing rules are in [Alarm and check-in](alarm-and-checkin.md).
+
+## 3. Gym check-in
+
+Files: `src/gym.ts`, `src/geofence.ts`, `src/autoCheckInCore.ts`, `src/places.tsx`, `App.tsx` (`verifiedCheckIn`)
+
+- **Manual check-in:** "I'm at the gym" checks your location against every saved gym (radius plus up to 50 m of GPS accuracy). With "Check my location" off, it works anywhere (a testing mode).
+- **Run days:** check-in asks for one line about the run instead of a location. Health Connect is used to look for a recent run.
+- **Automatic check-in:** with background location allowed and "auto check-in" on, arriving at a saved gym after the alarm has rung checks you in, starts the gym visit and shows a notification. Run days stay manual.
+- **Leaving home:** with a home saved, leaving home during the countdown stops the nags and switches to an "on the way" screen. This works in the background with the geofence, and in the foreground by polling every 15 seconds.
+- **Leaving the gym:** ends the gym visit, and reminds you to log your workout if you have not.
+- **Places:** add or edit home and your gyms, with a 6-second undo after removing one. Only the first 5 gyms are watched in the background.
+
+The older "stay 20 minutes" verification flow (`src/verifyCore.ts`, `src/verifyScreen.tsx`) is still in the code but is no longer reachable. See [Known issues](known-issues.md).
+
+## 4. Training plans
+
+Files: `src/planCore.ts`, `src/planEngine.ts`, `src/planScreens.tsx`, `src/plan.ts`, `src/stall.ts`, `src/setBudget.ts`, `src/stretchTag.ts`, `src/weekPlan.tsx`
+
+- **Plan wizard (4 steps):** days and minutes per session (30 to 180); split (auto, full body, upper/lower, push-pull-legs, body part or mix); style (strength, size or fitness) and up to 2 muscles to bring up; experience, equipment (gym, dumbbells or none), joints to avoid, abs and flexibility options.
+- **How a plan is built:** about one exercise per 8 minutes (4 to 22 per session), picked from about 150 library exercises. Sets and reps depend on experience, style and goal. Runs are added for lose or maintain goals. The plan is rebuilt from its inputs each time; only the inputs and tuning are saved.
+- **The plan adapts:**
+  - A lift stuck for 6 or more sessions is swapped for a variation; at 9 or more the rep range changes.
+  - An exercise swapped away twice, or skipped 3 times, is dropped.
+  - Weekly sets per muscle are nudged to stay in range. "Push harder" adds sets up to weekly targets.
+  - Training runs in 4-week blocks with an easy week offered in week 4, and a "Feeling beat up?" button for an easy week now.
+  - On app start, if under half the planned sessions were done the plan gets lighter; at 90% or more it gets harder. A weekday you keep missing moves to another day.
+- **Plan screen:** a 7-day strip and a day page, an Adjust sheet (change a day's focus, too much / just right / too easy, "something is not working"), an undoable list of automatic changes, and a physique target card.
+
+## 5. Workout logging
+
+Files: `src/workoutScreen.tsx`, `src/workoutParts.tsx`, `src/workoutSheets.tsx`, `src/workoutCore.ts`, `src/workoutFinish.tsx`, `src/workout.ts`, `src/timerCore.ts`, `src/circuitCore.ts`
+
+- **Before you start:** muscle map of the session, share per muscle, and a replace button for each exercise.
+- **During the workout:** exercise cards with rows of SET / LAST / KG / REPS / ✓, and a bottom dock showing the current set.
+- **Prefilled sets:** weights and reps come from last session plus progression (double progression; 10% cut after 3 stalled sessions).
+- **Logging a set:** if the prefilled values are right, one tap on DONE ticks the set and starts the rest timer. Changing weight opens a keypad with −2.5 / +2.5 / +5 and "Last" pills and a plate calculator. Reps change only with − and + buttons.
+- **Extras:** supersets, a core circuit of 2 to 3 rounds, warm-up ramps, drop sets, set types, per-exercise notes, add exercises by search, and an effort rating after each exercise.
+- **Rest timer:** starts on tick. Length is your per-exercise choice, then your default, then automatic (60 s small muscles, 90 s most, 120 s big lifts, 180 s for 6 reps or fewer). ±15 s, skip, a buzz at the end, and an overtime counter. Holds use a hold timer instead.
+- **Water and body weight:** a water strip with sip nudges, and optional weight before and after with a suggested drink amount.
+- **Finish screen:** sets, total kg, new records, comparison with last time, a muscle recap and a share card.
+- **Import:** paste a Strong or Hevy CSV to bring in past workouts (`src/importCore.ts`).
+
+One workout is stored per calendar day. Only the newest 120 sessions are kept.
+
+## 6. Exercise library and records
+
+Files: `src/exerciseLibrary.tsx`, `src/exerciseScreen.tsx`, `src/exerciseInfo.ts`, `src/prWall.tsx`, `src/prCore.ts`, `src/plateauCore.ts`, `src/figure/RealMap.tsx`
+
+- **Library:** search and filter by muscle.
+- **Exercise page:** Summary (muscle map, equipment, next weight, record), History (chart and sessions) and How to (steps and common mistakes; 36 exercises have their own guide, the rest use a guide for their muscle group). "Watch how on YouTube" opens a YouTube search.
+- **Records wall:** records grouped by muscle with an estimated 1-rep max; records from the last 14 days are marked NEW. Records can be set or removed by hand.
+- **Plateau tips:** after 3 or more stalled sessions.
+- **Muscle map:** anatomy images tinted by muscle (Z-Anatomy, CC BY-SA). An animated 2D and 3D figure exists in `src/figure/` and `src/figure3d/` but is not shown anywhere.
+
+## 7. Starter walking program
+
+Files: `src/starter.ts`, `src/starterCore.ts`, `src/starterScreens.tsx`
+
+For people who do not work out yet. A daily walk timer starts at 5 to 20 minutes and grows 2 minutes per full week, up to 30. When the timer ends, steps from Health Connect must reach 60 per minute if steps are available. "I moved another way" also counts. Reminders at a set time and an hour later. When Starter is on, the Today tab shows the Starter screen.
+
+## 8. Food
+
+Files: `src/food.ts`, `src/foodCore.ts`, `src/mealScreens.tsx`, `src/foodScreens.tsx`, `src/localFoods.ts`, `src/slotCore.ts`
+
+- **What is tracked:** calories and protein only.
+- **Logging:** meals go into up to 5 named meal slots. A "Your usual" item logs in one tap; portions change by ±0.5 serving or ±10 g.
+- **Sources:** recent meals, saved meals, 35 built-in Nepali and South Asian dishes (offline), and USDA FoodData Central search. Without your own USDA key the shared `DEMO_KEY` is used, which allows about 50 searches a day.
+- **Targets:** a calorie estimate (Mifflin-St Jeor) adjusted for your goal (−300, 0 or +250 kcal) and the day (+150 gym, +250 run), never below 1,500 kcal; protein at 1.4 or 1.8 g per kg.
+- **Fasting timer:** an 8, 10 or 12-hour eating window with open and close notifications.
+- **Meal reminders:** at each meal time and a "Did you eat?" 30 minutes later, skipped if you logged a meal in the hour before.
+- Meals older than 30 days are deleted.
+
+## 9. Water
+
+Files: `src/water.ts`, `src/waterCore.ts`, `src/waterScreens.tsx`
+
+- Goal of about 35 ml per kg (2.5 L default), plus 500 ml on gym days and 750 ml on run days.
+- Buttons for a full container, half, and undo.
+- Reminders on a grid between a start and end hour, with optional repeats every 15 minutes. Each notification has "Drank" and "Half" buttons that log water without opening the app.
+- Drinks older than 14 days are deleted.
+
+## 10. Body, targets and goals
+
+Files: `src/bodyCore.ts`, `src/bodyScreens.tsx`, `src/bodyScreens2.tsx`, `src/measureCore.ts`, `src/measureScreen.tsx`, `src/targetCore.ts`, `src/targetScreens.tsx`, `src/checkinCore.ts`, `src/goalCore.ts`, `src/goalScreens.tsx`
+
+- **Weight:** a smoothed trend weight. (Weight is saved in the water store for historical reasons.)
+- **Measurements:** waist, chest, hips, arm, thigh and neck, back-dated up to 60 days, with kg/lb and cm/in units.
+- **Derived numbers:** body-fat estimate (US Navy method), lean and fat mass, waist-to-height, chest-to-waist, BMI and weekly pace.
+- **Screens:** Log today, Compare, a monthly check-in you can share, and weekly weigh-in reminders.
+- **Targets:** 12 "look" cards, each with a size in kg and a date, a realism verdict, and "Help me choose" (3 questions).
+- **4-week check-in:** compares your real weight pace with what the date needs and offers to move the date, push harder or change the target.
+- **Goals:** a goal weight with a capped pace (lose 0.5 kg or gain 0.25 kg a week), milestones and a commit step.
+
+## 11. Health Connect
+
+Files: `src/health.ts`, `src/healthCore.ts`, `src/healthScreens.tsx`
+
+Read only. The app reads exercise sessions, steps, distance, sleep, weight, active calories and heart rate. It uses them for run check-ins, steps today, sleep over the last 9 nights, active calories today, lowest overnight heart rate over 28 days, and heart rate during runs. Weights from Health Connect are copied into the app's weight log for days without an entry. Nothing is written back.
+
+## 12. Sleep
+
+Files: `src/sleep.ts`, `src/sleepCore.ts`
+
+A bedtime reminder at wake time minus your sleep goal (6 to 10 hours). The wake time is either the gym alarm or a fixed time. The Today tab shows last night's sleep against the goal when Health Connect has it.
+
+## 13. Progress, review and achievements
+
+Files: `src/progressScreen.tsx`, `src/progressCore.ts`, `src/reviewCore.ts`, `src/reviewNotify.ts`, `src/achievementsCore.ts`, `src/badgePopup.tsx`
+
+- **Progress:** streak, this week, consistency over 28 days, the last 14 days as cells, strength, body and trophies sections.
+- **Weekly review:** every Sunday at 18:00 a notification opens a review of the last 7 days (gym, runs, water, food, weight, sleep) with one good thing and one thing to work on.
+- **Achievements:** ladders for days you went, best streak, workouts logged, records and runs, with a popup when a new step is earned.
+
+## 14. Challenges
+
+Files: `src/challengeCore.ts`, `src/challengeScreens.tsx`, `src/challengeStore.ts`, `src/challengeNotify.ts`
+
+Solo challenges offered by the app: weekly challenges in rotation, a 4-week block every 4th week, a 12-week quest after 2 blocks, and day specials on the 1st of the month and on your 30th, 100th and 365th day. Blocks and the quest allow 3 grace days. Progress is worked out from your history, never stored. Finished challenges can be shared as posters. A reminder fires at 17:30 on a challenge's last day when you are 1 or 2 away.
+
+## 15. Sharing
+
+Files: `src/shareCard.tsx`, `src/shareCardCore.ts`, `src/shareArt.tsx`
+
+After a workout, make a share card from 6 stats templates and 21 art templates in 9:16, 4:5 or 1:1, with an optional photo. It is saved as a PNG and shared through Android's share sheet.
+
+## 16. Updates, backup and privacy
+
+Files: `src/updateCore.ts`, `src/updateScreen.tsx`, `src/backup.ts`, `src/backupCore.ts`, `src/backupScreen.tsx`, `src/privacyScreen.tsx`
+
+- **Updates:** the app first checks for an over-the-air JavaScript update (Expo Updates). It then checks this repo's GitHub releases for a newer `build-N` APK, downloads it, and opens Android's installer.
+- **Backup:** "Share backup" sends all saved data as text through the share sheet (your USDA key and in-progress alarm fields are left out). Restore by pasting that text; the app checks it, replaces your data and reloads. Body unit and reminder settings are not included.
+- **Privacy screen:** explains that data stays on the phone, lists what leaves it (USDA food search, GitHub releases, Android address lookup, YouTube search), why each permission is needed, and a health disclaimer.
