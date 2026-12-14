@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** Batch 0 is merged. Batch 1 is in its pull request (not tested on a phone). The rest is not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is merged. Batch 1 is merged. Batch 2 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -209,7 +209,7 @@ None of these are decided yet. The suggested default is what the plan assumes.
 | 3 | Gym-day check-in with no gym saved | Offer to save the current spot as the gym, then check in. | Yes (Batch 1) |
 | 4 | The "Days in a row" stepper in Settings | Remove it. | Yes (Batch 1) |
 | 5 | The unused 20-minute verify flow | Remove it. | Not yet |
-| 6 | How long to keep data | Keep check-ins and workouts forever; keep food and drinks for 1 year. | Not yet |
+| 6 | How long to keep data | Keep check-ins and workouts forever; keep food and drinks for 1 year. | Yes (Batch 2) |
 | 7 | Do runs count for challenges? | Yes for showing-up challenges, no for lifting challenges. | Not yet |
 | 8 | Over-the-air update on every merge | Keep it, but only after tests pass. | Not yet |
 | 9 | Order of batches | 0 to 5, each its own pull request. | Not yet |

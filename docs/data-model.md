@@ -64,7 +64,7 @@ type DayEntry = {
 };
 ```
 
-- `addEntry` keeps one entry per date (a later result replaces an earlier one) and drops entries older than **120 days**.
+- `addEntry` keeps one entry per date (a later result replaces an earlier one) and keeps every day (about 100 bytes each).
 - There is no `missed` result. A missed day is written as `skipped`. Days when the app was closed for a long time may have no entry at all.
 - A skip's typed reason is not stored.
 
@@ -93,7 +93,7 @@ type ExLog = { name; dose; planned; done; sets: SetLog[]; circuit?; target?: { k
 type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; ok?: boolean; at?: number };
 ```
 
-- Finishing a workout keeps only the newest **120 session dates**.
+- Finishing a workout keeps every session date. Records are kept too.
 - Sessions are keyed by date, so a second workout on the same day merges into the first.
 - Exercises are identified by name. Renaming an exercise in the library would split its history and records.
 
@@ -109,7 +109,7 @@ type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; ok?: boo
 
 ```ts
 type Food = {
-  meals: { id; t; name; kcal; protein: number | null; slot? }[];  // last 30 days only
+  meals: { id; t; name; kcal; protein: number | null; slot? }[];  // last year only
   saved: { id; name; kcal; protein }[];
   fast: { enabled; openHour; openMinute; eatHours; notify };
   fdcKey: string;            // the user's USDA key, never backed up
@@ -123,7 +123,7 @@ Only calories and protein exist. Adding carbs, fat or fibre means new optional f
 
 ## `irritator.water.v1` (`Water`)
 
-Settings (`enabled`, `customGoalMl`, `container`, `sizeMl`, `startHour`, `endHour`, `intervalMin`, `repeat`, `bumps[7]`, `workoutNudge`, `workoutEveryMin`, `gymSipMl`), `drinks: { t, ml }[]` (last **14 days** only), `lastFromNotification`, and the body weight: `weightKg` and `weightLog: { t, kg }[]` (kept without limit). Weight living here is historical design debt.
+Settings (`enabled`, `customGoalMl`, `container`, `sizeMl`, `startHour`, `endHour`, `intervalMin`, `repeat`, `bumps[7]`, `workoutNudge`, `workoutEveryMin`, `gymSipMl`), `drinks: { t, ml }[]` (last **year** only), `lastFromNotification`, and the body weight: `weightKg` and `weightLog: { t, kg }[]` (kept without limit). Weight living here is historical design debt.
 
 ## Other keys
 
@@ -142,15 +142,15 @@ Settings (`enabled`, `customGoalMl`, `container`, `sizeMl`, `startHour`, `endHou
 
 | Data | Kept |
 |---|---|
-| Day history (`state.history`) | 120 days |
-| Workout sessions | Newest 120 sessions |
-| Meals | 30 days |
-| Drinks | 14 days |
+| Day history (`state.history`) | Kept for good |
+| Workout sessions | Kept for good |
+| Meals | 1 year |
+| Drinks | 1 year |
 | Starter walks | Last 120 entries |
 | Measurements | 800 days |
 | Weight log | No limit |
 
-The 120-day history limit matters for streak and achievement features: anything that counts "all time" (for example the "went 100 times" badge) can go down as old days fall off. Any new feature that needs longer history must change these limits or keep its own counters.
+Check-ins and workouts are kept for good (Batch 2), so all-time counts such as the "went 100 times" badge no longer fall. Meals and drinks are kept for a year (`src/retain.ts`).
 
 ## Backup format
 

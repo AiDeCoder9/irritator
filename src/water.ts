@@ -1,7 +1,8 @@
 import notifee, { AlarmType, AndroidImportance, AndroidVisibility, TriggerType } from 'react-native-notify-kit';
 import Storage from 'expo-sqlite/kv-store';
 
-import { goalOf, MAX_IDS, mlText, planReminders, todaysDrinks, totalOf, Water, waterDefaults } from './waterCore';
+import { keepRecent, WATER_KEEP_DAYS } from './retain';
+import { goalOf, MAX_IDS, mlText, planReminders, totalOf, Water, waterDefaults, withoutLastDrink } from './waterCore';
 
 export * from './waterCore';
 
@@ -20,9 +21,8 @@ export function loadWater(): Water {
 
 export function saveWater(w: Water) {
   try {
-    // Keep two weeks of drinks. Older ones are not used yet.
-    const cutoff = Date.now() - 14 * 24 * 60 * MIN;
-    Storage.setItemSync(KEY, JSON.stringify({ ...w, drinks: w.drinks.filter((d) => d.t >= cutoff) }));
+    // Keep a year of drinks.
+    Storage.setItemSync(KEY, JSON.stringify({ ...w, drinks: keepRecent(w.drinks, Date.now(), WATER_KEEP_DAYS) }));
   } catch {
     // Never crash a screen or a notification handler over storage.
   }
@@ -44,11 +44,7 @@ export function logDrink(ml: number, fromNotification = false, now = Date.now())
 }
 
 export function undoLast(now = Date.now()): Water {
-  return updateWater((w) => {
-    const today = todaysDrinks(w, now);
-    const last = today[today.length - 1];
-    return last ? { ...w, drinks: w.drinks.filter((d) => d !== last && !(d.t === last.t && d.ml === last.ml)) } : w;
-  });
+  return updateWater((w) => withoutLastDrink(w, now));
 }
 
 /* ---------- notifications ---------- */

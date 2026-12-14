@@ -14,7 +14,7 @@ Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses sti
 | A missed day is recorded as `skipped` | `App.tsx` calls `skipToday` | History cannot tell an active skip from a missed day. Fair streaks needs this difference. **Fixed in Batch 1.** |
 | The typed skip reason is thrown away | `src/screens.tsx` `TakeoverScreen` (`why` state), `onSkip` takes no argument | The reason gates the button but is never saved. **Fixed in Batch 1.** |
 | Excuses have no limit | `src/alarm.ts` `excuseToday` | Excused days keep the streak with no cap, a loophole the gap review flagged. |
-| Duplicate gym names are deleted on every load | `src/store.ts` `loadState` | Places and onboarding default an unnamed gym to "My gym", so two unnamed gyms collapse into one on the next launch. |
+| Duplicate gym names are deleted on every load | `src/store.ts` `loadState` | Places and onboarding default an unnamed gym to "My gym", so two unnamed gyms collapse into one on the next launch. **Fixed in Batch 2.** |
 | Check-in passes anywhere when no gym is saved | `src/gym.ts` `checkAtGym` | The gym step in onboarding can be skipped, after which a gym day can be checked in from anywhere. **Fixed in Batch 1.** |
 | The Log button can disappear after closing the cleared screen | `src/alarm.ts` `closeToday` sets `checkedInAt` to null; `App.tsx` `checkedInToday` reads it | Contradicts the comment above `checkedInToday`. Needs a check on a phone. **Fixed in Batch 1.** |
 | `topUpRings` does not run on app start | Only `RingingScreen` mount and the snooze setting call it | After a reboot, re-rings may not be re-queued until the ringing screen is opened. **Fixed in Batch 1.** |
@@ -24,13 +24,15 @@ Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses sti
 
 ## Data loss or wrong numbers
 
+Batch 2 fixed the rows marked below (not tested on a phone). One workout per day is still open: it needs a change to how sessions are stored.
+
 | Issue | Where | Effect |
 |---|---|---|
-| History keeps only 120 days | `src/progressCore.ts` `addEntry` | All-time counts (badges, "went 100 times") can drop and then re-announce a badge. |
-| Workouts keep only 120 sessions | `src/workoutCore.ts` `finish` | The comment says "about four months"; at 3 sessions a week it is about 9 months. Older history silently disappears from charts and stall detection. |
+| History keeps only 120 days | `src/progressCore.ts` `addEntry` | All-time counts (badges, "went 100 times") can drop and then re-announce a badge. **Fixed in Batch 2.** |
+| Workouts keep only 120 sessions | `src/workoutCore.ts` `finish` | The comment says "about four months"; at 3 sessions a week it is about 9 months. Older history silently disappears from charts and stall detection. **Fixed in Batch 2.** |
 | One workout per day | `Workouts.sessions` keyed by date | A second workout on the same day merges into the first. |
-| Body preferences are not backed up | `src/backup.ts` | Units, weigh-in reminder and check-in history are lost on restore. |
-| `undoLast` can remove more than one drink | `src/water.ts` | Removes every drink with the same time and size. |
+| Body preferences are not backed up | `src/backup.ts` | Units, weigh-in reminder and check-in history are lost on restore. **Fixed in Batch 2.** |
+| `undoLast` can remove more than one drink | `src/water.ts` | Removes every drink with the same time and size. **Fixed in Batch 2.** |
 | Water reminder before the start hour | `src/waterCore.ts` (around line 130) | After an early drink, the next reminder can fall before `startHour`. Repeats can also land on the next grid slot. |
 | Heart-rate-only Health Connect access is ignored | `src/health.ts` `readHealthData` | Returns null unless sleep, weight or calories are allowed. |
 | Health Connect reads are not paged | `src/health.ts` (`pageSize: 100`) | Heavy sleep or weight data is cut off silently. |
@@ -45,9 +47,9 @@ Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses sti
 | Plan update resets tuning | `src/planScreens.tsx` "Update my plan" | Loses easy-week state, dismissed changes and moved days. |
 | Day challenges never settle on their own | `App.tsx` challenge effect returns early when `!chs.c.active` | A lone day special never completes or expires. |
 | Run-only users and challenges | `src/challengeCore.ts` `sessionDays` | Runs are not counted, so "back again" keeps being offered and session challenges cannot be finished with runs. |
-| IDs from `Date.now()` | Meals and other items (`m${Date.now()}`) | Two items made in the same millisecond collide. |
+| IDs from `Date.now()` | Meals and other items (`m${Date.now()}`) | Two items made in the same millisecond collide. **Fixed in Batch 2.** |
 | Fallback weight of 70 kg | `src/targetCore.ts` `verdictFor` | Silently assumes 70 kg when no weight is set. |
-| Food kept only 30 days, drinks only 14 | `src/food.ts`, `src/water.ts` (save trims by `cutoff`) | Listed in the data model, but rules out any long-term food or water chart. Found while writing the fix plan. |
+| Food kept only 30 days, drinks only 14 | `src/food.ts`, `src/water.ts` (save trims by `cutoff`) | Listed in the data model, but rules out any long-term food or water chart. Found while writing the fix plan. **Fixed in Batch 2.** |
 
 ## Structure and tech debt
 

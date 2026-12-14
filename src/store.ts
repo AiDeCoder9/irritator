@@ -1,5 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import { dedupeGyms } from './gymCore';
 import { DEFAULT_KINDS, type Kind } from './kinds';
 import type { DayEntry } from './progressCore';
 import { sleepDefaults, type Sleep } from './sleepCore';
@@ -120,15 +121,9 @@ export function loadState(): State {
       ];
       saved.activeGymId = 'g1';
     }
-    // Setup used to add the same gym again each time it was saved. Keep one of each name.
+    // Setup used to add the same gym again each time it was saved. Keep one of each place (same name and within 50 m).
     if (Array.isArray(saved.gyms)) {
-      const seen = new Set<string>();
-      const gyms = saved.gyms.filter((g: { label: string }) => {
-        const k = String(g.label).trim().toLowerCase();
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
+      const gyms = dedupeGyms(saved.gyms as Gym[]);
       if (gyms.length !== saved.gyms.length) {
         saved.gyms = gyms;
         if (!gyms.some((g: { id: string }) => g.id === saved.activeGymId)) saved.activeGymId = gyms[0]?.id ?? null;

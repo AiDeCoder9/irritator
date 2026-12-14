@@ -95,6 +95,15 @@ const startOfDay = (ts: number) => {
   return d.getTime();
 };
 
+/** The drinks without the most recent one logged today. Only that one drink goes, even if another has the same time and size. */
+export function withoutLastDrink(w: Water, now = Date.now()): Water {
+  const today = todaysDrinks(w, now);
+  const last = today[today.length - 1];
+  if (!last) return w;
+  const i = w.drinks.lastIndexOf(last);
+  return { ...w, drinks: w.drinks.filter((_, k) => k !== i) };
+}
+
 export const todaysDrinks = (w: Water, now = Date.now()) => w.drinks.filter((d) => d.t >= startOfDay(now));
 export const totalOf = (w: Water, now = Date.now()) => todaysDrinks(w, now).reduce((a, d) => a + d.ml, 0);
 

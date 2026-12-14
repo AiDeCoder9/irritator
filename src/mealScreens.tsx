@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
+import { newId } from './id';
 import { Ring } from './art';
 import { atMinutes, dayTypeOf, fastState, hasProfile, hm, mealProblem, parseNum, recentMeals, scaleFor, searchFoods, targetFor, todaysMeals, totalsOf, type Food, type Hit, type Meal } from './food';
 import type { FoodApi } from './foodScreens';
@@ -550,7 +551,7 @@ export function SlotsScreen({ api, onBack }: { api: FoodApi; onBack: () => void 
   const add = () => {
     const last = Math.max(...draft.map((s) => s.minutes), 6 * 60);
     const m = Math.min(22 * 60, last + 180);
-    setDraft((d) => [...d, { id: `s${Date.now()}`, name: nameFor(m), minutes: m }]);
+    setDraft((d) => [...d, { id: newId('s'), name: nameFor(m), minutes: m }]);
   };
   const good = normalizeSlots(draft);
   const save = () => {
