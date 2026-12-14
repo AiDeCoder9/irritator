@@ -14,7 +14,7 @@ import { cleanSnooze, MAX_RINGS, reRingTimes } from './ringCore';
 import { levelAt, messageFor, MESSAGE_EVERY_MIN } from './motivation';
 import { nextOccurrenceBy, timeOnDay } from './phase';
 import { kindOf } from './kinds';
-import { addEntry } from './progressCore';
+import { checkInState, closeState, excuseState, skipState } from './alarmCore';
 import type { State } from './store';
 import { TAKEOVER_AFTER_MIN } from './theme';
 import { endsAt, VERIFY_MIN, VERIFY_MIN_TEST, type Verify } from './verifyCore';
@@ -262,37 +262,30 @@ export async function cancelNags() {
   }
 }
 
-/** Test stand-in until gym check-in (location plus steps) exists. Schedules the next alarm straight away. */
+/** Checks in and schedules the next alarm straight away. */
 export async function checkIn(s: State, note?: string): Promise<Partial<State>> {
   await cancelNags();
   const next = await scheduleAlarm(s);
-  const streak = s.streak + 1;
-  return {
-    ...next,
-    checkedInAt: Date.now(),
-    streak,
-    bestStreak: Math.max(s.bestStreak, streak),
-    history: addEntry(s.history, s.alarmAt ?? Date.now(), 'done', Date.now(), { kind: kindOf(s), ...(note ? { note } : {}) }),
-  };
+  return checkInState(s, next, Date.now(), note);
 }
 
 /** Skipping (or missing the day) resets the streak and sets up the next alarm. */
 export async function skipToday(s: State): Promise<Partial<State>> {
   await cancelNags();
   const next = await scheduleAlarm(s);
-  return { ...next, streak: 0, history: addEntry(s.history, s.alarmAt ?? Date.now(), 'skipped', Date.now(), { kind: kindOf(s) }) };
+  return skipState(s, next, Date.now());
 }
 
 /** Injured, sick or travelling. Keeps the streak, is logged, and sets up the next alarm. */
 export async function excuseToday(s: State, why: string): Promise<Partial<State>> {
   await cancelNags();
   const next = await scheduleAlarm(s);
-  return { ...next, history: addEntry(s.history, s.alarmAt ?? Date.now(), 'excused', Date.now(), { kind: kindOf(s), note: why }) };
+  return excuseState(s, next, Date.now(), why);
 }
 
 /** Hides the cleared screen. The next alarm is already scheduled. */
 export async function closeToday(): Promise<Partial<State>> {
-  return { checkedInAt: null };
+  return closeState();
 }
 
 /** Starts the workout check: stops the nags, and rings when the time is up so you remember to finish. */
