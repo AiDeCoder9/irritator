@@ -38,17 +38,17 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 | Health Connect reads are not paged | `src/health.ts` (`pageSize: 100`) | Heavy sleep or weight data is cut off silently. |
 | "Only a short run was found" message can be wrong | `src/health.ts` `findRecentRun` | Matches any run in 24 h, even a long run older than 20 h. `isShortRun` in `src/healthCore.ts` is unused. |
 | `hasHealthAccess` and `connectHealth` disagree | `src/health.ts` | One checks the access type, the other does not. |
-| "Hanging knee raise" counts as a timed hold | `src/timerCore.ts` `isTimed` (`/hang/`) | Loses weight suggestions and gets a hold timer. |
-| "Last: 12" offered as kilograms | `src/workoutParts.tsx`, `src/workoutScreen.tsx` | When last time had reps only, the reps are parsed as a weight. |
-| Weights shown in kg when lb is chosen | `src/bodyScreens.tsx`, `src/goalScreens.tsx` | Several screens ignore the unit setting. |
-| Daylight-saving drift | `src/foodCore.ts`, `src/progressCore.ts` `lastDays` and `statsOf`, `src/reviewCore.ts` | Stepping by fixed 24-hour blocks can skip or repeat a date around a clock change. |
-| "Form" score stops after 400 days | `src/formCore.ts` (`guard < 400`) | Long-time users' score stops updating. |
-| Starter walk goal can drop | `src/starterCore.ts` | Recomputed from a 120-entry log and `perWeek`, though the comment says it never drops. |
-| Plan update resets tuning | `src/planScreens.tsx` "Update my plan" | Loses easy-week state, dismissed changes and moved days. |
+| "Hanging knee raise" counts as a timed hold | `src/timerCore.ts` `isTimed` (`/hang/`) | Loses weight suggestions and gets a hold timer. **Fixed in Batch 3.** |
+| "Last: 12" offered as kilograms | `src/workoutParts.tsx`, `src/workoutScreen.tsx` | When last time had reps only, the reps are parsed as a weight. **Fixed in Batch 3.** |
+| Weights shown in kg when lb is chosen | `src/bodyScreens.tsx`, `src/goalScreens.tsx` | Several screens ignore the unit setting. **Fixed in Batch 3.** |
+| Daylight-saving drift | `src/foodCore.ts`, `src/progressCore.ts` `lastDays` and `statsOf`, `src/reviewCore.ts` | Stepping by fixed 24-hour blocks can skip or repeat a date around a clock change. **Fixed in Batch 3.** |
+| "Form" score stops after 400 days | `src/formCore.ts` (`guard < 400`) | Long-time users' score stops updating. **Fixed in Batch 3.** |
+| Starter walk goal can drop | `src/starterCore.ts` | Recomputed from a 120-entry log and `perWeek`, though the comment says it never drops. **Fixed in Batch 3.** |
+| Plan update resets tuning | `src/planScreens.tsx` "Update my plan" | Loses easy-week state, dismissed changes and moved days. **Fixed in Batch 3.** |
 | Day challenges never settle on their own | `App.tsx` challenge effect returns early when `!chs.c.active` | A lone day special never completes or expires. |
 | Run-only users and challenges | `src/challengeCore.ts` `sessionDays` | Runs are not counted, so "back again" keeps being offered and session challenges cannot be finished with runs. |
 | IDs from `Date.now()` | Meals and other items (`m${Date.now()}`) | Two items made in the same millisecond collide. **Fixed in Batch 2.** |
-| Fallback weight of 70 kg | `src/targetCore.ts` `verdictFor` | Silently assumes 70 kg when no weight is set. |
+| Fallback weight of 70 kg | `src/targetCore.ts` `verdictFor` | Silently assumes 70 kg when no weight is set. **Fixed in Batch 3.** |
 | Food kept only 30 days, drinks only 14 | `src/food.ts`, `src/water.ts` (save trims by `cutoff`) | Listed in the data model, but rules out any long-term food or water chart. Found while writing the fix plan. **Fixed in Batch 2.** |
 
 ## Structure and tech debt

@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** Batch 0 is merged. Batch 1 is merged. Batch 2 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is merged. Batches 1 and 2 are merged and Batch 3 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -158,6 +158,8 @@ Every merge to `main` type-checks, publishes an over-the-air update, then builds
 | Starter walk goal can drop | Recomputed from a trimmed log | Save the highest minutes reached and never go below it | `src/starterCore.ts` | S |
 | Plan update resets tuning | "Update my plan" rebuilds from scratch | Keep easy-week state, dismissed changes and moved days when what they refer to still exists | `src/planScreens.tsx`, `src/plan.ts` | M |
 | Fallback weight of 70 kg | `verdictFor` assumes 70 kg | Show "Add your weight" instead of a verdict | `src/targetCore.ts`, `src/targetScreens.tsx` | S |
+
+**Done in the Batch 3 PR:** all eight rows (`src/dateCore.ts` with `addDays`, the unit helper `wText`, `keepTune`, `needsWeight`, the starter `bestMin`). Units now reach the Goals, Commit, Body landing and skip-screen text. Weight on the older Starter and meal screens, and the workout finish stepper, still show kg. `tests/numbers.test.ts` runs in a daylight-saving time zone.
 
 **Test:** unit tests for each core change, including a date range across a daylight-saving change; then one pass through Log, Body and Goals on a phone set to lb.
 

@@ -1,9 +1,11 @@
 // "Form": a simple 0 to 100 score that makes the cost of skipping visible, plus comeback mode after missed days.
 // It is a motivation tool, not sports science: it is built so a miss hurts a little, a run of misses hurts more,
 // and coming back is rewarded. Pure logic, no storage.
+import { addDays, noonOn } from './dateCore';
 import { ymd, type DayEntry } from './progressCore';
 
-const DAY = 86_400_000;
+/** Form is worked out from at most this many calendar days back. Older days no longer move a score that has long since settled. */
+export const FORM_WINDOW_DAYS = 730;
 
 export const FORM_START = 50;
 export const GAIN = 5; // a day done
@@ -47,8 +49,10 @@ export function formOf(history: DayEntry[], days: boolean[], now: number): Form 
 
   if (first) {
     const [y, m, d] = first.split('-').map(Number);
-    let ts = new Date(y, m - 1, d, 12).getTime();
-    for (let guard = 0; guard < 400 && ymd(ts) <= today; guard++, ts += DAY) {
+    // From your first day, or two years back if that is later. The loop ends at today, so it needs no fixed guard.
+    const earliest = addDays(noonOn(now), -FORM_WINDOW_DAYS);
+    let ts = Math.max(new Date(y, m - 1, d, 12).getTime(), earliest);
+    for (; ymd(ts) <= today; ts = addDays(ts, 1)) {
       const date = ymd(ts);
       const e = byDate.get(date);
       if (date === today && e?.result !== 'done') break; // today is not over unless it is done

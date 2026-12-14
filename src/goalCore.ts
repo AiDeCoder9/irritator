@@ -1,5 +1,9 @@
 // Goal weight, a safe date, and health safety flags. Pure logic, no storage.
 import type { Goal } from './foodCore';
+import { type Units, wText } from './bodyExtraCore';
+import { addDays } from './dateCore';
+
+const KG: Units = { weight: 'kg', length: 'cm' };
 
 export type HealthFlag = 'ed' | 'diabetes' | 'glp1' | 'heart' | 'thyroid' | 'liver' | 'cholesterol';
 
@@ -85,7 +89,7 @@ export function goalPlan(opts: { goalKg: number; weightKg: number; goal: Goal; n
   if (wrongWay) return null;
   if (diff < 0.2) return { kind: 'reached', weeks: 0, date: now, perWeek, diffKg: 0 };
   const weeks = Math.max(1, Math.ceil(diff / perWeek));
-  return { kind: 'plan', weeks, date: now + weeks * 7 * DAY, perWeek, diffKg: diff };
+  return { kind: 'plan', weeks, date: addDays(now, Math.round(weeks * 7)), perWeek, diffKg: diff };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -100,17 +104,17 @@ export function skipDelayDays(sessionsPerWeek: number): number {
 }
 
 /** The line shown where you decide whether to skip. Null when there is no usable goal. */
-export function goalSkipLine(plan: GoalPlan | null, goalKg: number, sessionsPerWeek: number, committed = false): string | null {
+export function goalSkipLine(plan: GoalPlan | null, goalKg: number, sessionsPerWeek: number, committed = false, units: Units = KG): string | null {
   if (!plan || plan.kind !== 'plan') return null;
   const d = skipDelayDays(sessionsPerWeek);
-  return `${committed ? 'You committed to' : 'Your goal:'} ${goalKg} kg by ${dateText(plan.date)}. Skipping today moves it back about ${d} ${d === 1 ? 'day' : 'days'}.`;
+  return `${committed ? 'You committed to' : 'Your goal:'} ${wText(goalKg, units)} by ${dateText(plan.date)}. Skipping today moves it back about ${d} ${d === 1 ? 'day' : 'days'}.`;
 }
 
 /** The line for the progress card. */
-export function goalLine(plan: GoalPlan | null, goalKg: number): string {
+export function goalLine(plan: GoalPlan | null, goalKg: number, units: Units = KG): string {
   if (!plan) return 'No usable goal yet.';
-  if (plan.kind === 'reached') return `You are at ${goalKg} kg. Goal reached.`;
-  return `${plan.diffKg} kg to go. About ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'} at ${plan.perWeek} kg a week, by ${dateText(plan.date)}.`;
+  if (plan.kind === 'reached') return `You are at ${wText(goalKg, units)}. Goal reached.`;
+  return `${wText(plan.diffKg, units)} to go. About ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'} at ${wText(plan.perWeek, units)} a week, by ${dateText(plan.date)}.`;
 }
 
 /** Body mass index, one decimal. Null without a sensible weight and height. */
@@ -136,7 +140,7 @@ export function milestones(plan: GoalPlan | null, weightKg: number, goalKg: numb
   if (!plan || plan.kind !== 'plan') return [];
   return [0.25, 0.5, 0.75, 1].map((p) => ({
     pct: Math.round(p * 100),
-    ts: now + Math.round(plan.weeks * 7 * DAY * p),
+    ts: addDays(now, Math.round(plan.weeks * 7 * p)),
     kg: p === 1 ? goalKg : Math.round((weightKg + (goalKg - weightKg) * p) * 10) / 10,
   }));
 }

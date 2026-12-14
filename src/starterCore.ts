@@ -1,5 +1,6 @@
 // Starter mode: for people who do not work out yet. A small daily walk, a few days a week, a goal that grows slowly.
 import { ymd } from './progressCore';
+import { addDays } from './dateCore';
 
 export type StarterLog = { date: string; minutes: number; steps: number | null; how: 'walk' | 'other' };
 export type StarterRun = { startAt: number; minutes: number };
@@ -14,6 +15,8 @@ export type Starter = {
   log: StarterLog[];
   /** A walk in progress. */
   run: StarterRun | null;
+  /** The most minutes the goal has reached. The goal never goes below it, even if the log changes. */
+  bestMin?: number;
 };
 
 export const starterDefaults: Starter = { enabled: false, remindMin: 18 * 60 + 30, perWeek: 4, startMin: 10, log: [], run: null };
@@ -35,7 +38,7 @@ export function weekStart(ts: number): number {
 
 const datesIn = (log: StarterLog[], from: number) => {
   const dates = new Set<string>();
-  for (let i = 0; i < 7; i++) dates.add(ymd(from + i * DAY + DAY / 2));
+  for (let i = 0; i < 7; i++) dates.add(ymd(addDays(from, i) + 12 * 3_600_000));
   return new Set(log.filter((l) => dates.has(l.date)).map((l) => l.date));
 };
 
@@ -49,10 +52,10 @@ export const doneOn = (log: StarterLog[], ts: number) => log.some((l) => l.date 
 /** Days in a row with a walk. Today counts when done; if not yet done, the run ends yesterday. */
 export function streakDays(log: StarterLog[], now: number): number {
   let n = 0;
-  let t = doneOn(log, now) ? now : now - DAY;
+  let t = doneOn(log, now) ? now : addDays(now, -1);
   while (doneOn(log, t)) {
     n++;
-    t -= DAY;
+    t = addDays(t, -1);
   }
   return n;
 }
@@ -68,9 +71,16 @@ export function fullWeeks(st: Pick<Starter, 'log' | 'perWeek'>, _now?: number): 
   return [...weeks.values()].filter((set) => set.size >= st.perWeek).length;
 }
 
-/** Minutes for today: the starting amount plus 2 for each full week so far, up to 30. It never drops. */
-export function goalMinutes(st: Pick<Starter, 'log' | 'perWeek' | 'startMin'>, now: number): number {
-  return Math.min(MAX_GOAL, st.startMin + 2 * fullWeeks(st, now));
+/** Minutes for today: the starting amount plus 2 for each full week so far, up to 30. It never drops below the best it has reached. */
+export function goalMinutes(st: Pick<Starter, 'log' | 'perWeek' | 'startMin'> & { bestMin?: number }, now: number): number {
+  const earned = Math.min(MAX_GOAL, st.startMin + 2 * fullWeeks(st, now));
+  return Math.min(MAX_GOAL, Math.max(earned, st.bestMin ?? 0));
+}
+
+/** Remembers the goal reached so far. Call it whenever the log changes. */
+export function withBest<T extends Pick<Starter, 'log' | 'perWeek' | 'startMin'> & { bestMin?: number }>(st: T, now: number): T {
+  const g = goalMinutes(st, now);
+  return g === st.bestMin ? st : { ...st, bestMin: g };
 }
 
 /** Steps that count as a real walk: a slow pace, so it is easy to meet. */
@@ -95,7 +105,7 @@ export function reminderEvents(st: Pick<Starter, 'enabled' | 'remindMin' | 'log'
   if (!st.enabled) return [];
   const out: StarterEvent[] = [];
   for (let d = 0; d < days; d++) {
-    const base = new Date(now + d * DAY);
+    const base = new Date(addDays(now, d));
     base.setHours(Math.floor(st.remindMin / 60), st.remindMin % 60, 0, 0);
     const at = base.getTime();
     if (doneOn(st.log, at) || weekDone(st.log, at) >= st.perWeek) continue;

@@ -196,7 +196,7 @@ export default function App() {
     const w = water.w.weightKg;
     if (safety.hideWeight || t.goalKg == null || w == null) return null;
     if (goalProblem({ goalKg: t.goalKg, weightKg: w, heightCm: t.heightCm, goal: t.goal, minor: isMinor(t) })) return null;
-    return goalSkipLine(goalPlan({ goalKg: t.goalKg, weightKg: w, goal: t.goal, now: Date.now() }), t.goalKg, state.days.filter(Boolean).length, t.commit?.goalKg === t.goalKg);
+    return goalSkipLine(goalPlan({ goalKg: t.goalKg, weightKg: w, goal: t.goal, now: Date.now() }), t.goalKg, state.days.filter(Boolean).length, t.commit?.goalKg === t.goalKg, bodyPrefs.p.units);
   })();
   const missing = useRef(false);
 
@@ -885,6 +885,7 @@ export default function App() {
           water={water.w}
           targets={food.f.targets}
           now={now}
+          units={bodyPrefs.p.units}
           onBack={() => setRoute('progress')}
           onTargets={() => {
             setTargetsFrom('goals');
@@ -899,6 +900,7 @@ export default function App() {
           targets={food.f.targets}
           water={water.w}
           now={now}
+          units={bodyPrefs.p.units}
           onBack={() => setRoute('goals')}
           onCommit={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: x.targets.goalKg == null ? null : { at: Date.now(), goalKg: x.targets.goalKg } } }))}
           onUndo={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: null } }))}
@@ -954,6 +956,7 @@ export default function App() {
           workouts={workouts.w}
           measures={measures}
           now={now}
+          units={bodyPrefs.p.units}
           strip={<>{monthlyStrip('progress')}{chs.c.active ? <ChallengeCard c={chs.c} offer={null} dayOffer={null} inp={chInput} now={now} onMain={() => go('challenges', 'progress')} onDay={() => {}} /> : null}</>}
           onOpen={(k: Section) => setRoute(k === 'body' ? 'progBody' : k === 'strength' ? 'progStrength' : k === 'show' ? 'progShow' : k === 'compare' ? 'progCompare' : 'progTrophies')}
           onTrophies={() => setRoute('progTrophies')}

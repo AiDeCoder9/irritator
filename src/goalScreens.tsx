@@ -4,6 +4,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { GOAL_LABEL, isMinor, type Food, type Targets } from './foodCore';
 import { dateText, milestones, bmiBand, BMI_NOTE, bmiOf, goalLine, goalPlan, goalProblem, HEALTH_FLAGS, safetyOf, type HealthFlag } from './goalCore';
 import { Flag } from './art';
+import { type Units, wIn, wText } from './bodyExtraCore';
+import { loadPrefs } from './bodyPrefs';
 import { color, font } from './theme';
 import { Button, Card, Hero, LinkButton, Row, Stepper, T, topInset, Titled, Chevron } from './ui';
 import { goalOf, mlText, type Water } from './waterCore';
@@ -97,11 +99,14 @@ export function GoalWeightCard({ api, weightKg }: { api: Api; weightKg: number |
   const { f, change } = api;
   const tg = f.targets;
   const set = (kg: number | null) => change((x) => ({ ...x, targets: { ...x.targets, goalKg: kg, commit: null } }));
+  const units = loadPrefs().units;
   const start = weightKg == null ? 70 : tg.goal === 'build' ? weightKg + 3 : weightKg - 3;
   const kg = tg.goalKg;
   const problem = kg == null ? null : goalProblem({ goalKg: kg, weightKg, heightCm: tg.heightCm, goal: tg.goal, minor: isMinor(tg) });
   const plan = kg != null && !problem && weightKg != null ? goalPlan({ goalKg: kg, weightKg, goal: tg.goal, now: Date.now() }) : null;
-  const bump = (d: number) => set(Math.round(Math.min(250, Math.max(40, (kg ?? start - d) + d)) * 2) / 2);
+  // One step is half a kilogram, or one pound when pounds are shown. The goal is stored in kilograms.
+  const step = units.weight === 'lb' ? wIn(1, units) : 0.5;
+  const bump = (d: number) => set(Math.round(Math.min(250, Math.max(40, (kg ?? start - d) + d * (step / 0.5))) * 100) / 100);
 
   return (
     <Card pad={16} style={{ gap: 12 }}>
@@ -110,7 +115,7 @@ export function GoalWeightCard({ api, weightKg }: { api: Api; weightKg: number |
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <T size={16} weight="semibold" tint={kg == null ? color.text2 : color.text}>
-          {kg == null ? 'Not set' : `${kg} kg`}
+          {kg == null ? 'Not set' : wText(kg, units)}
         </T>
         <Stepper label="Goal weight" value="" onDec={() => bump(-0.5)} onInc={() => bump(0.5)} atMin={kg != null && kg <= 40} atMax={kg != null && kg >= 250} />
       </View>
@@ -121,7 +126,7 @@ export function GoalWeightCard({ api, weightKg }: { api: Api; weightKg: number |
         </T>
       ) : plan ? (
         <T size={14} tint={color.text2}>
-          {goalLine(plan, kg as number)}
+          {goalLine(plan, kg as number, units)}
         </T>
       ) : (
         <T size={14} tint={color.text2}>
@@ -129,7 +134,7 @@ export function GoalWeightCard({ api, weightKg }: { api: Api; weightKg: number |
         </T>
       )}
       <T size={13} tint={color.text2}>
-        {`The date uses a steady, safe pace: ${tg.goal === 'build' ? '0.25' : '0.5'} kg a week. It is an estimate and never faster than the cap. Your skip screen shows it, so skipping has a visible cost.`}
+        {`The date uses a steady, safe pace: ${wText(tg.goal === 'build' ? 0.25 : 0.5, units)} a week. It is an estimate and never faster than the cap. Your skip screen shows it, so skipping has a visible cost.`}
       </T>
     </Card>
   );
@@ -142,6 +147,7 @@ export function GoalsScreen({
   water,
   targets,
   now,
+  units,
   onBack,
   onTargets,
   onWater,
@@ -152,6 +158,7 @@ export function GoalsScreen({
   water: Water;
   targets: Targets;
   now: number;
+  units: Units;
   onBack: () => void;
   onTargets: () => void;
   onWater: () => void;
@@ -202,14 +209,14 @@ export function GoalsScreen({
               ) : (
                 <>
                   <Hero size={40} tint={color.text} fit>
-                    {`${gk} kg`}
+                    {wText(gk, units)}
                   </Hero>
                   <T size={15} tint={problem ? color.yellow : color.text2}>
-                    {problem ?? goalLine(plan, gk)}
+                    {problem ?? goalLine(plan, gk, units)}
                   </T>
                 </>
               )}
-              <T size={14} tint={color.text2}>{kg == null ? 'Your weight is not set. Add it in Water settings.' : `Now ${kg} kg.`}</T>
+              <T size={14} tint={color.text2}>{kg == null ? 'Your weight is not set. Add it in Water settings.' : `Now ${wText(kg, units)}.`}</T>
               {plan && plan.kind === 'plan' ? (
                 <Button label={targets.commit ? 'See my plan' : 'See my plan and commit'} onPress={onCommit} height={52} />
               ) : null}
@@ -260,6 +267,7 @@ export function CommitScreen({
   targets,
   water,
   now,
+  units,
   onBack,
   onCommit,
   onUndo,
@@ -267,6 +275,7 @@ export function CommitScreen({
   targets: Targets;
   water: Water;
   now: number;
+  units: Units;
   onBack: () => void;
   onCommit: () => void;
   onUndo: () => void;
@@ -300,12 +309,12 @@ export function CommitScreen({
         ) : (
           <>
             <Hero size={38} tint={color.text}>
-              {`Reach ${gk} kg by ${dateText(plan.date)}`}
+              {`Reach ${wText(gk, units)} by ${dateText(plan.date)}`}
             </Hero>
-            <T size={15} tint={color.text2}>{`${plan.diffKg} kg in about ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'}, at ${plan.perWeek} kg a week. That is a steady pace and never faster than the safe cap.`}</T>
+            <T size={15} tint={color.text2}>{`${wText(plan.diffKg, units)} in about ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'}, at ${wText(plan.perWeek, units)} a week. That is a steady pace and never faster than the safe cap.`}</T>
 
             <Card pad={16} style={{ gap: 10 }}>
-              <View style={{ height: H }} onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityLabel={`Projected weight from ${kg} kg now to ${gk} kg`}>
+              <View style={{ height: H }} onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityLabel={`Projected weight from ${wText(kg, units)} now to ${wText(gk, units)}`}>
                 {w > 0 ? (
                   <>
                     <View style={{ position: 'absolute', left: (x0 + x1) / 2 - len / 2, top: (y0 + y1) / 2 - 1.5, width: len, height: 3, borderRadius: 2, backgroundColor: color.yellow, transform: [{ rotate: `${ang}rad` }] }} />
@@ -316,8 +325,8 @@ export function CommitScreen({
                 ) : null}
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T size={14} weight="bold">{`Now ${kg} kg`}</T>
-                <T size={14} weight="bold" tint={color.yellow}>{`${gk} kg`}</T>
+                <T size={14} weight="bold">{`Now ${wText(kg, units)}`}</T>
+                <T size={14} weight="bold" tint={color.yellow}>{wText(gk, units)}</T>
               </View>
             </Card>
 
@@ -325,7 +334,7 @@ export function CommitScreen({
               {ms.map((m, i) => (
                 <View key={m.pct} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderTopWidth: i === 0 ? 0 : 1, borderColor: color.line }}>
                   <T size={15} tint={color.text2}>{dateText(m.ts)}</T>
-                  <T size={16} weight="bold">{`${m.kg} kg`}</T>
+                  <T size={16} weight="bold">{wText(m.kg, units)}</T>
                 </View>
               ))}
             </Card>

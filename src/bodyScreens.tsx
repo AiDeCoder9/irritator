@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { Bolt, Glyph, GlyphTile, Mountain, Ring, Walker } from './art';
-import { liftNames, liftOn, liftSeries, daysBefore, lIn, lOut, lStep, noonOf, wIn, wOut, wStep, type Units } from './bodyExtraCore';
+import { liftNames, liftOn, liftSeries, daysBefore, lIn, lOut, lStep, noonOf, wIn, wOut, wStep, wText, type Units } from './bodyExtraCore';
 import type { PrefsApi } from './bodyPrefs';
 import { bodyFatNeeds, bodyOn, chestToWaist, goodWay, paceOf, signed, sinceStart, toneOf, trendAt, valueOn, waistToHeight, type Tone } from './bodyCore';
 import type { Targets } from './foodCore';
@@ -20,6 +20,7 @@ import { Button, Card, Chevron, Hero, LinkButton, T, topInset } from './ui';
 import type { Water } from './waterCore';
 import { FillBar } from './viz';
 import type { Workouts } from './workoutCore';
+import { addDays } from './dateCore';
 
 export type Section = 'body' | 'strength' | 'show' | 'compare' | 'trophies';
 
@@ -96,6 +97,7 @@ export function ProgressHome({
   workouts,
   measures,
   now,
+  units,
   strip,
   onOpen,
   onTrophies,
@@ -106,6 +108,7 @@ export function ProgressHome({
   workouts: Workouts;
   measures: MeasureApi;
   now: number;
+  units: Units;
   strip?: ReactNode;
   onOpen: (k: Section) => void;
   onTrophies: () => void;
@@ -120,13 +123,13 @@ export function ProgressHome({
   let bodyTint: string = color.text;
   let bodyVis: ReactNode = <Mountain w={84} pct={0} />;
   if (!hideWeight && first && trend != null && log.length > 1) {
-    const d = Math.round((trend - first.kg) * 10) / 10;
-    bodyBig = `${signed(d, 'kg')}`;
+    const d = Math.round((wOut(trend, units) - wOut(first.kg, units)) * 10) / 10;
+    bodyBig = `${signed(d, units.weight)}`;
     bodyTint = color.ok;
-    bodySub = `Since ${dateText(first.t)}.${waist && waist.delta !== 0 ? ` Waist ${signed(waist.delta, 'cm')}.` : ''}`;
+    bodySub = `Since ${dateText(first.t)}.${waist && waist.delta !== 0 ? ` Waist ${signed(Math.round((lOut(waist.last.v, units) - lOut(waist.first.v, units)) * 10) / 10, units.length)}.` : ''}`;
     bodyVis = <Mountain w={84} pct={targets.goalKg != null ? climbPct(water, targets.goalKg, trend) : 50} />;
   } else if (waist && waist.first.date !== waist.last.date) {
-    bodyBig = `Waist ${signed(waist.delta, 'cm')}`;
+    bodyBig = `Waist ${signed(Math.round((lOut(waist.last.v, units) - lOut(waist.first.v, units)) * 10) / 10, units.length)}`;
     bodyTint = color.ok;
     bodySub = `Since ${waist.first.date}.`;
     bodyVis = <Mountain w={84} pct={50} />;
@@ -318,7 +321,7 @@ export function BodyScreen({
                 ) : (
                   <T size={14} tint={color.text2}>Weigh in a few times over two weeks and your pace shows here.</T>
                 )}
-                <T size={15}>{plan.kind === 'reached' ? `You reached ${goalKg} kg. Set a new goal when you are ready.` : goalLine(plan, goalKg)}</T>
+                <T size={15}>{plan.kind === 'reached' ? `You reached ${wText(goalKg, units)}. Set a new goal when you are ready.` : goalLine(plan, goalKg, units)}</T>
               </>
             ) : bad ? (
               <T size={14} tint={color.yellow}>{bad}</T>
@@ -494,7 +497,7 @@ export function LogTodayScreen({ water, measures, hideWeight, now, units, prefs,
   const dirty = (w != null && !hideWeight) || Object.keys(draft).length > 0;
   const back = daysBefore(today, 60);
   const move = (d: number) => {
-    const next = d < 0 ? daysBefore(date, -d) : ymd(noonOf(date) + d * 86_400_000);
+    const next = d < 0 ? daysBefore(date, -d) : ymd(addDays(noonOf(date), d));
     if (next > today || next < back) return;
     setDate(next);
     setW(null);
@@ -596,12 +599,12 @@ export function CompareScreen({ water, targets, measures, workouts, now, units, 
   const dates = [...(hide ? [] : log.map((x) => ymd(x.t))), ...Object.keys(measures.m.entries)].sort();
   const earliest = dates[0] ?? today;
   const distinct = new Set(dates).size;
-  const enabled = (r: number | 'start') => (r === 'start' ? distinct >= 2 : earliest <= ymd(now - r * DAYMS));
+  const enabled = (r: number | 'start') => (r === 'start' ? distinct >= 2 : earliest <= ymd(addDays(now, -r)));
   const firstOk = RANGES.findIndex(([, r]) => enabled(r) && r === 28) >= 0 ? 1 : Math.max(0, RANGES.findIndex(([, r]) => enabled(r)));
   const [pick, setPick] = useState(firstOk);
   const range = RANGES[pick][1];
   const none = !RANGES.some(([, r]) => enabled(r));
-  const fromDate = custom ?? (range === 'start' ? earliest : ymd(now - range * DAYMS));
+  const fromDate = custom ?? (range === 'start' ? earliest : ymd(addDays(now, -range)));
   const pickable = [...new Set(dates)].filter((d) => d < today).reverse().slice(0, 40);
   const a = bodyOn(fromDate, log, measures.m, profile);
   const b = bodyOn(today, log, measures.m, profile);

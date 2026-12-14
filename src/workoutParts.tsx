@@ -7,7 +7,7 @@ import { DEFAULT_PLATES, PLATE_CHOICES, plateLabel, plateLine, type PlateCfg } f
 import { color, font } from './theme';
 import { mmss, overBy, timeLeft, type HoldTimer } from './timerCore';
 import { T, useKeyboardHeight } from './ui';
-import { type Effort, EFFORTS, type ExLog, type SetKind } from './workoutCore';
+import { type Effort, EFFORTS, type ExLog, lastKgOf, type SetKind } from './workoutCore';
 
 export const LINE = color.line;
 const DIM = '#5A5A62';
@@ -103,7 +103,7 @@ export function EditSheet({ e, k, weight, timed, lastText, plates: cfg = DEFAULT
     onEdit({ kg: parseFloat(nb) || 0 });
   };
   const bump = (d: number) => { setBuf(null); onEdit({ kg: Math.max(0, Math.round((x.kg + d) * 100) / 100) }); };
-  const lastKg = lastText ? parseFloat(lastText) : NaN;
+  const lastKg = lastKgOf(lastText);
   const barbell = /barbell/i.test(equipmentFor(e.name).join(' '));
   const plates = weight && barbell && x.kg > 0 ? plateLine(x.kg, cfg) : null;
   const btn = (label: string, onPress: () => void, a11y: string) => (

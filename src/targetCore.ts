@@ -1,6 +1,7 @@
 // Physique target: the card the person picks, a size and an optional date. Pure. Spec: claude/irritator-plan-engine-v4-requirements.md
 import { feasibility, STATUS_WORD, type Direction, type Feas, type Level, type Sex, type Status } from './feasibility';
 import type { Group, PlanGoal, Style } from './planCore';
+import { addDays } from './dateCore';
 
 export type Unit = 'muscle' | 'fat' | 'none';
 export type Card = {
@@ -70,7 +71,7 @@ export function daysUntil(date: string | null, now: number): number | null {
   const end = new Date(y, m - 1, d, 23, 59).getTime();
   return Math.max(0, Math.ceil((end - now) / DAY));
 }
-export const dateAfter = (months: number, now: number) => ymdOf(now + Math.round(months * 30.44) * DAY);
+export const dateAfter = (months: number, now: number) => ymdOf(addDays(now, Math.round(months * 30.44)));
 
 export const DATE_CHOICES: { label: string; months: number | null }[] = [
   { label: '1 week', months: 0.25 }, { label: '1 month', months: 1 }, { label: '1.5 months', months: 1.5 }, { label: '2 months', months: 2 },
@@ -79,11 +80,18 @@ export const DATE_CHOICES: { label: string; months: number | null }[] = [
 
 export type Verdict = { feas: Feas; status: Status; word: string; line: string };
 
+/** A paced target (a size and a date) cannot be judged without your weight. We do not guess 70 kg. */
+export function needsWeight(t: Pick<Target, 'card' | 'sizeKg' | 'date'>, p: { weightKg: number | null; blocked: boolean }): boolean {
+  const card = cardById(t.card);
+  return !!card && p.weightKg == null && !p.blocked && (card.direction === 'gain' || card.direction === 'loss') && !!t.sizeKg && !!t.date;
+}
+
 /** Everything the plan card and Target screen say about a target. */
 export function verdictFor(t: Pick<Target, 'card' | 'sizeKg' | 'date'>, p: { weightKg: number | null; sex: Sex; level: Level; blocked: boolean }, now: number): Verdict | null {
   const card = cardById(t.card);
   if (!card) return null;
-  const weightKg = p.weightKg ?? 70;
+  if (needsWeight(t, p)) return null;
+  const weightKg = p.weightKg ?? 70; // only reached for targets with no pace to judge (no size or date), where it is not used
   const feas = feasibility({ direction: card.direction, sizeKg: t.sizeKg ?? 0, days: daysUntil(t.date, now), weightKg, sex: p.sex, level: p.level, blocked: p.blocked });
   const kg = (x: number) => `${Math.round(x * 100) / 100}`;
   const unit = card.unit === 'fat' ? 'fat' : 'muscle';

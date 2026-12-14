@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { Sex } from './feasibility';
 import type { Checkin } from './checkinCore';
 import { answerChips, BELLY_OPTS, LIFT_OPTS, type LookAnswers, pickLook, WANT_OPTS } from './lookPick';
-import { type Card, cardById, cardsFor, DATE_CHOICES, dateAfter, daysUntil, silhouette, type Target, verdictFor, type Verdict } from './targetCore';
+import { type Card, cardById, cardsFor, DATE_CHOICES, dateAfter, daysUntil, needsWeight, silhouette, type Target, verdictFor, type Verdict } from './targetCore';
 import { color, font } from './theme';
 import { Button, T, topInset } from './ui';
 
@@ -83,6 +83,18 @@ export function TargetCard({ target, weightKg, sex, blocked, level, pushOn, onPr
   const now = Date.now();
   const card = cardById(target?.card);
   const v = target && card ? verdictFor(target, { weightKg, sex, level, blocked }, now) : null;
+  const noWeight = !!target && !!card && needsWeight(target, { weightKg, blocked });
+  if (target && card && noWeight) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Target: ${card.name}. Add your weight to see if the date is realistic.`} onPress={onPress} style={({ pressed }) => ({ marginHorizontal: 16, minHeight: 64, borderRadius: 18, backgroundColor: color.surface, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+        <View style={{ flex: 1 }}>
+          <T size={16} weight="bold">{card.name}</T>
+          <T size={13} tint={color.text2}>Add your weight to see if this date is realistic.</T>
+        </View>
+        <T size={20} tint={color.yellow}>›</T>
+      </Pressable>
+    );
+  }
   if (!target || !card || !v) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Set a target. Pick a look and a date." onPress={onPress} style={({ pressed }) => ({ marginHorizontal: 16, minHeight: 64, borderRadius: 18, backgroundColor: color.surface, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
@@ -192,6 +204,11 @@ export function TargetScreen({ current, weightKg, sex, level, blocked, onBack, o
             <T size={13} tint={color.text2}>{v.line}</T>
             {dated ? <PaceBar v={v} /> : null}
             {v.status === 'too-fast' && sized ? <Button label={`Use ${v.feas.earliestMonths} months`} bg={color.surface2} fg={color.text} height={48} onPress={() => setWhen(v.feas.earliestMonths)} /> : null}
+          </View>
+        ) : needsWeight(draft, { weightKg, blocked }) ? (
+          <View style={{ backgroundColor: color.surface, borderRadius: 18, padding: 16, gap: 6 }}>
+            <T size={18} weight="bold">Add your weight</T>
+            <T size={13} tint={color.text2}>We need your weight to say if this date is realistic. Log it under Body, then come back.</T>
           </View>
         ) : null}
       </ScrollView>

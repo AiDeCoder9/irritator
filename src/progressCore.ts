@@ -1,4 +1,5 @@
 // Pure progress logic: day history, streak numbers and the last two weeks. No storage, so it can be tested alone.
+import { addDays } from './dateCore';
 
 export type Result = 'done' | 'skipped' | 'missed' | 'excused';
 export type DayEntry = { date: string; result: Result; at: number; kind?: 'gym' | 'run'; note?: string };
@@ -31,7 +32,7 @@ export function lastDays(history: DayEntry[], days: boolean[], now: number, n = 
   const byDate = new Map(history.map((e) => [e.date, e.result]));
   const out: Cell[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(now - i * DAY);
+    const d = new Date(addDays(now, -i));
     const date = ymd(d.getTime());
     const r = byDate.get(date);
     const label = ['S', 'M', 'T', 'W', 'T', 'F', 'S'][d.getDay()];
@@ -56,17 +57,17 @@ export type Stats = {
 export function statsOf(history: DayEntry[], days: boolean[], streak: number, bestStreak: number, now: number): Stats {
   // Week runs Monday to today.
   const dow = (new Date(now).getDay() + 6) % 7;
-  const weekStart = ymd(now - dow * DAY);
+  const weekStart = ymd(addDays(now, -dow));
   const weekDone = history.filter((e) => e.date >= weekStart && e.result === 'done').length;
   let weekScheduled = 0;
-  for (let i = 0; i <= dow; i++) if (days[new Date(now - i * DAY).getDay()]) weekScheduled++;
+  for (let i = 0; i <= dow; i++) if (days[new Date(addDays(now, -i)).getDay()]) weekScheduled++;
 
   const first = history[0]?.date;
   let scheduled = 0;
   let done = 0;
   if (first) {
     for (let i = 0; i < 28; i++) {
-      const ts = now - i * DAY;
+      const ts = addDays(now, -i);
       const date = ymd(ts);
       if (date < first) break;
       const e = history.find((x) => x.date === date);
@@ -84,6 +85,6 @@ export function statsOf(history: DayEntry[], days: boolean[], streak: number, be
     weekScheduled: Math.max(weekScheduled, weekDone),
     consistency: scheduled ? Math.round((done / scheduled) * 100) : null,
     tracked: history.length,
-    runs: history.filter((e) => e.kind === 'run' && e.result === 'done' && e.date >= ymd(now - 27 * DAY)).length,
+    runs: history.filter((e) => e.kind === 'run' && e.result === 'done' && e.date >= ymd(addDays(now, -27))).length,
   };
 }

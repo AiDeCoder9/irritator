@@ -317,6 +317,15 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
   return { ...w, sessions, prs };
 }
 
+/** A set as shown next to "Last": "40 × 8" with a weight, just "12" for a reps-only set. */
+export const lastLabel = (x: { kg: number; reps: number }) => (x.kg > 0 ? `${x.kg} × ${x.reps}` : `${x.reps}`);
+
+/** The weight to offer as "Last", only when the set had one. A reps-only "12" is reps, not kilograms: NaN. */
+export function lastKgOf(text: string | null): number {
+  const m = text?.match(/^(\d+(?:\.\d+)?)\s*×/);
+  return m ? parseFloat(m[1]) : NaN;
+}
+
 export const doneCount = (s: Session) => s.exercises.filter((e) => e.done).length;
 
 /** "3 × 40 kg × 8" for equal sets, "40 kg × 8, 42.5 kg × 6" when they differ. */
