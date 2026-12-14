@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { infoFor } from './exerciseInfo';
 import { isStretch } from './stretchTag';
 import { muscleShare } from './exercisePick';
+import { onOutsideSave, WORKOUTS_KEY } from './outsideSave';
 import { MuscleMap } from './figure/Figure';
 import { plannedMuscles } from './muscleStats';
 import type { Avoid, DayPlan, Equipment } from './planCore';
@@ -31,6 +32,8 @@ import {
 
 export function useWorkouts() {
   const [w, setW] = useState<Workouts>(() => loadWorkouts());
+  // The background geofence task starts and ends gym visits while the app may be open. Take its saves.
+  useEffect(() => onOutsideSave<Workouts>(WORKOUTS_KEY, setW), []);
   const change = (fn: (x: Workouts) => Workouts) => {
     setW((cur) => {
       const next = fn(cur);
