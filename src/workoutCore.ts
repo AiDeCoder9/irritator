@@ -313,9 +313,7 @@ export function finish(w: Workouts, s: Session, now: number): Workouts {
     }
   }
   const sessions = { ...w.sessions, [s.date]: { ...s, finishedAt: s.finishedAt ?? now, newPRs: fresh } };
-  // Keep about four months of sessions. Records are kept for good.
-  const keys = Object.keys(sessions).sort();
-  for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete sessions[k];
+  // Every session is kept, and so are the records.
   return { ...w, sessions, prs };
 }
 

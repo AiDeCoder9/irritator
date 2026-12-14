@@ -11,12 +11,7 @@ export function ymd(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const at = (date: string): Date => {
-  const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d, 12);
-};
-
-/** One entry per day. A later result for the same day replaces the earlier one. Keeps 120 days. */
+/** One entry per day. A later result for the same day replaces the earlier one. Every day is kept: an entry is about 100 bytes. */
 export function addEntry(
   history: DayEntry[],
   dayTs: number,
@@ -25,7 +20,7 @@ export function addEntry(
   extra: { kind?: 'gym' | 'run'; note?: string } = {},
 ): DayEntry[] {
   const date = ymd(dayTs);
-  const kept = history.filter((e) => e.date !== date && now - at(e.date).getTime() < 120 * DAY);
+  const kept = history.filter((e) => e.date !== date);
   return [...kept, { date, result, at: now, ...extra }].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { uniqueGymLabel } from './gymCore';
+import { newId } from './id';
 import { Mark } from './brandMark';
 import { type Goal, GOAL_LABEL, type Food } from './foodCore';
 import { HEALTH_FLAGS, type HealthFlag, safetyOf } from './goalCore';
@@ -246,11 +248,11 @@ export function OnboardFlow({ s, onChange, food, water, plan, onPermissions, onB
   };
 
   const addGym = (label: string, lat: number, lng: number) => {
-    const id = madeId && s.gyms.some((g) => g.id === madeId) ? madeId : `g${Date.now()}`;
-    const gym = { id, label, lat, lng, travelMin: travel };
+    const id = madeId && s.gyms.some((g) => g.id === madeId) ? madeId : newId('g');
+    const gym = { id, label: label === 'My gym' ? uniqueGymLabel(s.gyms.filter((g) => g.id !== id)) : label, lat, lng, travelMin: travel };
     onChange({ gyms: s.gyms.some((g) => g.id === id) ? s.gyms.map((g) => (g.id === id ? gym : g)) : [...s.gyms, gym], activeGymId: s.activeGymId ?? id });
     setMadeId(id);
-    setSaved(label);
+    setSaved(gym.label);
     setTyping(false);
   };
   const here = () =>

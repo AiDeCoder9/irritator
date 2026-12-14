@@ -24,6 +24,7 @@ import {
   skipToday,
   missToday,
 } from './src/alarm';
+import { newId } from './src/id';
 import { checkAtGym, currentPlace, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
 import { OnboardFlow } from './src/onboardFlow';
 import { ExerciseScreen } from './src/exerciseScreen';
@@ -628,7 +629,7 @@ export default function App() {
     checking.current = true;
     try {
       const here = await currentPlace();
-      const gym: Gym = { id: `g${Date.now()}`, label: 'My gym', lat: here.lat, lng: here.lng, travelMin: 20 };
+      const gym: Gym = { id: newId('g'), label: 'My gym', lat: here.lat, lng: here.lng, travelMin: 20 };
       const patch = { gyms: [gym], activeGymId: gym.id };
       update(patch);
       await completeCheckIn({ ...state, ...patch }, gym.id, note);

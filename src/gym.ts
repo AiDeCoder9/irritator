@@ -1,20 +1,11 @@
 import * as Location from 'expo-location';
 
 import { needsGym } from './alarmCore';
+import { distanceM, type Point } from './gymCore';
 import { kindOf } from './kinds';
 import type { Gym, State } from './store';
 
-export type Point = { lat: number; lng: number };
-
-/** Straight-line distance in meters (haversine). */
-export function distanceM(a: Point, b: Point) {
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(b.lat - a.lat);
-  const dLng = rad(b.lng - a.lng);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
-}
+export { distanceM, type Point } from './gymCore';
 
 export async function ensureLocationPermission() {
   const { status } = await Location.requestForegroundPermissionsAsync();

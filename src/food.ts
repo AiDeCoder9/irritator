@@ -4,6 +4,7 @@ import notifee, { AlarmType, AndroidImportance, AndroidVisibility, TriggerType }
 import { fastEvents, Food, foodDefaults, Hit, mealReminderEvents, parseUsda } from './foodCore';
 import { safetyOf } from './goalCore';
 import { timeText } from './phase';
+import { FOOD_KEEP_DAYS, keepRecent } from './retain';
 
 export * from './foodCore';
 
@@ -23,9 +24,8 @@ export function loadFood(): Food {
 
 export function saveFood(f: Food) {
   try {
-    // Keep 30 days of meals.
-    const cutoff = Date.now() - 30 * 24 * 60 * 60_000;
-    Storage.setItemSync(KEY, JSON.stringify({ ...f, meals: f.meals.filter((m) => m.t >= cutoff) }));
+    // Keep a year of meals.
+    Storage.setItemSync(KEY, JSON.stringify({ ...f, meals: keepRecent(f.meals, Date.now(), FOOD_KEEP_DAYS) }));
   } catch {
     // Never crash a screen over storage.
   }

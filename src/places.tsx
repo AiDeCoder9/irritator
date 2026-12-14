@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
+import { uniqueGymLabel } from './gymCore';
+import { newId } from './id';
 import { currentPlace, findAddress } from './gym';
 import type { Gym, Home, State } from './store';
 import { color, font } from './theme';
@@ -30,8 +32,10 @@ export function Places({ s, onChange }: Props) {
             if (editing.kind === 'home') {
               onChange({ home: { lat: v.lat, lng: v.lng, label: v.label } });
             } else {
-              const id = editing.gym?.id ?? `g${Date.now()}`;
-              const gym: Gym = { id, label: v.label, lat: v.lat, lng: v.lng, travelMin: v.travelMin };
+              const id = editing.gym?.id ?? newId('g');
+              // A new gym left with the default name gets the next free one: My gym, My gym 2, ...
+              const label = !editing.gym && v.label === 'My gym' ? uniqueGymLabel(s.gyms) : v.label;
+              const gym: Gym = { id, label, lat: v.lat, lng: v.lng, travelMin: v.travelMin };
               const gyms = editing.gym ? s.gyms.map((g) => (g.id === id ? gym : g)) : [...s.gyms, gym];
               onChange({ gyms, activeGymId: s.activeGymId ?? id });
             }

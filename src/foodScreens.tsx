@@ -40,6 +40,7 @@ import {
   totalsOf,
   updateFood,
 } from './food';
+import { newId } from './id';
 import { time12, timeText } from './phase';
 import { dishesAsSaved, findDishes, scaleDish, type Dish } from './localFoods';
 import { useTimePicker } from './timePicker';
@@ -394,7 +395,7 @@ export function AddMealScreen({ api, initial, onDone }: { api: FoodApi; initial:
     const bad = mealProblem(name, k, protein.trim() === '' ? null : p);
     if (bad) return setProblem(bad);
     if (protein.trim() !== '' && p == null) return setProblem('Protein should be a number, or leave it empty.');
-    const meal: Meal = { id: initial?.id ?? `m${Date.now()}`, t: initial?.t ?? eatenAt(), name: name.trim(), kcal: Math.round(k!), protein: p == null ? null : Math.round(p * 10) / 10 };
+    const meal: Meal = { id: initial?.id ?? newId('m'), t: initial?.t ?? eatenAt(), name: name.trim(), kcal: Math.round(k!), protein: p == null ? null : Math.round(p * 10) / 10 };
     saveMeal(meal, keep);
     onDone();
   };
@@ -950,7 +951,7 @@ export function PlanScreen({
   const week = weekPlan(f, weightKg, days, kinds, now);
   const perDay = week.openCount > 0 ? Math.round((week.openTarget - Math.max(0, eaten.kcal)) / week.openCount / 10) * 10 : 0;
 
-  const log = (s: Saved) => saveMeal({ id: `m${Date.now()}`, t: Date.now(), name: s.name, kcal: s.kcal, protein: s.protein }, false);
+  const log = (s: Saved) => saveMeal({ id: newId('m'), t: Date.now(), name: s.name, kcal: s.kcal, protein: s.protein }, false);
 
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
