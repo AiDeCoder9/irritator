@@ -102,7 +102,7 @@ export function useFood() {
 
   return { f, change, saveMeal, removeMeal, restore, undo, removeSaved };
 }
-type FoodApi = ReturnType<typeof useFood>;
+export type FoodApi = ReturnType<typeof useFood>;
 
 /* ---------- Food tab ---------- */
 

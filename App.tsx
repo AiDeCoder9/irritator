@@ -69,6 +69,7 @@ import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, 
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen, WeightCard } from './src/progressScreen';
 import { BodyScreen, CompareScreen, LogTodayScreen, ProgressHome, type Section } from './src/bodyScreens';
+import { AddToSlotScreen, FoodHome, SlotsScreen } from './src/mealScreens';
 import { LiftScreen, MonthlyScreen, MonthlyStrip, RunsScreen, ShowExtra, SiteScreen, StrengthExtra } from './src/bodyScreens2';
 import { putWeight, removeWeight } from './src/bodyExtraCore';
 import { rescheduleMeasure } from './src/bodyNotify';
@@ -96,7 +97,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -176,6 +177,7 @@ export default function App() {
   const units = bodyPrefs.p.units;
   const [siteSel, setSiteSel] = useState<Site | 'weight'>('waist');
   const [liftSel, setLiftSel] = useState('');
+  const [addSlot, setAddSlot] = useState<string | null>(null);
   const monthlyStrip = (back: Route) => <MonthlyStrip prefs={bodyPrefs.p} firstDate={[...water.w.weightLog.map((x) => ymd(x.t)), ...Object.keys(measures.m.entries)].sort()[0] ?? null} today={ymd(now)} onOpen={() => go('monthly', back)} />;
   const planCtx = {
     goal: food.f.targets.goal,
@@ -420,6 +422,7 @@ export default function App() {
       if (r === 'move') setRoute('today');
       if (r === 'addMeal') {
         setEditMeal(null);
+        setAddSlot(null);
         setRoute('addMeal');
       }
     };
@@ -467,7 +470,7 @@ export default function App() {
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
       progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
-      mealTimes: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      mealTimes: 'food', slots: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
     const to = parent[route];
@@ -799,15 +802,18 @@ export default function App() {
       ) : route === 'health' ? (
         <HealthScreen onBack={() => setRoute('settings')} />
       ) : route === 'food' ? (
-        <FoodScreen
+        <FoodHome
           api={food}
           now={now}
-          onAdd={() => {
+          onSlots={() => setRoute('slots')}
+          onAdd={(id) => {
             setEditMeal(null);
+            setAddSlot(id);
             setRoute('addMeal');
           }}
           onEdit={(m) => {
             setEditMeal(m);
+            setAddSlot(m.slot ?? null);
             setRoute('addMeal');
           }}
           onFasting={() => setRoute('fasting')}
@@ -816,7 +822,6 @@ export default function App() {
             setRoute('targets');
           }}
           onPlan={() => setRoute('plan')}
-          onMealTimes={() => setRoute('mealTimes')}
           weightKg={water.w.weightKg}
           days={state.days}
           kinds={state.kinds}
@@ -845,10 +850,12 @@ export default function App() {
           onCommit={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: x.targets.goalKg == null ? null : { at: Date.now(), goalKg: x.targets.goalKg } } }))}
           onUndo={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: null } }))}
         />
+      ) : route === 'slots' ? (
+        <SlotsScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'mealTimes' ? (
         <MealTimesScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'addMeal' ? (
-        <AddMealScreen key={editMeal?.id ?? 'new'} api={food} initial={editMeal} onDone={() => setRoute('food')} />
+        <AddToSlotScreen key={`${editMeal?.id ?? 'new'}-${addSlot ?? ''}`} api={food} initial={editMeal} slotId={addSlot} onDone={() => setRoute('food')} />
       ) : route === 'plan' ? (
         <PlanScreen
           api={food}
@@ -859,6 +866,7 @@ export default function App() {
           onBack={() => setRoute('food')}
           onAdd={() => {
             setEditMeal(null);
+            setAddSlot(null);
             setRoute('addMeal');
           }}
         />

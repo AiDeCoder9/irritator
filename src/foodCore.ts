@@ -1,8 +1,9 @@
 // Pure food logic: meals, totals, fasting window, scaling. No storage and no network, so it can be tested alone.
 
 import type { HealthFlag } from './goalCore';
+import type { MealSlot } from './slotCore';
 
-export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null };
+export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string };
 export type Saved = { id: string; name: string; kcal: number; protein: number | null };
 export type Fast = {
   enabled: boolean;
@@ -37,7 +38,7 @@ export type Targets = {
 };
 /** Meal reminders at times you choose, in minutes after midnight. */
 export type Remind = { enabled: boolean; times: number[] };
-export type Food = { meals: Meal[]; saved: Saved[]; fast: Fast; fdcKey: string; targets: Targets; remind: Remind };
+export type Food = { meals: Meal[]; saved: Saved[]; fast: Fast; fdcKey: string; targets: Targets; remind: Remind; /** Your meal slots. null until you set them up. */ slots: MealSlot[] | null };
 
 export const EAT_HOURS = [8, 10, 12];
 export const MAX_MEAL_TIMES = 5;
@@ -50,6 +51,7 @@ export const foodDefaults: Food = {
   targets: { goal: 'maintain', sex: null, age: null, heightCm: null, restKcal: null, lastAdjust: null, goalKg: null, health: [], healthAsked: false, commit: null },
   fast: { enabled: false, openHour: 12, openMinute: 0, eatHours: 8, notify: true },
   remind: { enabled: false, times: DEFAULT_MEAL_TIMES },
+  slots: null,
 };
 
 const MIN = 60_000;
