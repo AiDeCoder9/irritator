@@ -218,7 +218,7 @@ async function scheduleNags(s: State & { dismissedAt: number }) {
       id: `nag-${k}`,
       ts,
       title: left > 0 ? `${left} min left to leave` : left === 0 ? 'Time to leave' : `${-left} min late`,
-      body: messageFor(levelAt(s.dismissedAt, ts), s),
+      body: messageFor(levelAt(s.dismissedAt, ts), s, ts),
       channel: ts < leaveBy ? CH.quiet : CH.nag,
       loud: ts >= leaveBy,
     });
@@ -227,7 +227,7 @@ async function scheduleNags(s: State & { dismissedAt: number }) {
     id: 'nag-takeover',
     ts: takeoverAt,
     title: kindOf(s) === 'run' ? `Day ${day} starts with a run.` : `Day ${day} starts at the gym.`,
-    body: messageFor(levelAt(s.dismissedAt, takeoverAt), s),
+    body: messageFor(levelAt(s.dismissedAt, takeoverAt), s, takeoverAt),
     channel: CH.takeover,
     loud: true,
     full: true,

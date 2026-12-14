@@ -121,6 +121,7 @@ const at = (day: Date, hour: number) => {
  * When the next reminders should fire. The times sit on a fixed grid, so opening the app or planning again never moves them:
  * - With no drink today the grid starts at the first reminder time (default 8 AM) and steps by the interval.
  * - After a drink, the grid restarts from that drink: the next reminder is one interval later.
+ * - Never before the first reminder time, and a repeat stops before the next regular reminder.
  * - Stops for today once the goal is reached. Tomorrow starts again at the first reminder time.
  */
 export function planReminders(w: Water, now = Date.now(), maxIds = MAX_IDS): number[] {
@@ -136,14 +137,16 @@ export function planReminders(w: Water, now = Date.now(), maxIds = MAX_IDS): num
     day.setDate(day.getDate() + offset);
     const open = at(day, w.startHour);
     const close = at(day, w.endHour);
-    let t = offset === 0 && lastToday != null ? lastToday + step : open;
+    // After a drink the next reminder is one interval later, but never before the first reminder time (a drink at 6 AM does not start a 7 AM reminder).
+    let t = offset === 0 && lastToday != null ? Math.max(open, lastToday + step) : open;
     for (; t <= close && out.length < maxIds; t += step) {
       if (t <= now + 30_000) continue;
       out.push(t);
       if (w.repeat) {
         for (let i = 1; i <= REPEAT_TIMES && out.length < maxIds; i++) {
           const r = t + i * REPEAT_EVERY_MIN * MIN;
-          if (r <= close) out.push(r);
+          // A repeat never lands on or after the next regular reminder: that one takes its place.
+          if (r <= close && r < t + step) out.push(r);
         }
       }
     }

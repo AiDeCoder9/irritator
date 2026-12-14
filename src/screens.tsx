@@ -970,7 +970,7 @@ export function CountdownScreen({
 
       <Card bg={color.black} pad={20} style={{ gap: 0 }}>
         <T size={19} weight="bold" style={{ lineHeight: 25 }}>
-          {messageFor(levelAt(s.dismissedAt!, now), s)}
+          {messageFor(levelAt(s.dismissedAt!, now), s, now)}
         </T>
       </Card>
 

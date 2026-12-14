@@ -50,8 +50,9 @@ const COMEBACK: ((n: number, gain: number) => string)[] = [
   () => 'You did this before. The only job right now is the door.',
 ];
 
-export function messageFor(level: number, s: State) {
-  const f = formOf(s.history, s.days, Date.now());
+/** The message for a level. `at` is when it is shown: a nag is built ahead of time, so it must be worked out for its own time, not for now. */
+export function messageFor(level: number, s: State, at = Date.now()) {
+  const f = formOf(s.history, s.days, at);
   if (f.comeback && level < COMEBACK.length) return COMEBACK[level](f.missRun, f.gainToday);
   const ladder = kindOf(s) === 'run' ? RUN_LADDER : LADDER;
   const i = level < ladder.length ? level : ladder.length - 3 + ((level - ladder.length) % 3);

@@ -75,14 +75,14 @@ export type Input = { history: DayEntry[]; workouts: Workouts; /** Gym sessions 
 const inRange = (d: string, a: string, b: string) => d >= a && d <= b;
 const finished = (inp: Input, a: string, b: string) => Object.values(inp.workouts.sessions).filter((s) => s.finishedAt != null && inRange(s.date, a, b));
 
-/** Days you trained in the range: a check-in that was done (not a run) or a finished workout log. One per day. */
+/** Days you showed up in the range: a done check-in (gym or run) or a finished workout log. One per day. Lifting challenges do not use this: they read the logged workouts. */
 export function sessionDays(inp: Input, a: string, b: string): string[] {
   const out = new Set<string>();
-  inp.history.forEach((e) => { if (e.result === 'done' && e.kind !== 'run' && inRange(e.date, a, b)) out.add(e.date); });
+  inp.history.forEach((e) => { if (e.result === 'done' && inRange(e.date, a, b)) out.add(e.date); });
   finished(inp, a, b).forEach((s) => out.add(s.date));
   return [...out].sort();
 }
-/** Any day you moved: also runs and walks that were checked in. */
+/** Any day you moved. The same as the days you showed up now that runs count. */
 function activeDays(inp: Input, a: string, b: string): string[] {
   const out = new Set<string>(sessionDays(inp, a, b));
   inp.history.forEach((e) => { if (e.result === 'done' && inRange(e.date, a, b)) out.add(e.date); });

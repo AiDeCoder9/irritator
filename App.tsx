@@ -262,7 +262,8 @@ export default function App() {
   );
   const chOffer = useMemo(() => CH.suggest(chs.c, chInput, now), [chs.c, chInput, ymd(now)]);
   useEffect(() => {
-    if (!chs.c.active) return;
+    // A day challenge runs beside the main one, so it settles even when there is no main challenge.
+    if (!chs.c.active && !chs.c.day) return;
     const r = CH.reconcile(chs.c, chInput, Date.now());
     if (r.next === chs.c) return;
     chs.change(() => r.next);

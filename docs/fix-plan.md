@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** Batch 0 is merged. Batches 1 and 2 are merged and Batch 3 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is merged. Batches 1 and 2 are merged and Batch 3 is merged and Batch 4 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -178,6 +178,8 @@ Every merge to `main` type-checks, publishes an over-the-air update, then builds
 
 **Test:** unit tests for `planReminders` and `reconcile`. Health Connect needs a phone: allow heart rate only, sync a long run older than 20 hours, and check the messages.
 
+**Done in the Batch 4 PR:** all seven rows. Nag text is now built for the time it fires (`messageFor(level, s, at)`). Health Connect reads follow page tokens (`readAllPages`), heart-rate-only access is enough, and one `hasReadAccess` check is used by both the check and the permission request. Tests are in `tests/batch4.test.ts`. **Phone test:** allow heart rate only and open Health; sync a run older than 20 hours and ask for today's run (it should say none found); log a drink at 6 AM with a 9 AM start and look at the next reminder.
+
 ## Batch 5: Cleanup
 
 - **Verify flow:** remove `src/verifyCore.ts`, `src/verifyScreen.tsx`, `beginVerify`, `finishVerify`, the `verifying` phase, the steps-polling effect and `state.verifyWorkout` ([decision 5](#decisions)). It stays in git history.
@@ -212,7 +214,7 @@ None of these are decided yet. The suggested default is what the plan assumes.
 | 4 | The "Days in a row" stepper in Settings | Remove it. | Yes (Batch 1) |
 | 5 | The unused 20-minute verify flow | Remove it. | Not yet |
 | 6 | How long to keep data | Keep check-ins and workouts forever; keep food and drinks for 1 year. | Yes (Batch 2) |
-| 7 | Do runs count for challenges? | Yes for showing-up challenges, no for lifting challenges. | Not yet |
+| 7 | Do runs count for challenges? | Yes for showing-up challenges, no for lifting challenges. | Yes (Batch 4) |
 | 8 | Over-the-air update on every merge | Keep it, but only after tests pass. | Not yet |
 | 9 | Order of batches | 0 to 5, each its own pull request. | Not yet |
 
