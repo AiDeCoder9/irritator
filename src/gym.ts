@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 
+import { needsGym } from './alarmCore';
 import { kindOf } from './kinds';
 import type { Gym, State } from './store';
 
@@ -53,9 +54,11 @@ export async function quietPlace(): Promise<Point | null> {
 }
 
 /** Used by "I'm at the gym". Works at any saved gym. Returns a message when you are too far from all of them. */
-export async function checkAtGym(s: State): Promise<{ ok: true; gymId?: string } | { ok: false; message: string }> {
-  // Run days have no place to check in at.
-  if (kindOf(s) === 'run' || !s.verifyLocation || !hasGym(s)) return { ok: true };
+export async function checkAtGym(s: State): Promise<{ ok: true; gymId?: string } | { ok: false; message: string; noGym?: true }> {
+  // Run days have no place to check in at, and the check can be switched off in Settings.
+  if (kindOf(s) === 'run' || !s.verifyLocation) return { ok: true };
+  // With no gym saved there is nothing to measure against. The caller offers to save this spot as the gym.
+  if (needsGym(s)) return { ok: false, noGym: true, message: 'No gym saved yet. Save where you are as your gym to check in.' };
   const here = await currentPlace();
   // Phone GPS is off by a few meters indoors; forgive up to 50 m of that.
   const slack = Math.min(here.accuracy, 50);

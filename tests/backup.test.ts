@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeBackup, parseBackup, type Parts } from '../src/backupCore';
 
-const state = { days: [true, true, true, true, true, true, true], history: [{ date: '2026-12-14', result: 'done', at: 1 }], alarmAt: 123, dismissedAt: 5, checkedInAt: 6, leftHomeAt: 7, verify: { startAt: 1 }, streak: 3 };
+const state = { days: [true, true, true, true, true, true, true], history: [{ date: '2026-12-14', result: 'done', at: 1 }], alarmAt: 123, dismissedAt: 5, checkedInAt: 6, clearedClosedAt: 8, leftHomeAt: 7, verify: { startAt: 1 }, streak: 3 };
 const parts: Parts = {
   state, water: { drinks: [{ at: 1, ml: 250 }], weightKg: 70 }, food: { meals: [{ id: 'm1' }], fdcKey: 'secret' },
   starter: { log: [1, 2] }, plan: { goal: 'build' }, workouts: { sessions: { '2026-12-14': {} } },
@@ -25,7 +25,7 @@ if (back.ok) {
   assert.deepEqual(back.parts.measure, parts.measure);
   assert.deepEqual(back.parts.challenges, parts.challenges);
   assert.deepEqual(back.parts.state.history, state.history);
-  for (const k of ['alarmAt', 'dismissedAt', 'checkedInAt', 'leftHomeAt', 'verify']) assert.equal(back.parts.state[k], null);
+  for (const k of ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt', 'verify']) assert.equal(back.parts.state[k], null);
   assert.equal(back.parts.state.streak, 3);
 }
 

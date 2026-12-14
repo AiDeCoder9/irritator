@@ -740,7 +740,7 @@ export function adherence(cells: CellLike[]) {
   let done = 0;
   let missed = 0;
   for (const c of cells) {
-    if (c.state !== 'done' && c.state !== 'skipped' && c.state !== 'empty') continue;
+    if (c.state !== 'done' && c.state !== 'skipped' && c.state !== 'missed' && c.state !== 'empty') continue;
     const wd = weekdayOf(c.date);
     by[wd] ??= { done: 0, missed: 0 };
     if (c.state === 'done') {

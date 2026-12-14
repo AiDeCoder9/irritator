@@ -1,6 +1,6 @@
 // Pure progress logic: day history, streak numbers and the last two weeks. No storage, so it can be tested alone.
 
-export type Result = 'done' | 'skipped' | 'excused';
+export type Result = 'done' | 'skipped' | 'missed' | 'excused';
 export type DayEntry = { date: string; result: Result; at: number; kind?: 'gym' | 'run'; note?: string };
 
 const DAY = 86_400_000;
@@ -29,7 +29,7 @@ export function addEntry(
   return [...kept, { date, result, at: now, ...extra }].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-export type Cell = { date: string; state: 'done' | 'skipped' | 'excused' | 'rest' | 'empty' | 'today'; label: string };
+export type Cell = { date: string; state: 'done' | 'skipped' | 'missed' | 'excused' | 'rest' | 'empty' | 'today'; label: string };
 
 /** The last `n` days ending today, oldest first. `days` marks which weekdays have a gym alarm (0 = Sunday). */
 export function lastDays(history: DayEntry[], days: boolean[], now: number, n = 14): Cell[] {

@@ -7,7 +7,7 @@ import { Sora_800ExtraBold } from '@expo-google-fonts/sora';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Platform, Pressable, Text, View } from 'react-native';
 
 import {
   cancelAlarm,
@@ -22,8 +22,9 @@ import {
   scheduleAlarm,
   topUpRings,
   skipToday,
+  missToday,
 } from './src/alarm';
-import { checkAtGym, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
+import { checkAtGym, currentPlace, distanceM, HOME_LEFT_M, quietPlace } from './src/gym';
 import { OnboardFlow } from './src/onboardFlow';
 import { ExerciseScreen } from './src/exerciseScreen';
 import { ExerciseLibraryScreen } from './src/exerciseLibrary';
@@ -43,7 +44,7 @@ import {
   TakeoverScreen,
   TodayScreen,
 } from './src/screens';
-import { loadState, saveState, State } from './src/store';
+import { loadState, saveState, State, type Gym } from './src/store';
 import { onOutsideSave, STATE_KEY } from './src/outsideSave';
 import { color, font } from './src/theme';
 import { FadeIn, TabBar, topInset, useNow } from './src/ui';
@@ -232,6 +233,20 @@ export default function App() {
     [update],
   );
 
+  // While the alarm is ringing and not dismissed, make sure the re-rings are queued. Done on start and whenever the app comes to the front,
+  // so a reboot does not leave them unqueued until the ringing screen is opened.
+  const latest = useRef(state);
+  latest.current = state;
+  useEffect(() => {
+    const top = () => {
+      const s = latest.current;
+      if (s.alarmAt != null && s.dismissedAt == null && Date.now() >= s.alarmAt) void topUpRings(s).catch(() => {});
+    };
+    top();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && top());
+    return () => sub.remove();
+  }, []);
+
   // Hooks must stay above the early return for fonts, or the hook count changes once fonts load.
   const laterPicker = useTimePicker('Leave home at');
 
@@ -300,11 +315,11 @@ export default function App() {
     if (bumpsKey !== savedBumps) changeWater((x) => ({ ...x, bumps: bumpsKey.split(',').map(Number) }));
   }, [bumpsKey, savedBumps, changeWater]);
 
-  // If the day was missed completely (no check-in long after leave-by), reset the streak and set the next alarm.
+  // If the day was missed completely (no check-in long after leave-by), log it as missed (every such day, if the app was closed for a while), reset the streak and set the next alarm.
   useEffect(() => {
     if (!isMissed(state, now) || missing.current) return;
     missing.current = true;
-    run(() => skipToday(state)).finally(() => {
+    run(() => missToday(state)).finally(() => {
       missing.current = false;
     });
   }, [now, state, run]);
@@ -568,22 +583,55 @@ export default function App() {
     try {
       const r = await checkAtGym(state);
       if (!r.ok) {
-        setNotice(r.message);
+        if (r.noGym) askSaveGym(note);
+        else setNotice(r.message);
         return;
       }
-      // Arriving at the gym starts today's visit, so Today shows the workout with a Log button.
-      if (kindOf(state) === 'gym') {
-        const at = Date.now();
-        wChange((x) => startVisit(x, at, r.gymId ?? null));
-        if (!loggedToday) {
-          const mins = planToday && planToday.kind !== 'rest' ? planToday.minutes : 60;
-          scheduleLogReminder(at + (mins + 15) * 60_000).catch(() => {});
-        }
+      await completeCheckIn(state, r.gymId ?? null, note);
+    } catch (e) {
+      setError(`Could not check your location: ${message(e)}`);
+    } finally {
+      checking.current = false;
+    }
+  };
+
+  // The location check passed (or there is none): start today's visit and check in.
+  const completeCheckIn = async (st: State, gymId: string | null, note?: string) => {
+    // Arriving at the gym starts today's visit, so Today shows the workout with a Log button.
+    if (kindOf(st) === 'gym') {
+      const at = Date.now();
+      wChange((x) => startVisit(x, at, gymId));
+      if (!loggedToday) {
+        const mins = planToday && planToday.kind !== 'rest' ? planToday.minutes : 60;
+        scheduleLogReminder(at + (mins + 15) * 60_000).catch(() => {});
       }
-      setWasRun(kindOf(state) === 'run');
-      await run(() => checkIn(state, note));
-      setSkipping(false);
-      setRunDone(false);
+    }
+    setWasRun(kindOf(st) === 'run');
+    await run(() => checkIn(st, note));
+    setSkipping(false);
+    setRunDone(false);
+  };
+
+  // A gym day with no gym saved: offer to save this spot as the gym, then check in there.
+  const askSaveGym = (note?: string) =>
+    Alert.alert(
+      'Save this spot as your gym?',
+      'No gym is saved, so IRRITATOR cannot check where you are. Save where you are now as your gym and check in?',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Save and check in', onPress: () => void saveSpotAndCheckIn(note) },
+      ],
+    );
+
+  const saveSpotAndCheckIn = async (note?: string) => {
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const here = await currentPlace();
+      const gym: Gym = { id: `g${Date.now()}`, label: 'My gym', lat: here.lat, lng: here.lng, travelMin: 20 };
+      const patch = { gyms: [gym], activeGymId: gym.id };
+      update(patch);
+      await completeCheckIn({ ...state, ...patch }, gym.id, note);
     } catch (e) {
       setError(`Could not check your location: ${message(e)}`);
     } finally {
@@ -645,10 +693,10 @@ export default function App() {
           now={now}
           onCheckIn={() => verifiedCheckIn()}
           onExcuse={() => setExcusing(true)}
-          onSkip={() =>
+          onSkip={(why) =>
             run(async () => {
               setSkipping(false);
-              return skipToday(state);
+              return skipToday(state, why);
             })
           }
           onBack={() => setSkipping(false)}
@@ -676,10 +724,10 @@ export default function App() {
           now={now}
           onCheckIn={() => verifiedCheckIn()}
           onExcuse={() => setExcusing(true)}
-          onSkip={() =>
+          onSkip={(why) =>
             run(async () => {
               setSkipping(false);
-              return skipToday(state);
+              return skipToday(state, why);
             })
           }
           onBack={() => setSkipping(false)}
@@ -707,7 +755,7 @@ export default function App() {
           now={now}
           onCheckIn={() => verifiedCheckIn()}
           onExcuse={() => setExcusing(true)}
-          onSkip={() => run(() => skipToday(state))}
+          onSkip={(why) => run(() => skipToday(state, why))}
           onLater={askLater}
         />
       );

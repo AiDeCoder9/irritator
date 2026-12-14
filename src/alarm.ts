@@ -14,7 +14,7 @@ import { cleanSnooze, MAX_RINGS, reRingTimes } from './ringCore';
 import { levelAt, messageFor, MESSAGE_EVERY_MIN } from './motivation';
 import { nextOccurrenceBy, timeOnDay } from './phase';
 import { kindOf } from './kinds';
-import { checkInState, closeState, excuseState, skipState } from './alarmCore';
+import { checkInState, closeState, excuseState, missState, skipState } from './alarmCore';
 import type { State } from './store';
 import { TAKEOVER_AFTER_MIN } from './theme';
 import { endsAt, VERIFY_MIN, VERIFY_MIN_TEST, type Verify } from './verifyCore';
@@ -269,11 +269,18 @@ export async function checkIn(s: State, note?: string): Promise<Partial<State>> 
   return checkInState(s, next, Date.now(), note);
 }
 
-/** Skipping (or missing the day) resets the streak and sets up the next alarm. */
-export async function skipToday(s: State): Promise<Partial<State>> {
+/** Skipping on purpose resets the streak and sets up the next alarm. */
+export async function skipToday(s: State, why?: string): Promise<Partial<State>> {
   await cancelNags();
   const next = await scheduleAlarm(s);
-  return skipState(s, next, Date.now());
+  return skipState(s, next, Date.now(), why);
+}
+
+/** The day passed with no check-in and no skip, maybe with the app closed over several days. Logs each as missed and sets up the next alarm. */
+export async function missToday(s: State): Promise<Partial<State>> {
+  await cancelNags();
+  const next = await scheduleAlarm(s);
+  return missState(s, next, Date.now());
 }
 
 /** Injured, sick or travelling. Keeps the streak, is logged, and sets up the next alarm. */
@@ -285,7 +292,7 @@ export async function excuseToday(s: State, why: string): Promise<Partial<State>
 
 /** Hides the cleared screen. The next alarm is already scheduled. */
 export async function closeToday(): Promise<Partial<State>> {
-  return closeState();
+  return closeState(Date.now());
 }
 
 /** Starts the workout check: stops the nags, and rings when the time is up so you remember to finish. */

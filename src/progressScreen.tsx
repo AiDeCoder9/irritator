@@ -24,9 +24,10 @@ const DAY = 86_400_000;
 function Dot({ c }: { c: Cell }) {
   const done = c.state === 'done';
   const skipped = c.state === 'skipped';
+  const missed = c.state === 'missed';
   const excused = c.state === 'excused';
   const today = c.state === 'today';
-  const name = { done: 'went', skipped: 'skipped', excused: 'excused', rest: 'rest day', empty: 'no record', today: 'today' }[c.state];
+  const name = { done: 'went', skipped: 'skipped', missed: 'missed', excused: 'excused', rest: 'rest day', empty: 'no record', today: 'today' }[c.state];
   return (
     <View accessible accessibilityLabel={`${c.date}, ${name}`} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
       <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: today ? color.yellow : 'transparent' }}>
@@ -39,12 +40,13 @@ function Dot({ c }: { c: Cell }) {
           justifyContent: 'center',
           backgroundColor: done ? color.yellow : 'transparent',
           borderWidth: done ? 0 : 1.5,
-          borderColor: skipped || excused ? color.text2 : today ? color.yellow : color.line,
+          borderColor: skipped || missed || excused ? color.text2 : today ? color.yellow : color.line,
         }}
       >
         {done ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.ink }}>✓</Text> : null}
         {excused ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text2 }}>–</Text> : null}
         {skipped ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text2 }}>×</Text> : null}
+        {missed ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text2 }}>!</Text> : null}
       </View>
       </View>
       <Text style={{ fontFamily: font.semibold, fontSize: 12, color: today ? color.yellow : color.text2 }}>{c.label}</Text>

@@ -712,18 +712,6 @@ export function SettingsScreen({
               Shown on the full screen when you're late.
             </T>
           </View>
-          <Row
-            title="Days in a row"
-            right={
-              <Stepper
-                label="days"
-                value={String(s.streak)}
-                atMin={s.streak <= 0}
-                onDec={() => onChange({ streak: Math.max(0, s.streak - 1) })}
-                onInc={() => onChange({ streak: Math.min(999, s.streak + 1) })}
-              />
-            }
-          />
         </Card>
 
         <T size={14} weight="semibold" tint={color.text2} style={{ marginTop: 6 }}>
@@ -1068,7 +1056,8 @@ export function TakeoverScreen({
   s: State;
   now: number;
   onCheckIn: () => void;
-  onSkip: () => void;
+  /** Gets the reason you typed, so it can be saved with the day. */
+  onSkip: (why: string) => void;
   onExcuse: () => void;
   /** Move today's workout to a time you pick. */
   onLater?: () => void;
@@ -1140,7 +1129,7 @@ export function TakeoverScreen({
       />
       <Button
         label={waitLeft > 0 ? `Skip today unlocks in 0:${pad(waitLeft)}` : 'Skip today'}
-        onPress={onSkip}
+        onPress={() => onSkip(why.trim())}
         bg={color.surface}
         fg={color.text2}
         disabled={!canSkip}
