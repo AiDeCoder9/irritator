@@ -107,7 +107,7 @@ function FormCard({ s, now }: { s: State; now: number }) {
   );
 }
 
-function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Water; targets: Targets; now: number; onLogWeight: (kg: number) => void; onApply: (delta: number) => void }) {
+export function WeightCard({ water, targets, now, onLogWeight, onApply }: { water: Water; targets: Targets; now: number; onLogWeight: (kg: number) => void; onApply: (delta: number) => void }) {
   const [text, setText] = useState('');
   const log = [...water.weightLog].sort((a, b) => a.t - b.t);
   const last = log[log.length - 1];
@@ -235,7 +235,12 @@ export function ProgressScreen({
   onChallenges,
   challengeStrip,
   badgeCase,
+  section,
+  onBack,
 }: {
+  /** Show one part of the old screen on its own, with a back arrow, instead of the summary and tabs. */
+  section?: 'show' | 'strength' | 'trophies';
+  onBack?: () => void;
   onMeasure?: () => void;
   onRecords?: () => void;
   badges?: number;
@@ -266,7 +271,8 @@ export function ProgressScreen({
     if (total >= goal) waterDays++;
   }
 
-  const [tab, setTab] = useState<'show' | 'strength' | 'body' | 'trophies'>('show');
+  const [tabState, setTab] = useState<'show' | 'strength' | 'body' | 'trophies'>('show');
+  const tab = section ?? tabState;
   const f = formOf(s.history, s.days, now);
   const left = Math.max(0, st.weekScheduled - st.weekDone);
   const weekLine = st.weekScheduled === 0 ? 'No gym days this week' : left === 0 ? 'Week done. Well played.' : left === 1 ? 'One more day closes your week' : `${left} more days close your week`;
@@ -283,11 +289,18 @@ export function ProgressScreen({
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
-        <Titled size={30} art="chart">
-          Progress
-        </Titled>
+        {section ? (
+          <View>
+            <LinkButton label="‹ Progress" onPress={onBack ?? (() => {})} />
+            <Hero size={30} tint={color.text}>{{ show: 'Showing up', strength: 'Strength', trophies: 'Trophies' }[section]}</Hero>
+          </View>
+        ) : (
+          <Titled size={30} art="chart">
+            Progress
+          </Titled>
+        )}
 
-        <Card pad={20} radius={28} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, overflow: 'hidden' }}>
+        {section && section !== 'show' ? null : <Card pad={20} radius={28} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, overflow: 'hidden' }}>
           <Bolt size={150} tint={color.yellow} opacity={0.07} />
           <Ring pct={st.weekScheduled > 0 ? (st.weekDone / st.weekScheduled) * 100 : 0} size={104} stroke={12}>
             <View style={{ alignItems: 'center' }}>
@@ -308,17 +321,17 @@ export function ProgressScreen({
             </View>
             <T size={13} tint={color.text2}>{streakLine}</T>
           </View>
-        </Card>
+        </Card>}
 
-        {challengeStrip}
+        {section && section !== 'show' ? null : challengeStrip}
 
-        <View style={{ flexDirection: 'row', gap: 2, padding: 3, backgroundColor: color.surface, borderRadius: 18 }}>
+        {section ? null : <View style={{ flexDirection: 'row', gap: 2, padding: 3, backgroundColor: color.surface, borderRadius: 18 }}>
           {TABS.map(([k, label]) => (
             <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={({ pressed }) => ({ flex: 1, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? color.yellow : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
               <T size={13} weight="bold" tint={tab === k ? color.ink : color.text2}>{label}</T>
             </Pressable>
           ))}
-        </View>
+        </View>}
 
         {tab === 'show' ? (
           <>
