@@ -484,6 +484,7 @@ export function SettingsCard({ prefs }: { prefs: PrefsApi }) {
 export function LogTodayScreen({ water, measures, hideWeight, now, units, prefs, onSaveWeight, onBack }: { water: Water; measures: MeasureApi; hideWeight: boolean; now: number; units: Units; prefs: PrefsApi; onSaveWeight: (kg: number, t: number) => void; onBack: () => void }) {
   const today = ymd(now);
   const [date, setDate] = useState(today);
+  const [menu, setMenu] = useState(false);
   const [w, setW] = useState<number | null>(null);
   const [draft, setDraft] = useState<Partial<Record<Site, number>>>({});
   const t = date === today ? now : noonOf(date);
@@ -509,7 +510,13 @@ export function LogTodayScreen({ water, measures, hideWeight, now, units, prefs,
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 40, gap: 16 }}>
-        <BackHead title="Log" sub="Weight and tape, one screen" onBack={onBack} back="Back" />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1 }}><BackHead title="Log" sub="Weight and tape, one screen" onBack={onBack} back="Back" /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Settings: units and reminder" accessibilityState={{ expanded: menu }} onPress={() => setMenu((x) => !x)} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: menu ? color.yellow : color.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+            <Text style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 24, color: menu ? color.ink : color.text }}>⋯</Text>
+          </Pressable>
+        </View>
+        {menu ? <SettingsCard prefs={prefs} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.surface, borderRadius: 20, padding: 6 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Earlier day" disabled={date <= back} onPress={() => move(-1)} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center', opacity: date <= back ? 0.4 : 1 }}>
             <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.text }}>‹</Text>
@@ -556,7 +563,6 @@ export function LogTodayScreen({ water, measures, hideWeight, now, units, prefs,
         </Card>
         <T size={13} tint={color.text2}>Measure the same spot each time, relaxed, once a week. Waist and neck unlock your body fat estimate. Everything stays on this phone.</T>
         <Button label={date === today ? 'Save today' : `Save for ${dateLabel}`} onPress={save} disabled={!dirty} />
-        <SettingsCard prefs={prefs} />
       </ScrollView>
     </View>
   );
