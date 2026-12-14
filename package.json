@@ -34,15 +34,19 @@
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/react": "~19.3.0",
     "@types/three": "^0.170.0",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "node tests/run.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
   },
   "private": true
 }

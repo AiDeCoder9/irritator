@@ -43,6 +43,13 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Type-check the tests
+        run: npx tsc --noEmit -p tsconfig.test.json
+
+      # A failing test stops the over-the-air update and the APK build below.
+      - name: Test
+        run: npm test
+
       # Over-the-air update: JavaScript-only changes reach installed apps without a new APK.
       # Needs the EXPO_TOKEN secret. A failure here never fails the APK build.
       - name: Publish over-the-air update

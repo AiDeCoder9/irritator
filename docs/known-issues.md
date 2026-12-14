@@ -63,11 +63,11 @@ How to fix them, in what order, is in the [Fix plan](fix-plan.md). It was checke
 
 ## Tests and CI
 
-- 7 test scripts exist but there is no `test` script, no runner in `devDependencies`, and CI does not run them. Only `tsc --noEmit` runs in CI.
+- Batch 0 added `npm test` (tsx), `tsconfig.test.json` and CI steps that type-check and run the tests before the over-the-air update. `tests/planEngine.test.ts` was already failing on main and is a listed known failure.
 - CI publishes the over-the-air update before anything but the type-check has run, so a merge to `main` reaches installed phones within minutes even if the APK build later fails. Found while writing the fix plan.
-- `tests/` is excluded from `tsconfig.json`, so tests are not type-checked.
+- `tests/` is excluded from `tsconfig.json`; `tsconfig.test.json` type-checks them (Batch 0).
 - No lint config is committed; `npx expo lint` would set one up.
-- Nothing tests `phaseOf`, `isMissed`, `checkIn`, `skipToday` or `excuseToday`, which are the functions the top three roadmap picks change. Add tests there first.
+- `phaseOf`, `isMissed` and the check-in, skip, excuse and close state changes are tested in `tests/streak.test.ts` (Batch 0). The pure logic lives in `src/alarmCore.ts`.
 
 ## Dead code
 

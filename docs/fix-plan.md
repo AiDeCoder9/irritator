@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** documented, not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is in progress (see its pull request); the rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -42,7 +42,9 @@ Every merge to `main` type-checks, publishes an over-the-air update, then builds
 | Cover the streak core | Split the pure state math out of `src/alarm.ts` (which calls notification code) into `src/alarmCore.ts`, then test `phaseOf`, `isMissed`, `checkIn`, `skipToday`, `excuseToday` and `closeToday` with a fixed clock. | `src/alarm.ts`, new `src/alarmCore.ts`, new `tests/streak.test.ts` | M |
 | Cover backup | Round-trip test: make a backup, restore it, compare every storage key. This catches the missing body preferences. | new `tests/backup.test.ts` | S |
 
-**Test:** push the PR and see the new CI step pass, then break one assertion on purpose and see it fail.
+**Done in the Batch 0 PR:** `npm test` (runs every `tests/*.test.ts` with `tsx`), `tsconfig.test.json`, a CI type-check and test step before the over-the-air update, `src/alarmCore.ts` with `tests/streak.test.ts`, and `tests/backup.test.ts` (round trip, plus a check that every saved storage key is in the backup). `tests/planEngine.test.ts` was already failing on main ("with an extra exercise"); it is listed as a known failure in `tests/run.mjs` and should be fixed separately. The backup test lists `irritator.bodyprefs.v1` as a known gap until Batch 2.
+
+**Test:** push the PR and see the new CI step pass, then break one assertion on purpose and see it fail. (Checked locally: a broken assertion makes `npm test` exit non-zero.)
 
 ## Batch 1: Streak and check-in
 
