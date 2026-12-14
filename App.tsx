@@ -44,6 +44,7 @@ import {
   TodayScreen,
 } from './src/screens';
 import { loadState, saveState, State } from './src/store';
+import { onOutsideSave, STATE_KEY } from './src/outsideSave';
 import { color, font } from './src/theme';
 import { FadeIn, TabBar, topInset, useNow } from './src/ui';
 import { HealthScreen } from './src/healthScreens';
@@ -207,6 +208,9 @@ export default function App() {
   useEffect(() => {
     ensureChannels().catch((e) => setError(`Could not create notification channels: ${message(e)}`));
   }, []);
+
+  // The background geofence task can check you in while the app is open. Take its save, or the next change here writes the old copy back over it.
+  useEffect(() => onOutsideSave<State>(STATE_KEY, setState), []);
 
   const update = useCallback((patch: Partial<State>) => {
     setState((prev) => {

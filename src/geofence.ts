@@ -6,10 +6,11 @@ import * as TaskManager from 'expo-task-manager';
 import { cancelNags, checkIn } from './alarm';
 import { shouldAutoCheckIn } from './autoCheckInCore';
 import { HOME_LEFT_M } from './gym';
+import { announceOutsideSave, STATE_KEY, WORKOUTS_KEY } from './outsideSave';
 import { phaseOf } from './phase';
 import { loadState, saveState, type State } from './store';
 import { ymd } from './progressCore';
-import { endVisit, loadWorkouts, saveWorkouts, startVisit } from './workout';
+import { endVisit, loadWorkouts, saveWorkouts, startVisit, type Workouts } from './workout';
 import { notifyCheckedIn, notifyLeftGym, scheduleLogReminder } from './workoutNotify';
 
 export const GEOFENCE_TASK = 'irritator-geofence';
@@ -26,20 +27,30 @@ export function regionsFor(s: State): Location.LocationRegion[] {
   return out;
 }
 
+/** This task can run while the app is open in the background, so every save here tells the open app. */
+function saveOutside(s: State) {
+  saveState(s);
+  announceOutsideSave(STATE_KEY, s);
+}
+function saveWorkoutsOutside(w: Workouts) {
+  saveWorkouts(w);
+  announceOutsideSave(WORKOUTS_KEY, w);
+}
+
 /** What to do when the phone says you left a region. Exported so it can be tested without the phone. */
 export async function handleExit(identifier: string, now = Date.now()): Promise<void> {
   if (identifier === HOME_ID) {
     const s = loadState();
     if (s.home && ['countdown', 'late', 'takeover'].includes(phaseOf(s, now))) {
       await cancelNags();
-      saveState({ ...loadState(), leftHomeAt: now });
+      saveOutside({ ...loadState(), leftHomeAt: now });
     }
     return;
   }
   if (identifier.startsWith(GYM_PREFIX)) {
     const w = loadWorkouts();
     if (w.visit && !w.visit.left) {
-      saveWorkouts(endVisit(w));
+      saveWorkoutsOutside(endVisit(w));
       if (!w.sessions[ymd(now)]?.finishedAt) await notifyLeftGym();
     }
   }
@@ -51,8 +62,8 @@ export async function handleEnter(identifier: string, now = Date.now()): Promise
   const s = loadState();
   if (!shouldAutoCheckIn(s, now)) return;
   const gym = s.gyms.find((g) => GYM_PREFIX + g.id === identifier);
-  saveWorkouts(startVisit(loadWorkouts(), now, gym?.id ?? null));
-  saveState({ ...s, ...(await checkIn(s)) });
+  saveWorkoutsOutside(startVisit(loadWorkouts(), now, gym?.id ?? null));
+  saveOutside({ ...s, ...(await checkIn(s)) });
   await scheduleLogReminder(now + 75 * 60_000).catch(() => {});
   await notifyCheckedIn(gym?.label);
 }
