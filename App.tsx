@@ -523,6 +523,7 @@ export default function App() {
       if (leaveBy.getTime() < Date.now() + 5 * 60_000) throw new Error('Pick a time later today.');
       const dismissedAt = leaveBy.getTime() - state.countdownMin * 60_000;
       await dismissAlarm({ ...state, dismissedAt });
+      setSkipping(false);
       return { dismissedAt, leftHomeAt: null };
     });
   const askLater = () => {
@@ -628,6 +629,7 @@ export default function App() {
           }
           onBack={() => setSkipping(false)}
           goalText={goalText}
+          onLater={askLater}
         />
       ) : (
         <CountdownScreen
@@ -658,6 +660,7 @@ export default function App() {
           }
           onBack={() => setSkipping(false)}
           goalText={goalText}
+          onLater={askLater}
         />
       ) : (
         <OnWayScreen
@@ -681,6 +684,7 @@ export default function App() {
           onCheckIn={() => verifiedCheckIn()}
           onExcuse={() => setExcusing(true)}
           onSkip={() => run(() => skipToday(state))}
+          onLater={askLater}
         />
       );
       break;

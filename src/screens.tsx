@@ -1063,12 +1063,15 @@ export function TakeoverScreen({
   onExcuse,
   onBack,
   goalText,
+  onLater,
 }: {
   s: State;
   now: number;
   onCheckIn: () => void;
   onSkip: () => void;
   onExcuse: () => void;
+  /** Move today's workout to a time you pick. */
+  onLater?: () => void;
   /** Set when you opened this screen yourself to skip. */
   onBack?: () => void;
   /** Goal weight and what skipping does to its date. Null when no goal is set. */
@@ -1115,6 +1118,7 @@ export function TakeoverScreen({
       <View style={{ flex: 1, minHeight: 8 }} />
       <Button label={checkInLabel(s)} onPress={onCheckIn} />
       {onBack ? <Button label="Back to countdown" onPress={onBack} bg={color.surface2} fg={color.text} height={54} /> : null}
+      {onLater ? <LinkButton label="I'll train later today" onPress={onLater} tint={color.yellow} /> : null}
       <LinkButton label="Injured, sick or travelling? Excuse today" onPress={onExcuse} tint={color.yellow} />
       <T size={15} weight="semibold">
         Skipping today? Say why.
