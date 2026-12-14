@@ -62,14 +62,6 @@ export function BackHead({ title, sub, onBack, back = 'Progress' }: { title: str
 
 export const Label = ({ children }: { children: ReactNode }) => <T size={14} weight="semibold" tint={color.text2}>{children}</T>;
 
-function Chev() {
-  return (
-    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 20, color: color.text2 }}>›</Text>
-    </View>
-  );
-}
-
 /* ---------- landing ---------- */
 
 function HubCard({ title, big, sub, visual, onPress, bigTint = color.text }: { title: string; big: string; sub: string; visual: ReactNode; onPress: () => void; bigTint?: string }) {
@@ -82,7 +74,6 @@ function HubCard({ title, big, sub, visual, onPress, bigTint = color.text }: { t
           <T size={14} tint={color.text2}>{sub}</T>
         </View>
         <View style={{ width: 84, alignItems: 'center' }}>{visual}</View>
-        <View style={{ position: 'absolute', top: 14, right: 14 }}><Chev /></View>
       </Card>
     </Pressable>
   );
