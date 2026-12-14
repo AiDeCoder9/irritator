@@ -80,6 +80,19 @@ export type Tune = {
 };
 export const noTune: Tune = { level: 0, moved: {}, feedback: null, checkedOn: null, log: [] };
 
+/**
+ * What to keep of the tuning when the answers are changed ("Update my plan"): the level, easy-week state, undone changes and the log all stay.
+ * A moved day stays only while it still means something: the day it moved from is still a training day and the day it moved to is free.
+ */
+export function keepTune(tune: Tune | undefined, next: Pick<PlanInput, 'trainDays'>): Tune {
+  if (!tune) return noTune;
+  const moved: Record<number, number> = {};
+  for (const [from, to] of Object.entries(tune.moved ?? {})) {
+    if (next.trainDays.includes(Number(from)) && !next.trainDays.includes(to)) moved[Number(from)] = to;
+  }
+  return { ...tune, moved };
+}
+
 export const defaultInput: PlanInput = {
   goal: 'maintain', experience: 'new', trainDays: [1, 3, 5], equipment: 'gym', minutes: 45, split: 'auto', abs: 'off', flex: 'off',
   small: false, avoid: [], overrides: {}, shuffle: 0, minor: false, heart: false, hideWeight: false,

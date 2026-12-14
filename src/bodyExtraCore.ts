@@ -3,6 +3,7 @@ import { est1rm } from './prCore';
 import { ymd } from './progressCore';
 import type { Water } from './waterCore';
 import { historyOf, type Workouts } from './workoutCore';
+import { addDays } from './dateCore';
 
 const DAY = 86_400_000;
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -13,6 +14,8 @@ export type Units = { weight: 'kg' | 'lb'; length: 'cm' | 'in' };
 const KG_LB = 2.20462;
 const CM_IN = 2.54;
 export const wOut = (kg: number, u: Units) => (u.weight === 'lb' ? r1(kg * KG_LB) : r1(kg));
+/** A weight for reading: "72.5 kg" as stored, or "159.8 lb". Kilograms are shown exactly as stored, not rounded. */
+export const wText = (kg: number, u: Units) => (u.weight === 'lb' ? `${r1(kg * KG_LB)} lb` : `${kg} kg`);
 export const wIn = (v: number, u: Units) => (u.weight === 'lb' ? v / KG_LB : v);
 export const lOut = (cm: number, u: Units) => (u.length === 'in' ? r1(cm / CM_IN) : r1(cm));
 export const lIn = (v: number, u: Units) => (u.length === 'in' ? v * CM_IN : v);
@@ -92,7 +95,7 @@ export function removeWeight(w: Water, t: number): Water {
 export const noonOf = (date: string) => new Date(`${date}T12:00:00`).getTime();
 
 /** The date a number of days before `today`. */
-export const daysBefore = (today: string, n: number) => ymd(noonOf(today) - n * DAY);
+export const daysBefore = (today: string, n: number) => ymd(addDays(noonOf(today), -n));
 
 /* ---------- lifts ---------- */
 
@@ -134,7 +137,7 @@ export type LiftUp = { name: string; from: number; to: number; kind: 'est' | 'kg
 
 /** Lifts whose best score in the last `days` days beat everything before. Needs history from before the window. */
 export function liftsUp(w: Workouts, now: number, days = 28): LiftUp[] {
-  const cut = ymd(now - days * DAY);
+  const cut = ymd(addDays(now, -days));
   const out: LiftUp[] = [];
   for (const name of liftNames(w)) {
     const ser = liftSeries(w, name);
@@ -158,7 +161,7 @@ export function liftOn(series: LiftPoint[], date: string): number | null {
 /** Days with a meal logged in the last `n` days, today included. */
 export function foodDays(meals: { t: number }[], now: number, n = 7): number {
   const set = new Set<string>();
-  const lo = ymd(now - (n - 1) * DAY);
+  const lo = ymd(addDays(now, -(n - 1)));
   for (const m of meals) {
     const d = ymd(m.t);
     if (d >= lo && d <= ymd(now)) set.add(d);

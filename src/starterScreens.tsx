@@ -10,6 +10,7 @@ import {
   doneOn,
   fullWeeks,
   goalMinutes,
+  withBest,
   loadStarter,
   MAX_GOAL,
   MAX_START,
@@ -104,7 +105,7 @@ export function StarterScreen({
     cancelWalkEnd().catch(() => {});
   };
   const record = (how: 'walk' | 'other', minutes: number, n: number | null) => {
-    change((x) => ({ ...x, run: null, log: addLog(x.log, { date: ymd(Date.now()), minutes, steps: n, how }) }));
+    change((x) => withBest({ ...x, run: null, log: addLog(x.log, { date: ymd(Date.now()), minutes, steps: n, how }) }, Date.now()));
     cancelWalkEnd().catch(() => {});
     setMessage(null);
   };

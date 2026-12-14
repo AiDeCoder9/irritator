@@ -1,7 +1,10 @@
 // Hold timer for time-based exercises (plank, wall sit, carries). Pure helpers.
 
+/** Names of exercises held for time. "Hang" alone is not here: "Hanging knee raise" and "Hang clean" are counted in reps. */
+const TIMED_NAME = /plank|hold|\b(dead|bar|passive|active) hang\b|wall sit|carry|hollow/i;
+
 /** Exercises counted in seconds, not reps. */
-export const isTimed = (name: string, dose: string) => /second|\bsec\b/i.test(dose) || /plank|hold|hang|wall sit|carry|hollow/i.test(name);
+export const isTimed = (name: string, dose: string) => /second|\bsec\b/i.test(dose) || TIMED_NAME.test(name);
 
 export type HoldTimer = { exercise: string; set: number; endAt: number; seconds: number; /** A rest between sets, not a hold. */ rest?: boolean; /** What comes next, shown while resting. */ next?: string };
 

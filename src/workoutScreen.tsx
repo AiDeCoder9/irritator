@@ -23,6 +23,7 @@ import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
 import { ShareScreen } from './shareCard';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
+import { lastLabel } from './workoutCore';
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
   addDropSet, addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
@@ -138,7 +139,7 @@ type SheetState =
 const lastText = (sets: SetLog[] | undefined, k: number) => {
   const x = sets?.[k] ?? sets?.[sets.length - 1];
   if (!x) return null;
-  return x.kg > 0 ? `${x.kg} × ${x.reps}` : `${x.reps}`;
+  return lastLabel(x);
 };
 
 /** Log today's workout: see the muscles first, then check off sets one tap at a time. */

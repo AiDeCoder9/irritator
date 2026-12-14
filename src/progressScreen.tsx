@@ -18,6 +18,7 @@ import { nudgeFor, weightChange, weightRate } from './weightCore';
 import { MIN_KCAL, isMinor, suggestedRestKcal, type Targets } from './foodCore';
 import { goalOf, type Water } from './waterCore';
 import { goalLine, goalPlan, goalProblem, safetyOf } from './goalCore';
+import { addDays } from './dateCore';
 
 const DAY = 86_400_000;
 
@@ -270,8 +271,8 @@ export function ProgressScreen({
   // Water days: how many of the last 7 days reached today's goal (past goals are not stored yet).
   let waterDays = 0;
   for (let i = 0; i < 7; i++) {
-    const date = ymd(now - i * DAY);
-    const goal = goalOf(water, now - i * DAY);
+    const date = ymd(addDays(now, -i));
+    const goal = goalOf(water, addDays(now, -i));
     const total = water.drinks.filter((d) => ymd(d.t) === date).reduce((a, d) => a + d.ml, 0);
     if (total >= goal) waterDays++;
   }

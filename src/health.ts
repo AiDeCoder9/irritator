@@ -10,6 +10,7 @@ import {
 import { Platform } from 'react-native';
 
 import { mergeWeights, nightsOf, pickRun, Session, SleepRec } from './healthCore';
+import { addDays } from './dateCore';
 
 export * from './healthCore';
 
@@ -225,7 +226,7 @@ export async function readHealthData(now = Date.now()): Promise<HealthData | nul
   if (allowed.heart) {
     try {
       const days = Array.from({ length: 28 }, (_, i) => {
-        const d = new Date(now - i * DAYMS);
+        const d = new Date(addDays(now, -i));
         d.setHours(0, 0, 0, 0);
         return d.getTime();
       });

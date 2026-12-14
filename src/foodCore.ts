@@ -2,6 +2,7 @@
 
 import type { HealthFlag } from './goalCore';
 import type { MealSlot } from './slotCore';
+import { addDays } from './dateCore';
 
 export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string };
 export type Saved = { id: string; name: string; kcal: number; protein: number | null };
@@ -129,10 +130,10 @@ export function fastState(f: Fast, now = Date.now()): FastState {
   } else if (now >= todayOpen + eat) {
     eating = false;
     since = todayOpen + eat;
-    changeAt = todayOpen + DAY;
+    changeAt = addDays(todayOpen, 1);
   } else {
     // Before today's window. A window that began yesterday may still be open.
-    const yOpen = todayOpen - DAY;
+    const yOpen = addDays(todayOpen, -1);
     if (now < yOpen + eat) {
       eating = true;
       since = yOpen;
@@ -392,7 +393,7 @@ export function mealReminderEvents(r: Remind, meals: Meal[], now: number, days =
   const out: MealEvent[] = [];
   const times = [...r.times].sort((a, b) => a - b).slice(0, MAX_MEAL_TIMES);
   for (let d = 0; d < days; d++) {
-    const base = now + d * DAY;
+    const base = addDays(now, d);
     for (const m of times) {
       const at = atMinutes(base, m);
       const ate = meals.some((x) => x.t >= at - JUST_ATE && x.t <= Math.max(now, at));

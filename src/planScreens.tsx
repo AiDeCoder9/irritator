@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { endEasyNow, startEasyNow } from './planEngine';
-import { ABS_LABEL, applyTrouble, groupOf, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Plan as PlanType, type Saved, type Trouble, undoTune } from './plan';
+import { ABS_LABEL, applyTrouble, groupOf, type Group, PRIORITY_CHOICES, STYLE_LABEL, type Style, weekOf, AVOID_LABEL, type AbsMode, type Avoid, defaultInput, type Equipment, EQUIPMENT_LABEL, type Experience, EXPERIENCE_LABEL, FLEX_LABEL, type FlexMode, FOCUS_CHOICES, FOCUS_LABEL, type Focus, keepTune, loadPlan, makePlan, noTune, type PlanGoal, type PlanInput, savePlan, scheduleOf, SPLIT_LABEL, type SplitStyle, type Plan as PlanType, type Saved, type Trouble, undoTune } from './plan';
 import type { State } from './store';
 import { REST_DAY, restingHrHint } from './restDay';
 import { color, font } from './theme';
@@ -166,7 +166,11 @@ export function TrainSetupScreen({ api, ctx, onBack, onDone }: { api: PlanApi; c
   const make = () => {
     if (!trainDays.length) return;
     const input: PlanInput = { ...defaultInput, ...prev, goal: ctx.goal, experience, trainDays, equipment, minutes, split, abs, flex, small, avoid, style, priority, minor: ctx.minor, heart: ctx.heart, hideWeight: ctx.hideWeight };
-    api.change((cur) => ({ input, tune: noTune, plan: makePlan(input), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null }));
+    api.change((cur) => {
+      // Keep the tuning you already have: easy-week state, undone changes and days the engine moved that still apply.
+      const tune = keepTune(cur?.tune, input);
+      return { input, tune, plan: makePlan(input, tune), madeAt: Date.now(), appliedAt: cur?.appliedAt ?? null };
+    });
     onDone();
   };
   const next = () => (step < 3 ? setStep(step + 1) : make());

@@ -1,6 +1,7 @@
 // Weekly review: the last 7 finished days in one place, with one good thing and one thing to work on. Pure logic.
 import { ymd, type DayEntry } from './progressCore';
 import type { WeightEntry } from './weightCore';
+import { addDays } from './dateCore';
 
 const DAY = 86_400_000;
 
@@ -47,7 +48,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export function weekReview(i: ReviewInput): Review {
   const stamps: number[] = [];
-  for (let k = 7; k >= 1; k--) stamps.push(i.now - k * DAY);
+  for (let k = 7; k >= 1; k--) stamps.push(addDays(i.now, -k));
   const dates = stamps.map(ymd);
   const entries = new Map(i.history.map((e) => [e.date, e]));
 
@@ -76,7 +77,7 @@ export function weekReview(i: ReviewInput): Review {
     }
   });
 
-  const w = i.weightLog.filter((x) => x.t >= i.now - 8 * DAY && x.t <= i.now).sort((a, b) => a.t - b.t);
+  const w = i.weightLog.filter((x) => x.t >= addDays(i.now, -8) && x.t <= i.now).sort((a, b) => a.t - b.t);
   const weightChange = w.length >= 2 ? Math.round((w[w.length - 1].kg - w[0].kg) * 10) / 10 : null;
 
   const nights = i.sleepOn ? stamps.map((ts) => i.sleepOn!(ts)).filter((m): m is number => m != null) : [];
