@@ -13,7 +13,7 @@ All documentation is in [`docs/`](docs/README.md):
 - [Data model](docs/data-model.md): every saved key, its shape, retention and backup
 - [Alarm and check-in](docs/alarm-and-checkin.md): alarm, nags, phases, streaks and background check-in
 - [Development](docs/development.md): set up, run, test, build the APK and ship updates
-- [Known issues and tech debt](docs/known-issues.md)
+- [Known issues and tech debt](docs/known-issues.md), and the [fix plan](docs/fix-plan.md) for them
 - [Roadmap](docs/roadmap.md), with detailed specs for [fair streaks](docs/specs/01-fair-streaks.md), [shrink, don't skip](docs/specs/02-shrink-dont-skip.md) and the [accountability buddy](docs/specs/03-accountability-buddy.md)
 
 ## Quick start

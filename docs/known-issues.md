@@ -2,6 +2,8 @@
 
 Found by reading the code at `5465bdb`. None of these were reproduced on a phone. Line numbers are at that commit and will drift. Items are grouped by impact; within a group the most important come first.
 
+How to fix them, in what order, is in the [Fix plan](fix-plan.md). It was checked against `ade95d8`, and every item here still held.
+
 ## Affects the alarm, streak or check-in
 
 | Issue | Where | Effect |
@@ -43,6 +45,7 @@ Found by reading the code at `5465bdb`. None of these were reproduced on a phone
 | Run-only users and challenges | `src/challengeCore.ts` `sessionDays` | Runs are not counted, so "back again" keeps being offered and session challenges cannot be finished with runs. |
 | IDs from `Date.now()` | Meals and other items (`m${Date.now()}`) | Two items made in the same millisecond collide. |
 | Fallback weight of 70 kg | `src/targetCore.ts` `verdictFor` | Silently assumes 70 kg when no weight is set. |
+| Food kept only 30 days, drinks only 14 | `src/food.ts`, `src/water.ts` (save trims by `cutoff`) | Listed in the data model, but rules out any long-term food or water chart. Found while writing the fix plan. |
 
 ## Structure and tech debt
 
@@ -61,6 +64,7 @@ Found by reading the code at `5465bdb`. None of these were reproduced on a phone
 ## Tests and CI
 
 - 7 test scripts exist but there is no `test` script, no runner in `devDependencies`, and CI does not run them. Only `tsc --noEmit` runs in CI.
+- CI publishes the over-the-air update before anything but the type-check has run, so a merge to `main` reaches installed phones within minutes even if the APK build later fails. Found while writing the fix plan.
 - `tests/` is excluded from `tsconfig.json`, so tests are not type-checked.
 - No lint config is committed; `npx expo lint` would set one up.
 - Nothing tests `phaseOf`, `isMissed`, `checkIn`, `skipToday` or `excuseToday`, which are the functions the top three roadmap picks change. Add tests there first.
