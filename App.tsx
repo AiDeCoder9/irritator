@@ -69,6 +69,11 @@ import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, 
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen, WeightCard } from './src/progressScreen';
 import { BodyScreen, CompareScreen, LogTodayScreen, ProgressHome, type Section } from './src/bodyScreens';
+import { LiftScreen, MonthlyScreen, MonthlyStrip, RunsScreen, ShowExtra, SiteScreen, StrengthExtra } from './src/bodyScreens2';
+import { putWeight, removeWeight } from './src/bodyExtraCore';
+import { rescheduleMeasure } from './src/bodyNotify';
+import { useBodyPrefs } from './src/bodyPrefs';
+import type { Site } from './src/measureCore';
 import { PRWallScreen } from './src/prWall';
 import { bumpsFor, goalOf, mlText, setWeight, totalOf } from './src/waterCore';
 import { lastDays, ymd } from './src/progressCore';
@@ -91,7 +96,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -167,6 +172,11 @@ export default function App() {
   const [chDone, setChDone] = useState<CH.Done | null>(null);
   const [poster, setPoster] = useState<CH.Done | null>(null);
   const measures = useMeasures();
+  const bodyPrefs = useBodyPrefs();
+  const units = bodyPrefs.p.units;
+  const [siteSel, setSiteSel] = useState<Site | 'weight'>('waist');
+  const [liftSel, setLiftSel] = useState('');
+  const monthlyStrip = (back: Route) => <MonthlyStrip prefs={bodyPrefs.p} firstDate={[...water.w.weightLog.map((x) => ymd(x.t)), ...Object.keys(measures.m.entries)].sort()[0] ?? null} today={ymd(now)} onOpen={() => go('monthly', back)} />;
   const planCtx = {
     goal: food.f.targets.goal,
     minor: isMinor(food.f.targets),
@@ -397,9 +407,14 @@ export default function App() {
   useEffect(() => {
     rescheduleReview(state.reviewNotify).catch(() => {});
   }, [state.reviewNotify]);
+  const rem = bodyPrefs.p.remind;
+  useEffect(() => {
+    rescheduleMeasure(rem).catch(() => {});
+  }, [rem.on, rem.day, rem.hour]);
   useEffect(() => {
     const open = (r?: unknown) => {
       if (r === 'review') setRoute('review');
+      if (r === 'logToday') { setFrom('progress'); setRoute('logToday'); }
       if (r === 'challenges') { setFrom('today'); setRoute('challenges'); }
       if (r === 'workout') setRoute('workout');
       if (r === 'move') setRoute('today');
@@ -451,7 +466,7 @@ export default function App() {
       exercise: from, library: 'settings', updates: 'settings', privacy: 'settings', backup: 'settings', starterSettings: 'settings', health: 'settings',
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
-      progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : 'progress',
+      progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
       mealTimes: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
@@ -740,7 +755,7 @@ export default function App() {
       ) : route === 'workout' ? (
         <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} nextDay={plan.saved?.plan.days[(new Date(now).getDay() + 1) % 7] ?? null} equipment={plan.saved?.input.equipment} avoid={plan.saved?.input.avoid} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (
-        <ExerciseScreen name={exName} api={workouts} sex={food.f.targets.sex} onBack={() => setRoute(from)} backLabel={from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : from === 'prs' ? 'Lift records' : 'Training plan'} />
+        <ExerciseScreen name={exName} api={workouts} sex={food.f.targets.sex} onBack={() => setRoute(from)} backLabel={from === 'progLift' ? 'Lift' : from === 'workout' ? "Today's workout" : from === 'library' ? 'Exercises' : from === 'prs' ? 'Lift records' : 'Training plan'} />
       ) : route === 'library' ? (
         <ExerciseLibraryScreen onBack={() => setRoute('settings')} onOpen={(n) => { setExName(n); go('exercise', 'library'); }} />
       ) : route === 'updates' ? (
@@ -878,13 +893,14 @@ export default function App() {
           workouts={workouts.w}
           measures={measures}
           now={now}
-          strip={chs.c.active ? <ChallengeCard c={chs.c} offer={null} dayOffer={null} inp={chInput} now={now} onMain={() => go('challenges', 'progress')} onDay={() => {}} /> : null}
+          strip={<>{monthlyStrip('progress')}{chs.c.active ? <ChallengeCard c={chs.c} offer={null} dayOffer={null} inp={chInput} now={now} onMain={() => go('challenges', 'progress')} onDay={() => {}} /> : null}</>}
           onOpen={(k: Section) => setRoute(k === 'body' ? 'progBody' : k === 'strength' ? 'progStrength' : k === 'show' ? 'progShow' : k === 'compare' ? 'progCompare' : 'progTrophies')}
           onTrophies={() => setRoute('progTrophies')}
         />
       ) : (route === 'progShow' || route === 'progStrength' || route === 'progTrophies') ? (
         <ProgressScreen
           section={route === 'progShow' ? 'show' : route === 'progStrength' ? 'strength' : 'trophies'}
+          extra={route === 'progStrength' ? <StrengthExtra workouts={workouts.w} now={now} units={units} onLift={(n) => { setLiftSel(n); go('progLift', 'progStrength'); }} /> : route === 'progShow' ? <ShowExtra meals={food.f.meals} hideFood={safety.hideFood} history={state.history} now={now} onRuns={() => setRoute('progRuns')} /> : undefined}
           onBack={() => setRoute('progress')}
           workouts={workouts.w}
           s={state}
@@ -916,14 +932,24 @@ export default function App() {
           onBack={() => setRoute('progress')}
           onLog={() => go('logToday', 'progBody')}
           onGoals={() => go('goals', 'progBody')}
-          onMeasure={() => go('measure', 'progBody')}
+          onSite={(site) => { setSiteSel(site); go('progSite', 'progBody'); }}
+          units={units}
+          monthly={monthlyStrip('progBody')}
           onTargets={() => { setTargetsFrom('progBody'); setRoute('targets'); }}
           weightCard={<WeightCard water={water.w} targets={food.f.targets} now={now} onLogWeight={(kg) => water.change((x) => setWeight(x, kg))} onApply={(delta) => food.change((f) => { const rest = f.targets.restKcal ?? suggestedRestKcal(f.targets.goal, water.w.weightKg, f.targets); return { ...f, targets: { ...f.targets, restKcal: delta ? rest + delta : f.targets.restKcal, lastAdjust: Date.now() } }; })} />}
         />
       ) : route === 'progCompare' ? (
-        <CompareScreen water={water.w} targets={food.f.targets} measures={measures} workouts={workouts.w} now={now} onBack={() => setRoute('progress')} onLog={() => go('logToday', 'progCompare')} />
+        <CompareScreen water={water.w} targets={food.f.targets} measures={measures} workouts={workouts.w} now={now} units={units} onBack={() => setRoute('progress')} onLog={() => go('logToday', 'progCompare')} />
       ) : route === 'logToday' ? (
-        <LogTodayScreen water={water.w} measures={measures} hideWeight={safety.hideWeight} now={now} onSaveWeight={(kg) => water.change((x) => setWeight(x, kg))} onBack={() => setRoute(from === 'progCompare' ? 'progCompare' : from === 'progBody' ? 'progBody' : 'progress')} />
+        <LogTodayScreen water={water.w} measures={measures} hideWeight={safety.hideWeight} now={now} units={units} prefs={bodyPrefs} onSaveWeight={(kg, t) => water.change((x) => putWeight(x, kg, t))} onBack={() => setRoute(from === 'progCompare' ? 'progCompare' : from === 'progBody' ? 'progBody' : from === 'monthly' ? 'monthly' : 'progress')} />
+      ) : route === 'progSite' ? (
+        <SiteScreen site={siteSel} water={water.w} measures={measures} units={units} targets={food.f.targets} onBack={() => setRoute('progBody')} onLog={() => go('logToday', 'progBody')} onPutWeight={(kg, t) => water.change((x) => putWeight(x, kg, t))} onRemoveWeight={(t) => water.change((x) => removeWeight(x, t))} />
+      ) : route === 'progLift' ? (
+        <LiftScreen name={liftSel} workouts={workouts.w} units={units} onBack={() => setRoute(from === 'progCompare' ? 'progCompare' : 'progStrength')} onExercise={() => { setExName(liftSel); go('exercise', 'progLift'); }} />
+      ) : route === 'monthly' ? (
+        <MonthlyScreen water={water.w} targets={food.f.targets} measures={measures} prefs={bodyPrefs} units={units} now={now} onBack={() => setRoute(from === 'progress' ? 'progress' : 'progBody')} onLog={() => go('logToday', 'monthly')} />
+      ) : route === 'progRuns' ? (
+        <RunsScreen history={state.history} now={now} onBack={() => setRoute('progShow')} />
       ) : route === 'challengeOffer' && offerPick ? (
         <OfferScreen
           offer={offerPick}

@@ -237,10 +237,13 @@ export function ProgressScreen({
   badgeCase,
   section,
   onBack,
+  extra,
 }: {
   /** Show one part of the old screen on its own, with a back arrow, instead of the summary and tabs. */
   section?: 'show' | 'strength' | 'trophies';
   onBack?: () => void;
+  /** Extra cards drawn under the title in a section. */
+  extra?: ReactNode;
   onMeasure?: () => void;
   onRecords?: () => void;
   badges?: number;
@@ -299,6 +302,8 @@ export function ProgressScreen({
             Progress
           </Titled>
         )}
+
+        {section ? extra : null}
 
         {section && section !== 'show' ? null : <Card pad={20} radius={28} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, overflow: 'hidden' }}>
           <Bolt size={150} tint={color.yellow} opacity={0.07} />
