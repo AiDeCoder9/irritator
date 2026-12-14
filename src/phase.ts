@@ -41,7 +41,8 @@ function sameDay(a: number, b: number) {
 
 /** The whole app is a function of the saved state and the clock, so it survives being killed and reopened. */
 export function phaseOf(s: State, now: number): Phase {
-  if (s.checkedInAt != null && sameDay(s.checkedInAt, now) && (s.alarmAt == null || now < s.alarmAt)) {
+  const closed = s.clearedClosedAt != null && s.checkedInAt != null && s.clearedClosedAt >= s.checkedInAt;
+  if (s.checkedInAt != null && !closed && sameDay(s.checkedInAt, now) && (s.alarmAt == null || now < s.alarmAt)) {
     return 'cleared';
   }
   if (s.alarmAt == null) return 'idle';

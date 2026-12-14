@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** Batch 0 is in progress (see its pull request); the rest is not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is merged. Batch 1 is in its pull request (not tested on a phone). The rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -204,10 +204,10 @@ None of these are decided yet. The suggested default is what the plan assumes.
 
 | # | Choice | Suggested default | Decided |
 |---|---|---|---|
-| 1 | Should a missed day count differently from a skip? | Yes: save it as `missed`, shown in its own colour. It resets the streak, like a skip. | Not yet |
-| 2 | Cap excuses now? | No. Leave it to the fair streaks spec. | Not yet |
-| 3 | Gym-day check-in with no gym saved | Offer to save the current spot as the gym, then check in. | Not yet |
-| 4 | The "Days in a row" stepper in Settings | Remove it. | Not yet |
+| 1 | Should a missed day count differently from a skip? | Yes: save it as `missed`, shown in its own colour. It resets the streak, like a skip. | Yes (Batch 1) |
+| 2 | Cap excuses now? | No. Leave it to the fair streaks spec. | Yes: no cap (Batch 1) |
+| 3 | Gym-day check-in with no gym saved | Offer to save the current spot as the gym, then check in. | Yes (Batch 1) |
+| 4 | The "Days in a row" stepper in Settings | Remove it. | Yes (Batch 1) |
 | 5 | The unused 20-minute verify flow | Remove it. | Not yet |
 | 6 | How long to keep data | Keep check-ins and workouts forever; keep food and drinks for 1 year. | Not yet |
 | 7 | Do runs count for challenges? | Yes for showing-up challenges, no for lifting challenges. | Not yet |

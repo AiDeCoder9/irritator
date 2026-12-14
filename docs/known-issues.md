@@ -6,18 +6,20 @@ How to fix them, in what order, is in the [Fix plan](fix-plan.md). It was checke
 
 ## Affects the alarm, streak or check-in
 
+Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses still have no limit, as decided: that waits for the fair streaks spec.
+
 | Issue | Where | Effect |
 |---|---|---|
-| Missed days are only detected while the app is open | `App.tsx` (missed-day effect), `src/phase.ts` `isMissed` | If the app stays closed across several alarm days, only one `skipped` entry is written when it next opens. The days between have no entry. |
-| A missed day is recorded as `skipped` | `App.tsx` calls `skipToday` | History cannot tell an active skip from a missed day. Fair streaks needs this difference. |
-| The typed skip reason is thrown away | `src/screens.tsx` `TakeoverScreen` (`why` state), `onSkip` takes no argument | The reason gates the button but is never saved. |
+| Missed days are only detected while the app is open | `App.tsx` (missed-day effect), `src/phase.ts` `isMissed` | If the app stays closed across several alarm days, only one `skipped` entry is written when it next opens. The days between have no entry. **Fixed in Batch 1.** |
+| A missed day is recorded as `skipped` | `App.tsx` calls `skipToday` | History cannot tell an active skip from a missed day. Fair streaks needs this difference. **Fixed in Batch 1.** |
+| The typed skip reason is thrown away | `src/screens.tsx` `TakeoverScreen` (`why` state), `onSkip` takes no argument | The reason gates the button but is never saved. **Fixed in Batch 1.** |
 | Excuses have no limit | `src/alarm.ts` `excuseToday` | Excused days keep the streak with no cap, a loophole the gap review flagged. |
 | Duplicate gym names are deleted on every load | `src/store.ts` `loadState` | Places and onboarding default an unnamed gym to "My gym", so two unnamed gyms collapse into one on the next launch. |
-| Check-in passes anywhere when no gym is saved | `src/gym.ts` `checkAtGym` | The gym step in onboarding can be skipped, after which a gym day can be checked in from anywhere. |
-| The Log button can disappear after closing the cleared screen | `src/alarm.ts` `closeToday` sets `checkedInAt` to null; `App.tsx` `checkedInToday` reads it | Contradicts the comment above `checkedInToday`. Needs a check on a phone. |
-| `topUpRings` does not run on app start | Only `RingingScreen` mount and the snooze setting call it | After a reboot, re-rings may not be re-queued until the ringing screen is opened. |
+| Check-in passes anywhere when no gym is saved | `src/gym.ts` `checkAtGym` | The gym step in onboarding can be skipped, after which a gym day can be checked in from anywhere. **Fixed in Batch 1.** |
+| The Log button can disappear after closing the cleared screen | `src/alarm.ts` `closeToday` sets `checkedInAt` to null; `App.tsx` `checkedInToday` reads it | Contradicts the comment above `checkedInToday`. Needs a check on a phone. **Fixed in Batch 1.** |
+| `topUpRings` does not run on app start | Only `RingingScreen` mount and the snooze setting call it | After a reboot, re-rings may not be re-queued until the ringing screen is opened. **Fixed in Batch 1.** |
 | The 20-minute verification is dead code | `src/verifyCore.ts`, `src/verifyScreen.tsx`, `beginVerify`, the `verifying` phase, `state.verifyWorkout` | Unreachable. The gap review and old comments describe it as live. Remove it, or bring it back on purpose. |
-| Streak can be edited directly | `src/screens.tsx` Settings "Days in a row" stepper | Edits `streak` without touching `bestStreak` or history. |
+| Streak can be edited directly | `src/screens.tsx` Settings "Days in a row" stepper | Edits `streak` without touching `bestStreak` or history. **Fixed in Batch 1.** |
 | Nag text uses `Date.now()` | `src/motivation.ts` `messageFor` | Text is built when scheduled, so time-relative wording can be off. |
 
 ## Data loss or wrong numbers

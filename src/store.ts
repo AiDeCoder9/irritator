@@ -28,6 +28,8 @@ export type State = {
   alarmAt: number | null;
   dismissedAt: number | null;
   checkedInAt: number | null;
+  /** When you closed the cleared screen. The check-in time stays, so the Log button still knows you went. */
+  clearedClosedAt: number | null;
   /** Every gym you go to. Check-in works at any of them. */
   /** Your own extras to bring, comma separated: boxing gloves, belt. */
   bring: string;
@@ -77,6 +79,7 @@ export const defaults: State = {
   alarmAt: null,
   dismissedAt: null,
   checkedInAt: null,
+  clearedClosedAt: null,
   bring: '',
   bringOff: [],
   bgLeave: false,
