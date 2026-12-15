@@ -338,7 +338,7 @@ function RestDayCard() {
   );
 }
 
-export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [], nightHr }: { nightHr?: Record<string, number>; weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ loggedToday = false, api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [], nightHr }: { /** Today's workout is already finished. */ loggedToday?: boolean; nightHr?: Record<string, number>; weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const hrHint = nightHr ? restingHrHint(nightHr, Date.now()) : null;
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
@@ -643,7 +643,11 @@ export function TrainScreen({ api, s, onApply, onBack, onEdit, onLog, onExercise
               {td.lines.length > 3 ? <T size={13} tint={color.text2} style={{ minHeight: 28 }}>{`+ ${td.lines.length - 3} more`}</T> : null}
             </View>
           )}
-          {td.kind === 'rest' ? null : <Button label="Start today's workout" onPress={onLog} />}
+          {td.kind === 'rest' ? null : loggedToday ? (
+            <Button label="Workout done. View it" bg={color.surface2} fg={color.text} onPress={onLog} />
+          ) : (
+            <Button label="Start today's workout" onPress={onLog} />
+          )}
         </Pressable>
 
         {msg ? (
