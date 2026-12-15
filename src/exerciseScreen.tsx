@@ -5,7 +5,7 @@ import { EquipIcon } from './equipIcons';
 import { isStretch, STRETCH_WHY } from './stretchTag';
 import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
 import { ExerciseClip, hasClip } from './exerciseClip';
-import { MuscleMap } from './figure/Figure';
+import { Figure, MuscleMap } from './figure/Figure';
 import { plateauHint } from './plateauCore';
 import { ProgressChart } from './progressChart';
 import { ymd } from './progressCore';
@@ -82,6 +82,11 @@ export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: st
             {hasClip(name) ? (
               <Card pad={10}>
                 <ExerciseClip name={name} />
+              </Card>
+            ) : null}
+            {info.figure ? (
+              <Card pad={12} bg={color.surface}>
+                <Figure id={info.figure} label={`${name} demonstration`} primary={info.primary} secondary={info.secondary} sex={sex} />
               </Card>
             ) : null}
             {info.primary.length ? (
