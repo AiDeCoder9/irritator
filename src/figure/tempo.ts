@@ -36,3 +36,28 @@ export function tempoAt(ms: number, lift: boolean | null): number {
   if (x < h0 + go + h1) return 1;
   return 1 - (x - h0 - go - h1) / back;
 }
+
+/** Ease-in-out sine: zero speed at both ends, so each move starts and stops softly. */
+export const easeSine = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+
+/**
+ * Smooth progress 0..1 for the drawn figure at time ms into the loop: the same timing as tempoAt
+ * (pauses at the top and bottom, slow lowering, quicker lift), with every move sine-eased.
+ * Speed is zero at each pause and at the loop seam, so the motion never jumps.
+ */
+export function smoothTempoAt(ms: number, lift: boolean | null): number {
+  const T = TEMPO;
+  const go = lift === null ? (T.lift + T.lower) / 2 : lift ? T.lift : T.lower;
+  const back = lift === null ? (T.lift + T.lower) / 2 : lift ? T.lower : T.lift;
+  const h0 = lift === false || lift === null ? T.top : T.bottom;
+  const h1 = lift === false || lift === null ? T.bottom : T.top;
+  const total = h0 + go + h1 + back;
+  const x = ((ms % total) + total) % total;
+  if (x < h0) return 0;
+  if (x < h0 + go) return easeSine((x - h0) / go);
+  if (x < h0 + go + h1) return 1;
+  return 1 - easeSine((x - h0 - go - h1) / back);
+}
+
+/** Length of one loop in ms (the same whichever way the lift goes). */
+export const LOOP_MS = TEMPO.lift + TEMPO.lower + TEMPO.top + TEMPO.bottom;

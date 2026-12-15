@@ -89,6 +89,12 @@ export const HUMAN: Partial<Palette> = {
 };
 const HAIR: [number, number][] = [[-0.44, 0.42], [-0.47, 0.76], [-0.2, 0.99], [0.18, 1.0], [0.4, 0.84], [0.44, 0.7], [0.22, 0.8], [-0.04, 0.76], [-0.26, 0.62]];
 const BULK: Record<string, number> = { torso: 1.55, upperArm: 1.5, forearm: 1.32, thigh: 1.36, calf: 1.28, neck: 1.6 };
+// Human look: athletic, slimmer than the rooster-man. Torso gets its own stations (narrow waist, deep chest).
+const BULK_HUMAN: Record<string, number> = { upperArm: 1.18, forearm: 1.04, thigh: 1.3, calf: 1.2, neck: 1.08 };
+const TORSO_HUMAN: Pick<SegDef, 'front' | 'back'> = {
+  front: [[-0.38, 0.2], [-0.15, 0.46], [0.1, 0.5], [0.5, 0.45], [0.9, 0.42], [1.3, 0.46], [1.6, 0.6], [1.88, 0.62], [2.2, 0.48], [2.5, 0.24]],
+  back: [[-0.38, 0.34], [-0.15, 0.64], [0.08, 0.66], [0.4, 0.54], [0.85, 0.42], [1.3, 0.45], [1.7, 0.5], [2.05, 0.51], [2.32, 0.45], [2.5, 0.27]],
+};
 
 export type El = {
   tag: 'path' | 'circle' | 'ellipse' | 'rect' | 'line' | 'text' | 'g' | 'defs' | 'linearGradient' | 'radialGradient' | 'stop';
@@ -428,10 +434,15 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   }
 
   type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: Muscle }[]; hw: number; n: Vec };
-  const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
+  const human = RM && opts.head === 'human';
+  const segDef = (name: string): SegDef => {
     const d0 = SEG[name];
-    const k = RM ? (BULK[name] ?? 1) : 1;
-    const d: SegDef = k === 1 ? d0 : { ...d0, front: d0.front.map(([a, b]) => [a, b * k]), back: d0.back.map(([a, b]) => [a, b * k]) };
+    if (human && name === 'torso') return { ...d0, ...TORSO_HUMAN };
+    const k = human ? (BULK_HUMAN[name] ?? 1) : RM ? (BULK[name] ?? 1) : 1;
+    return k === 1 ? d0 : { ...d0, front: d0.front.map(([a, b]) => [a, b * k]), back: d0.back.map(([a, b]) => [a, b * k]) };
+  };
+  const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
+    const d = segDef(name);
     const fr: Frame = { o, ax: dir(a, f), n, U };
     const ms = muscles ? MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) })) : [];
     const hw = (d.front.reduce((s, x) => s + x[1], 0) / d.front.length + d.back.reduce((s, x) => s + x[1], 0) / d.back.length) / 2;
@@ -446,25 +457,37 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     for (const p of parts) out.push(path(smoothPath(p.pts.map(q => q.p)), grad(mat, litDir(p.n)), edge(far)));
     if (!far) for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFE6CF', { opacity: 0.22 }));
   };
-  /** Loose shorts over a segment from s0 to s1 (head units along it), grown by `grow` px-units, flared at the hem. */
-  const shorts = (name: string, o: Vec, a: number, n: Vec, s0: number, s1: number, grow: number, far: boolean, waist = false) => {
-    const d0 = SEG[name], k = RM ? (BULK[name] ?? 1) : 1;
-    const fr: Frame = { o, ax: dir(a, f), n, U };
-    const N = waist ? 7 : 5, F: Vec[] = [], B: Vec[] = [];
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, sv = s0 + (s1 - s0) * u, flare = waist ? -grow * u * 0.8 : u * u * 0.1;
-      F.push(at(fr, sv, widthAt(d0.front, sv, d0.cap0, d0.cap1, d0.len) * k + grow + flare));
-      B.push(at(fr, sv, -(widthAt(d0.back, sv, d0.cap0, d0.cap1, d0.len) * k + grow + flare)));
-    }
-    const pts = [...F, ...B.reverse()];
-    out.push(path(smoothPath(pts), grad(far ? 'shortsFar' : 'shorts', litDir(n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
-    return { fr, F, B };
+  const wAt = (d: SegDef, sv: number, side: 1 | -1) => widthAt(side > 0 ? d.front : d.back, sv, d.cap0, d.cap1, d.len);
+  const HEM = 0.85; // shorts end a little above mid-thigh
+  /** Far-leg shorts: a short close-fitting tube, drawn behind the body. */
+  const farShorts = (s: Side) => {
+    const d = segDef('thigh'), fr: Frame = { o: s.hip, ax: dir(s.aThigh, f), n: frontN(s.aThigh, f), U };
+    const F: Vec[] = [], B: Vec[] = [];
+    for (const sv of [-0.2, 0.3, 0.65, HEM]) { const fl = sv > 0.6 ? 0.04 : 0; F.push(at(fr, sv, wAt(d, sv, 1) + 0.04 + fl)); B.push(at(fr, sv, -(wAt(d, sv, -1) + 0.04 + fl))); }
+    out.push(path(smoothPath([...F, ...B.reverse()]), grad('shortsFar', litDir(fr.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
   };
-  const legShorts = (s: Side, far: boolean) => {
-    const r = shorts('thigh', s.hip, s.aThigh, frontN(s.aThigh, f), -0.25, 1.05, 0.06, far);
-    // hem crease
-    const h0 = at(r.fr, 0.92, 0.3), h1 = at(r.fr, 0.85, -0.25);
-    out.push(path(`M${r1(h0.x)} ${r1(h0.y)}L${r1(h1.x)} ${r1(h1.y)}`, 'none', { stroke: far ? '#2A2A30' : '#3C3C44', 'stroke-width': r1(0.04 * U), 'stroke-linecap': 'round', opacity: 0.8 }));
+  /** Near side shorts: one smooth shape from the waistband round the seat and down the near thigh to the hem. */
+  const nearShorts = (s: Side, torsoA: number) => {
+    const dT = segDef('torso'), dH = segDef('thigh');
+    const T: Frame = { o: j.hip, ax: dir(torsoA, f), n: j.front, U };
+    const H: Frame = { o: s.hip, ax: dir(s.aThigh, f), n: frontN(s.aThigh, f), U };
+    const g = 0.05, WAIST = 0.6;
+    const pts: Vec[] = [
+      at(T, WAIST, wAt(dT, WAIST, 1) + 0.02), at(T, 0.3, wAt(dT, 0.3, 1) + g),
+      at(H, 0.35, wAt(dH, 0.35, 1) + g), at(H, 0.7, wAt(dH, 0.7, 1) + g + 0.02), at(H, HEM, wAt(dH, HEM, 1) + g + 0.05),
+      at(H, HEM + 0.02, -(wAt(dH, HEM, -1) + g + 0.05)), at(H, 0.6, -(wAt(dH, 0.6, -1) + g + 0.02)),
+    ];
+    // The seat: follow the buttock only where it sticks out past the back of the thigh (hip flexed), else go straight up.
+    const seat = at(T, -0.3, -(wAt(dT, -0.3, -1) + g));
+    const rel = sub(seat, s.hip), along = (rel.x * H.ax.x + rel.y * H.ax.y) / U, across = (rel.x * H.n.x + rel.y * H.n.y) / U;
+    if (along < 0.2 || across < -(wAt(dH, Math.max(0, along), -1) + g + 0.05)) pts.push(seat);
+    pts.push(at(T, 0.1, -(wAt(dT, 0.1, -1) + g)), at(T, WAIST, -(wAt(dT, WAIST, -1) + 0.02)));
+    out.push(path(smoothPath(pts), grad('shorts', litDir(H.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
+    // waistband and a hem crease
+    const wf = at(T, WAIST - 0.08, wAt(dT, WAIST, 1)), wb = at(T, WAIST - 0.08, -wAt(dT, WAIST, -1));
+    out.push(path(`M${r1(wf.x)} ${r1(wf.y)}L${r1(wb.x)} ${r1(wb.y)}`, 'none', { stroke: '#3A3A42', 'stroke-width': r1(0.05 * U), 'stroke-linecap': 'round' }));
+    const h0 = at(H, HEM - 0.12, 0.25), h1 = at(H, HEM - 0.2, -0.2);
+    out.push(path(`M${r1(h0.x)} ${r1(h0.y)}L${r1(h1.x)} ${r1(h1.y)}`, 'none', { stroke: '#3C3C44', 'stroke-width': r1(0.035 * U), 'stroke-linecap': 'round', opacity: 0.8 }));
   };
 
   const arm = (s: Side): Part[] => {
@@ -476,7 +499,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
       up.muscles = up.muscles.map(m => ({ m: m.m, pts: m.pts.map(q => ({ p: sq(q.p), c: sq(q.c) })) }));
     }
     const fo = seg('forearm', s.elbow, s.aFore, frontN(s.aFore, f));
-    const hk = RM ? 1.2 : 1;
+    const hk = human ? 1.05 : RM ? 1.2 : 1;
     const hand = shapeAt(s.wrist, dir(s.aHand, f), frontN(s.aHand, f), (s.hand === 'fist' ? FIST : FLAT).map(([x, y]) => [x * hk, y * hk] as [number, number]), 0.16);
     if (s.fore !== 1) { // forearm and hand foreshortened too
       const k = s.fore;
@@ -496,7 +519,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
 
   chain(arm(j.L), true);
   chain(leg(j.L), true);
-  if (opts.head === 'human') legShorts(j.L, true);
+  if (human) farShorts(j.L);
 
   // torso + neck
   const torsoA = 180 - pose.torso, neckA = 180 - (pose.torso + pose.neck);
@@ -523,19 +546,12 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
       const A = j.torsoPoint(a[0], a[1]), B = j.torsoPoint(b[0], b[1]), Cc = j.torsoPoint(c[0], c[1]);
       out.push(path(`M${r1(A.x)} ${r1(A.y)}Q${r1(Cc.x)} ${r1(Cc.y)} ${r1(B.x)} ${r1(B.y)}`, 'none', { stroke: '#8A4E2C', 'stroke-width': r1(w * U), 'stroke-linecap': 'round', opacity: op }));
     };
-    const fw = (x: number) => x * 1.55;
-    ln([0.6, fw(0.42)], [1.25, fw(0.46)], [0.95, fw(0.4)], 0.04, 0.35);
-    ln([1.48, fw(0.3)], [1.42, fw(0.52)], [1.4, fw(0.42)], 0.05, 0.4);
-    const t = shorts('torso', j.hip, torsoA, j.front, -0.5, 0.6, 0.06, false, true);
-    // waistband
-    const w0 = t.F[t.F.length - 1], w1 = t.B[0];
-    const wb = (o: number) => { const A = add(w0, mul(j.up, -o * U)), B = add(w1, mul(j.up, -o * U)); return `M${r1(A.x)} ${r1(A.y)}L${r1(B.x)} ${r1(B.y)}`; };
-    out.push(path(wb(0.06), 'none', { stroke: '#2A2A30', 'stroke-width': r1(0.1 * U), 'stroke-linecap': 'round' }));
-    out.push(path(wb(0.11), 'none', { stroke: '#5A5A63', 'stroke-width': r1(0.025 * U), opacity: 0.7 }));
+    ln([0.7, 0.34], [1.25, 0.4], [0.95, 0.33], 0.035, 0.3);
+    ln([1.52, 0.24], [1.46, 0.56], [1.43, 0.42], 0.04, 0.35);
   }
 
   // head
-  const HS = RM ? 1.25 : 1;
+  const HS = human ? 1.12 : RM ? 1.25 : 1;
   const sc = (a: [number, number][]) => a.map(([x, y]) => [x * HS, y * HS] as [number, number]);
   const head = shapeAt(j.atlas, j.headFront, j.headUp, sc(HEAD), 0.46);
   if (opts.head === 'human') {
@@ -548,7 +564,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   }
   const hp = (x: number, y: number) => add(j.atlas, add(mul(j.headFront, x * HS * U), mul(j.headUp, y * HS * U)));
   const ear = hp(-0.04, 0.42);
-  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#B87452' : C.body[0], opacity: opts.head === 'human' ? 0.7 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
+  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#C98763' : C.body[0], stroke: opts.head === 'human' ? '#8A4E2C' : 'none', 'stroke-width': r1(0.025 * U), opacity: opts.head === 'human' ? 0.6 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
   if (opts.head === 'rooster') {
     const comb = localShape(j.atlas, j.headFront, j.headUp, U, sc(RM ? COMB_BIG : COMB));
     out.push(path(smoothPath(comb.map(q => q.p)), RM ? '#A8121C' : C.yellowDeep));
@@ -571,7 +587,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
 
   out.push(...(lay.afterTorso ?? []));
   chain(leg(j.R), false);
-  if (opts.head === 'human') legShorts(j.R, false);
+  if (human) nearShorts(j.R, torsoA);
   out.push(...(lay.beforeNearArm ?? []));
   chain(arm(j.R), false);
   out.push(...(lay.front ?? []));

@@ -1132,8 +1132,16 @@ const LIBRARY = (): Exercise[] => [
 /** Pose at progress t (0..1, already eased) through start -> [mid] -> end. */
 export function poseAt(ex: Exercise, t: number): Pose {
   if (!ex.mid) return lerpPose(ex.start, ex.end, t);
-  return t < 0.5 ? lerpPose(ex.start, ex.mid, t * 2) : lerpPose(ex.mid, ex.end, (t - 0.5) * 2);
+  // Quadratic Bezier through mid at t = 0.5: no speed kink at the mid key (a straight two-piece lerp has one).
+  const ctrl = midControl(ex);
+  return lerpPose(lerpPose(ex.start, ctrl, t), lerpPose(ctrl, ex.end, t), t);
 }
+const CTRL = new WeakMap<Exercise, Pose>();
+const midControl = (ex: Exercise): Pose => {
+  let c = CTRL.get(ex);
+  if (!c) { c = lerpPose(lerpPose(ex.start, ex.end, 0.5), ex.mid!, 2); CTRL.set(ex, c); }
+  return c;
+};
 
 export const EXERCISES: Exercise[] = [benchPress(), backSquat(), deadlift(), overheadPress(), curl(), pullUp(), row(), pushUp(), lunge(), plank(), ...LIBRARY()];
 void angleOf;
