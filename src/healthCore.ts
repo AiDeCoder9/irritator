@@ -79,6 +79,27 @@ export function sessionLine(s: Session): string {
 /** Whether a session counts as a run for the minimum length. Used to explain why a short one was skipped. */
 export const isShortRun = (s: Session, minMinutes = 10) => RUN_TYPES.includes(s.type) && minutesOf(s) < minMinutes;
 
+/** A run too short to count, inside the same window `pickRun` looks in. A short run from earlier is not the reason nothing was found. */
+export const shortRunIn = (sessions: Session[], since: number, now: number): Session | undefined =>
+  sessions.find((s) => isShortRun(s) && s.end >= since && s.start <= now);
+
+/** True when every needed record type is allowed to read. Used by both the check and the permission request, so they cannot disagree. */
+export const hasReadAccess = (granted: { recordType: string; accessType: string }[], needed: readonly { recordType: string }[]): boolean =>
+  needed.every((p) => granted.some((g) => g.recordType === p.recordType && g.accessType === 'read'));
+
+/** Reads every page of a long result: follows the page token until there is none, with a limit so it cannot loop for ever. */
+export async function readAllPages<T>(read: (pageToken?: string) => Promise<{ records: T[]; pageToken?: string }>, maxPages = 20): Promise<T[]> {
+  const out: T[] = [];
+  let token: string | undefined;
+  for (let i = 0; i < maxPages; i++) {
+    const res = await read(token);
+    out.push(...res.records);
+    if (!res.pageToken || res.pageToken === token) break;
+    token = res.pageToken;
+  }
+  return out;
+}
+
 /* ---------- sleep, weight, heart rate ---------- */
 
 export type SleepRec = { start: number; end: number; stages: { start: number; end: number; stage: number }[] };

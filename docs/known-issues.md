@@ -20,7 +20,7 @@ Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses sti
 | `topUpRings` does not run on app start | Only `RingingScreen` mount and the snooze setting call it | After a reboot, re-rings may not be re-queued until the ringing screen is opened. **Fixed in Batch 1.** |
 | The 20-minute verification is dead code | `src/verifyCore.ts`, `src/verifyScreen.tsx`, `beginVerify`, the `verifying` phase, `state.verifyWorkout` | Unreachable. The gap review and old comments describe it as live. Remove it, or bring it back on purpose. |
 | Streak can be edited directly | `src/screens.tsx` Settings "Days in a row" stepper | Edits `streak` without touching `bestStreak` or history. **Fixed in Batch 1.** |
-| Nag text uses `Date.now()` | `src/motivation.ts` `messageFor` | Text is built when scheduled, so time-relative wording can be off. |
+| Nag text uses `Date.now()` | `src/motivation.ts` `messageFor` | Text is built when scheduled, so time-relative wording can be off. **Fixed in Batch 4.** |
 
 ## Data loss or wrong numbers
 
@@ -33,11 +33,11 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 | One workout per day | `Workouts.sessions` keyed by date | A second workout on the same day merges into the first. |
 | Body preferences are not backed up | `src/backup.ts` | Units, weigh-in reminder and check-in history are lost on restore. **Fixed in Batch 2.** |
 | `undoLast` can remove more than one drink | `src/water.ts` | Removes every drink with the same time and size. **Fixed in Batch 2.** |
-| Water reminder before the start hour | `src/waterCore.ts` (around line 130) | After an early drink, the next reminder can fall before `startHour`. Repeats can also land on the next grid slot. |
-| Heart-rate-only Health Connect access is ignored | `src/health.ts` `readHealthData` | Returns null unless sleep, weight or calories are allowed. |
-| Health Connect reads are not paged | `src/health.ts` (`pageSize: 100`) | Heavy sleep or weight data is cut off silently. |
-| "Only a short run was found" message can be wrong | `src/health.ts` `findRecentRun` | Matches any run in 24 h, even a long run older than 20 h. `isShortRun` in `src/healthCore.ts` is unused. |
-| `hasHealthAccess` and `connectHealth` disagree | `src/health.ts` | One checks the access type, the other does not. |
+| Water reminder before the start hour | `src/waterCore.ts` (around line 130) | After an early drink, the next reminder can fall before `startHour`. Repeats can also land on the next grid slot. **Fixed in Batch 4.** |
+| Heart-rate-only Health Connect access is ignored | `src/health.ts` `readHealthData` | Returns null unless sleep, weight or calories are allowed. **Fixed in Batch 4.** |
+| Health Connect reads are not paged | `src/health.ts` (`pageSize: 100`) | Heavy sleep or weight data is cut off silently. **Fixed in Batch 4.** |
+| "Only a short run was found" message can be wrong | `src/health.ts` `findRecentRun` | Matches any run in 24 h, even a long run older than 20 h. `isShortRun` in `src/healthCore.ts` is unused. **Fixed in Batch 4.** |
+| `hasHealthAccess` and `connectHealth` disagree | `src/health.ts` | One checks the access type, the other does not. **Fixed in Batch 4.** |
 | "Hanging knee raise" counts as a timed hold | `src/timerCore.ts` `isTimed` (`/hang/`) | Loses weight suggestions and gets a hold timer. **Fixed in Batch 3.** |
 | "Last: 12" offered as kilograms | `src/workoutParts.tsx`, `src/workoutScreen.tsx` | When last time had reps only, the reps are parsed as a weight. **Fixed in Batch 3.** |
 | Weights shown in kg when lb is chosen | `src/bodyScreens.tsx`, `src/goalScreens.tsx` | Several screens ignore the unit setting. **Fixed in Batch 3.** |
@@ -45,8 +45,8 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 | "Form" score stops after 400 days | `src/formCore.ts` (`guard < 400`) | Long-time users' score stops updating. **Fixed in Batch 3.** |
 | Starter walk goal can drop | `src/starterCore.ts` | Recomputed from a 120-entry log and `perWeek`, though the comment says it never drops. **Fixed in Batch 3.** |
 | Plan update resets tuning | `src/planScreens.tsx` "Update my plan" | Loses easy-week state, dismissed changes and moved days. **Fixed in Batch 3.** |
-| Day challenges never settle on their own | `App.tsx` challenge effect returns early when `!chs.c.active` | A lone day special never completes or expires. |
-| Run-only users and challenges | `src/challengeCore.ts` `sessionDays` | Runs are not counted, so "back again" keeps being offered and session challenges cannot be finished with runs. |
+| Day challenges never settle on their own | `App.tsx` challenge effect returns early when `!chs.c.active` | A lone day special never completes or expires. **Fixed in Batch 4.** |
+| Run-only users and challenges | `src/challengeCore.ts` `sessionDays` | Runs are not counted, so "back again" keeps being offered and session challenges cannot be finished with runs. **Fixed in Batch 4.** |
 | IDs from `Date.now()` | Meals and other items (`m${Date.now()}`) | Two items made in the same millisecond collide. **Fixed in Batch 2.** |
 | Fallback weight of 70 kg | `src/targetCore.ts` `verdictFor` | Silently assumes 70 kg when no weight is set. **Fixed in Batch 3.** |
 | Food kept only 30 days, drinks only 14 | `src/food.ts`, `src/water.ts` (save trims by `cutoff`) | Listed in the data model, but rules out any long-term food or water chart. Found while writing the fix plan. **Fixed in Batch 2.** |

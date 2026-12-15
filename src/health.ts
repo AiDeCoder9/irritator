@@ -9,7 +9,7 @@ import {
 } from 'react-native-health-connect';
 import { Platform } from 'react-native';
 
-import { mergeWeights, nightsOf, pickRun, Session, SleepRec } from './healthCore';
+import { hasReadAccess, mergeWeights, nightsOf, pickRun, readAllPages, Session, shortRunIn, SleepRec } from './healthCore';
 import { addDays } from './dateCore';
 
 export * from './healthCore';
@@ -55,7 +55,7 @@ export async function hasHealthAccess(): Promise<boolean> {
   try {
     await initialize();
     const granted = await getGrantedPermissions();
-    return CORE.every((p) => granted.some((g) => g.recordType === p.recordType && g.accessType === 'read'));
+    return hasReadAccess(granted, CORE);
   } catch {
     return false;
   }
@@ -76,7 +76,7 @@ export async function connectHealth(): Promise<boolean> {
   try {
     if (!(await initialize())) return false;
     const granted = await requestPermission([...PERMS]);
-    return CORE.every((p) => granted.some((g) => g.recordType === p.recordType));
+    return hasReadAccess(granted, CORE);
   } catch {
     return false;
   }
@@ -102,12 +102,15 @@ async function distanceKm(start: number, end: number): Promise<number | null> {
 
 /** Exercise sessions from the last `days` days, newest first. Distance is filled in for up to 20 of them. */
 export async function recentSessions(days: number, now = Date.now()): Promise<Session[]> {
-  const res = await readRecords('ExerciseSession', {
-    timeRangeFilter: { operator: 'between', startTime: iso(now - days * 24 * 3_600_000), endTime: iso(now) },
-    ascendingOrder: false,
-    pageSize: 100,
-  });
-  const out: Session[] = res.records.map((r) => ({
+  const records = await readAllPages((pageToken) =>
+    readRecords('ExerciseSession', {
+      timeRangeFilter: { operator: 'between', startTime: iso(now - days * 24 * 3_600_000), endTime: iso(now) },
+      ascendingOrder: false,
+      pageSize: 100,
+      pageToken,
+    }),
+  );
+  const out: Session[] = records.map((r) => ({
     id: r.metadata?.id ?? `${r.startTime}`,
     start: new Date(r.startTime).getTime(),
     end: new Date(r.endTime).getTime(),
@@ -150,7 +153,8 @@ export async function findRecentRun(now = Date.now()): Promise<{ run: Session } 
       const hr = await heartRate(run.start, run.end);
       return { run: hr ? { ...run, avgHr: hr.avg, maxHr: hr.max } : run };
     }
-    const short = sessions.find((s) => s.type === 56 || s.type === 57);
+    // Only a short run inside the same 20 hours counts as the reason. An older one is not.
+    const short = shortRunIn(sessions, now - 20 * 3_600_000, now);
     return {
       message: short
         ? 'Only a run under 10 minutes was found. Type your run below instead.'
@@ -186,15 +190,15 @@ export async function readHealthData(now = Date.now()): Promise<HealthData | nul
   if ((await healthStatus()) !== 'ready') return null;
   const g = await grantedTypes();
   const allowed = { sleep: g.includes('SleepSession'), weight: g.includes('Weight'), burn: g.includes('ActiveCaloriesBurned'), heart: g.includes('HeartRate') };
-  if (!allowed.sleep && !allowed.weight && !allowed.burn) return null;
+  if (!allowed.sleep && !allowed.weight && !allowed.burn && !allowed.heart) return null;
   const out: HealthData = { nights: {}, weights: [], activeKcal: null, nightHr: {}, allowed };
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
 
   if (allowed.sleep) {
     try {
-      const res = await readRecords('SleepSession', { timeRangeFilter: { operator: 'between', startTime: iso(now - 9 * DAYMS), endTime: iso(now) }, pageSize: 100 });
-      const recs: SleepRec[] = res.records.map((r) => ({
+      const records = await readAllPages((pageToken) => readRecords('SleepSession', { timeRangeFilter: { operator: 'between', startTime: iso(now - 9 * DAYMS), endTime: iso(now) }, pageSize: 100, pageToken }));
+      const recs: SleepRec[] = records.map((r) => ({
         start: new Date(r.startTime).getTime(),
         end: new Date(r.endTime).getTime(),
         stages: (r.stages ?? []).map((st) => ({ start: new Date(st.startTime).getTime(), end: new Date(st.endTime).getTime(), stage: st.stage })),
@@ -206,8 +210,8 @@ export async function readHealthData(now = Date.now()): Promise<HealthData | nul
   }
   if (allowed.weight) {
     try {
-      const res = await readRecords('Weight', { timeRangeFilter: { operator: 'between', startTime: iso(now - 60 * DAYMS), endTime: iso(now) }, pageSize: 100 });
-      out.weights = res.records
+      const records = await readAllPages((pageToken) => readRecords('Weight', { timeRangeFilter: { operator: 'between', startTime: iso(now - 60 * DAYMS), endTime: iso(now) }, pageSize: 100, pageToken }));
+      out.weights = records
         .map((r) => ({ t: new Date(r.time).getTime(), kg: r.weight.inKilograms }))
         .filter((w) => Number.isFinite(w.kg));
     } catch {
