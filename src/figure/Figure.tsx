@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { liftFirst, tempoAt } from './tempo';
-import { ease, renderFigure, type El, type Muscle, type Pose } from './mannequin';
+import { FIGURE_DEFS, ease, renderFigure, type El, type Muscle, type Pose } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
 import { ease as ease3 } from '../figure3d/mannequin3d';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
@@ -12,6 +12,8 @@ import { MAP_H, MAP_W, PAIR_H, PAIR_W, renderMapPair } from './musclemap';
 
 const camel = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
 const attrs = (a: El['a']) => Object.fromEntries(Object.entries(a).map(([k, v]) => [camel(k), v])) as Record<string, string | number>;
+
+const stops = (e: El) => (e.children ?? []).map((c, i) => <Stop key={i} {...attrs(c.a)} />);
 
 /** Draws a list of element descriptors with react-native-svg. */
 export function Els({ els }: { els: El[] }) {
@@ -25,11 +27,19 @@ export function Els({ els }: { els: El[] }) {
         if (e.tag === 'rect') return <Rect key={i} {...p} />;
         if (e.tag === 'line') return <Line key={i} {...p} />;
         if (e.tag === 'text') return <SvgText key={i} {...p}>{e.text ?? ''}</SvgText>;
+        if (e.tag === 'g') return <G key={i} {...p}><Els els={e.children ?? []} /></G>;
+        if (e.tag === 'defs') return <Defs key={i}><Els els={e.children ?? []} /></Defs>;
+        if (e.tag === 'linearGradient') return <LinearGradient key={i} {...(p as { id: string })}>{stops(e)}</LinearGradient>;
+        if (e.tag === 'radialGradient') return <RadialGradient key={i} {...(p as { id: string })}>{stops(e)}</RadialGradient>;
+        if (e.tag === 'stop') return <Stop key={i} {...p} />;
         return null;
       })}
     </>
   );
 }
+
+/** The figure's shared gradients. Never re-renders, so the per-frame cost is only the shapes. */
+const FigureDefs = memo(function FigureDefs() { return <Els els={[FIGURE_DEFS]} />; });
 
 export const figureIds = () => EXERCISES.map((e) => e.id);
 
@@ -41,7 +51,7 @@ const BREATH_MS = 3600;
 const HOLD_KEYS = ['torso', 'shoulderR', 'elbowR', 'hipR', 'kneeR', 'ankleR'] as const;
 const isHold = (ex: { start: Pose; end: Pose }) => HOLD_KEYS.every((k) => Math.abs(ex.start[k] - ex.end[k]) < 3) && Math.abs(ex.start.root.y - ex.end.root.y) < 4;
 
-/** The rooster-man doing one exercise. Loops start, end, start. Holds still when reduced motion is on. */
+/** The drawn figure doing one exercise (no muscle tint: the muscle map shows the muscles). Loops start, end, start. Holds still when reduced motion is on. */
 function Figure2({ id, label, primary, secondary }: FigureProps) {
   const ex = useMemo(() => EXERCISES.find((e) => e.id === id), [id]);
   const [t, setT] = useState(0);
@@ -68,6 +78,7 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
   const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'human', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
   return (
     <Svg width="100%" viewBox={`0 0 ${FRAME.w} ${FRAME.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME.w / FRAME.h }}>
+      <FigureDefs />
       <Rect x={0} y={FRAME.floor} width={FRAME.w} height={FRAME.h - FRAME.floor} fill="#2C2C31" />
       <Els els={els} />
     </Svg>

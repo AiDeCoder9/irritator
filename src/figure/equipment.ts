@@ -1,8 +1,10 @@
 // IRRITATOR equipment, side view, as SVG descriptors (same El type as mannequin.ts).
-import { El, PALETTE, Vec, DEPTH } from './mannequin';
+import { El, PALETTE, Vec, DEPTH, grad } from './mannequin';
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
-const C = PALETTE;
+// Gym materials: black rubber, dark pads, brushed steel. No yellow; the figure carries the colour.
+const C = { ...PALETTE, yellow: '#6E737B', yellowDeep: '#4A4E55', ink: '#151518', steel: ['#5A5F67', '#A3A8B0', '#D8DBDF'] as [string, string, string] };
+const UP = { x: -0.3, y: -1 }, LEFT = { x: -1, y: -0.3 };
 const circle = (c: Vec, r: number, fill: string, extra: Record<string, string | number> = {}): El =>
   ({ tag: 'circle', a: { cx: r1(c.x), cy: r1(c.y), r: r1(r), fill, ...extra } });
 const rect = (x: number, y: number, w: number, h: number, fill: string, rx = 0, extra: Record<string, string | number> = {}): El =>
@@ -14,14 +16,13 @@ const LX = -0.45, LY = -0.9;
 const lit = (c: Vec, r: number, k: number) => ({ x: c.x + LX * r * (1 - k) * 0.55, y: c.y + LY * r * (1 - k) * 0.55 });
 const far = (c: Vec, U: number, k = 1.6): Vec => ({ x: c.x + DEPTH.x * U * k, y: c.y + DEPTH.y * U * k });
 
-/** Plate face (seen end-on in a side view). r = plate radius in px. */
+/** Plate face (seen end-on in a side view): black rubber with a raised rim and a steel hub. r = plate radius in px. */
 export function plateFace(c: Vec, r: number): El[] {
   return [
-    circle(c, r, C.yellowDeep, { stroke: '#B99500', 'stroke-width': r1(r * 0.03) }),
-    circle(lit(c, r, 0.93), r * 0.93, C.yellow),
-    circle(c, r * 0.66, 'none', { stroke: C.yellowDeep, 'stroke-width': r1(r * 0.05) }),
-    circle(c, r * 0.24, C.ink),
-    circle(c, r * 0.13, C.steel[1], { stroke: C.steel[0], 'stroke-width': r1(r * 0.025) }),
+    circle(c, r, 'url(#plate)', { stroke: '#4A4A52', 'stroke-width': r1(r * 0.07) }),
+    circle(c, r * 0.72, 'none', { stroke: '#2C2C32', 'stroke-width': r1(r * 0.06) }),
+    circle(c, r * 0.22, 'url(#steel5)', { stroke: '#2A2D32', 'stroke-width': r1(r * 0.03) }),
+    circle(c, r * 0.09, '#1A1A1E'),
   ];
 }
 
@@ -30,7 +31,7 @@ export function barbell(c: Vec, U: number, plateR = 0.95) {
   const r = plateR * U;
   const f = far(c, U);
   return {
-    back: [circle(f, r, '#C9A500'), circle(f, r * 0.24, '#2A2718'), circle(c, 0.07 * U, C.steel[0])],
+    back: [circle(f, r, '#0E0E10', { stroke: '#2E2E34', 'stroke-width': r1(r * 0.06) }), circle(c, 0.08 * U, '#5A5F67')],
     front: plateFace(c, r),
   };
 }
@@ -48,18 +49,17 @@ export function dumbbell(c: Vec, U: number, rHead = 0.4) {
 
 /** Flat bench: pad top at padTopY, spanning x0..x1. */
 export function flatBench(x0: number, x1: number, padTopY: number, floorY: number, U: number): El[] {
-  const t = 0.34 * U;
+  const t = 0.36 * U;
   const legW = 0.22 * U, inset = 0.6 * U;
   const leg = (x: number) => [
-    rect(x - legW / 2, padTopY + t, legW, floorY - padTopY - t - 0.1 * U, C.steel[0]),
-    rect(x - legW / 2 + legW * 0.2, padTopY + t, legW * 0.35, floorY - padTopY - t - 0.1 * U, C.steel[1]),
-    rect(x - 0.7 * U, floorY - 0.18 * U, 1.4 * U, 0.18 * U, C.ink, 0.07 * U),
+    rect(x - legW / 2, padTopY + t, legW, floorY - padTopY - t - 0.1 * U, grad('steel', LEFT)),
+    rect(x - 0.7 * U, floorY - 0.18 * U, 1.4 * U, 0.18 * U, grad('steel', UP), 0.07 * U),
   ];
   return [
-    rect(x0 + inset, padTopY + t + 0.05 * U, x1 - x0 - 2 * inset, 0.2 * U, C.steel[0]),
+    rect(x0 + inset, padTopY + t + 0.05 * U, x1 - x0 - 2 * inset, 0.2 * U, grad('steel', UP)),
     ...leg(x0 + inset), ...leg(x1 - inset),
-    rect(x0, padTopY, x1 - x0, t, C.ink, 0.12 * U),
-    rect(x0 + 0.1 * U, padTopY + 0.05 * U, x1 - x0 - 0.2 * U, 0.08 * U, '#3A3628', 0.04 * U),
+    rect(x0, padTopY + t - 0.06 * U, x1 - x0, 0.12 * U, '#2E3036'),
+    rect(x0, padTopY, x1 - x0, t, grad('pad', UP), 0.14 * U, { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }),
   ];
 }
 
