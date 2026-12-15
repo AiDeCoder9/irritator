@@ -464,3 +464,6 @@ export const addWarmups = (s: Session, i: number): Session =>
     if (!ramp.length) return e;
     return { ...e, sets: [...ramp.map((r): SetLog => ({ reps: r.reps, kg: r.kg, type: 'warmup' })), ...e.sets] };
   });
+
+/** The weight to copy into your body weight: the one before training, since the one after is lower from sweat. Falls back to the after weight when that is all there is. */
+export const bodyWeightOf = (s: Session): number | null => s.bodyBefore ?? s.bodyAfter ?? null;
