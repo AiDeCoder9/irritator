@@ -4,7 +4,7 @@ import { FIGURE_FOR } from './figure/figureMap';
 
 export type Mistake = { wrong: string; fix: string };
 export type Info = {
-  /** Id of the animated figure in figure/poses.ts, when one matches this exercise. */
+  /** Id of the matching demo clip, when there is one (see figure/figureMap.ts). */
   figure?: string;
   primary: Muscle[];
   secondary: Muscle[];

@@ -4,7 +4,6 @@ import { dedupeGyms } from './gymCore';
 import { DEFAULT_KINDS, type Kind } from './kinds';
 import type { DayEntry } from './progressCore';
 import { sleepDefaults, type Sleep } from './sleepCore';
-import type { Verify } from './verifyCore';
 
 export type Gym = { id: string; label: string; lat: number; lng: number; travelMin: number };
 export type Home = { lat: number; lng: number; label: string };
@@ -31,7 +30,6 @@ export type State = {
   checkedInAt: number | null;
   /** When you closed the cleared screen. The check-in time stays, so the Log button still knows you went. */
   clearedClosedAt: number | null;
-  /** Every gym you go to. Check-in works at any of them. */
   /** Your own extras to bring, comma separated: boxing gloves, belt. */
   bring: string;
   /** Suggested items you said you do not need. */
@@ -42,6 +40,7 @@ export type State = {
   autoCheckIn: boolean;
   /** Achievement steps already announced. Null until the first look, which marks the existing ones as seen. */
   badgesSeen: string[] | null;
+  /** Every gym you go to. Check-in works at any of them. */
   gyms: Gym[];
   /** The gym you are heading to today. */
   activeGymId: string | null;
@@ -54,15 +53,11 @@ export type State = {
   /** Off = "I'm at the gym" works anywhere. For testing at home. */
   verifyLocation: boolean;
   onboarded: boolean;
-  /** One entry per gym day: went or skipped. Starts empty; earlier days are not tracked. */
+  /** One entry per alarm day: done, skipped, excused or missed. Starts empty; earlier days are not tracked. */
   history: DayEntry[];
   bestStreak: number;
   /** Bedtime reminder, worked back from the alarm. */
   sleep: Sleep;
-  /** After "I'm at the gym": stay 20 minutes and take 100 steps before the day clears. Gym days only. */
-  verifyWorkout: boolean;
-  /** A workout check in progress. */
-  verify: Verify | null;
   /** Sunday evening notification for the weekly review. */
   reviewNotify: boolean;
 };
@@ -96,8 +91,6 @@ export const defaults: State = {
   history: [],
   bestStreak: 0,
   sleep: sleepDefaults,
-  verifyWorkout: true,
-  verify: null,
   reviewNotify: true,
 };
 

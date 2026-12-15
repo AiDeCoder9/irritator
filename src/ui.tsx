@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { Drop, Glyph, GlyphTile, Mountain, TabIcon, Walker, type GlyphName } from './art';
+import { Drop, GlyphTile, Mountain, TabIcon, Walker, type GlyphName } from './art';
 import { color, font } from './theme';
 
 /** Height of the on-screen keyboard, 0 when closed. Android does not shrink the screen for it, so lists pad themselves. */
@@ -37,10 +37,6 @@ export function useNow(intervalMs = 1000) {
 }
 
 export const topInset = (RNStatusBar.currentHeight ?? 24) + 12;
-
-export function Screen({ bg, children }: { bg: string; children: ReactNode }) {
-  return <View style={[styles.screen, { backgroundColor: bg, paddingTop: topInset }]}>{children}</View>;
-}
 
 /** Big numbers and headings. Sora, tight tracking. */
 export function Hero({
@@ -474,5 +470,4 @@ export function FadeIn({ children, fill = true }: { children: ReactNode; fill?: 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 28, justifyContent: 'space-between', gap: 14 },
 });

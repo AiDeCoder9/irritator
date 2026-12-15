@@ -31,7 +31,7 @@ import { ExerciseScreen } from './src/exerciseScreen';
 import { ExerciseLibraryScreen } from './src/exerciseLibrary';
 import { kindOf } from './src/kinds';
 import { isMissed, phaseOf } from './src/phase';
-import { rescheduleBedtime, sleepLine } from './src/sleep';
+import { rescheduleBedtime } from './src/sleep';
 import {
   ClearedScreen,
   CountdownScreen,
@@ -50,14 +50,10 @@ import { onOutsideSave, STATE_KEY } from './src/outsideSave';
 import { color, font } from './src/theme';
 import { FadeIn, TabBar, topInset, useNow } from './src/ui';
 import { HealthScreen } from './src/healthScreens';
-import { beginVerify, cancelVerify } from './src/alarm';
-import { VerifyScreen } from './src/verifyScreen';
 import notifee from 'react-native-notify-kit';
 import { onRoute } from './src/nav';
 import { rescheduleReview } from './src/reviewNotify';
-import { isActive, judge } from './src/verifyCore';
-import { stepsSince } from './src/health';
-import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary, sleepText } from './src/health';
+import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary } from './src/health';
 import { sleepCard, wakeAt as sleepWakeAt } from './src/sleepCore';
 import { focusOf, pctOf } from './src/todayCore';
 import { achievementsOf, earnedIds } from './src/achievementsCore';
@@ -68,7 +64,7 @@ import { ChallengeCard, ChallengeDone, ChallengesScreen, OfferScreen, PosterScre
 import { useChallenges } from './src/challengeStore';
 import { MeasureScreen, useMeasures } from './src/measureScreen';
 import { seriesOf } from './src/measureCore';
-import { AddMealScreen, FastingScreen, FoodScreen, MealTimesScreen, PlanScreen, TargetsScreen, useFood } from './src/foodScreens';
+import { FastingScreen, PlanScreen, TargetsScreen, useFood } from './src/foodScreens';
 import { dayTypeOf, Meal, targetFor, totalsOf } from './src/food';
 import { ProgressScreen, WeightCard } from './src/progressScreen';
 import { BodyScreen, CompareScreen, LogTodayScreen, ProgressHome, type Section } from './src/bodyScreens';
@@ -100,7 +96,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'mealTimes' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -129,8 +125,6 @@ export default function App() {
   // Remember what today was, so the cleared screen can say "run" after the next alarm is set.
   const [wasRun, setWasRun] = useState(false);
   const checking = useRef(false);
-  const [vSteps, setVSteps] = useState<number | null>(null);
-  const [vFallback, setVFallback] = useState(false);
   const now = useNow(1000);
   const water = useWater();
   const food = useFood();
@@ -360,17 +354,6 @@ export default function App() {
   const loggedToday = todaySession?.finishedAt != null;
   const visit = activeVisit(wState, now);
   const planToday = plan.saved?.plan.days[new Date(now).getDay()] ?? null;
-  const verifyAt = state.verify?.startAt;
-  const verifyGym = state.verify?.gymId ?? null;
-  useEffect(() => {
-    if (verifyAt == null) return;
-    wChange((x) => startVisit(x, verifyAt, verifyGym));
-    if (!loggedToday) {
-      const mins = planToday && planToday.kind !== 'rest' ? planToday.minutes : 60;
-      scheduleLogReminder(Math.max(verifyAt + (mins + 15) * 60_000, Date.now() + 60_000)).catch(() => {});
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verifyAt]);
   useEffect(() => {
     if (loggedToday) cancelLogReminder().catch(() => {});
   }, [loggedToday]);
@@ -454,22 +437,6 @@ export default function App() {
     return onRoute(open);
   }, []);
 
-  // While the workout check runs, read the steps taken since it started.
-  const verifying = phaseOf(state, now) === 'verifying';
-  const verifyStart = state.verify?.startAt;
-  useEffect(() => {
-    if (!verifying || verifyStart == null) return;
-    let alive = true;
-    const read = () =>
-      stepsSince(verifyStart, Date.now()).then((n) => alive && setVSteps(n));
-    read();
-    const id = setInterval(read, 20_000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [verifying, verifyStart]);
-
   // Device back button: step back through the app instead of leaving it. Screens with their own steps register a handler of their own.
   const prevRoute = useRef<Route>('today');
   const lastRoute = useRef<Route>('today');
@@ -491,7 +458,7 @@ export default function App() {
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
       progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
-      mealTimes: 'food', slots: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      slots: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
     const to = parent[route];
@@ -641,31 +608,6 @@ export default function App() {
     }
   };
 
-  // Second check, once the 20 minutes are up: still at the gym, and enough steps.
-  const finishVerify = async (fallback = false) => {
-    const v = state.verify;
-    if (!v || checking.current) return;
-    checking.current = true;
-    try {
-      const nowTs = Date.now();
-      const atGym = state.verifyLocation && state.gyms.length > 0 ? (await checkAtGym(state)).ok : null;
-      const steps = await stepsSince(v.startAt, nowTs);
-      const j = judge(v, nowTs, steps, atGym, fallback);
-      if (!j.ok) {
-        setNotice(j.message);
-        setVFallback(j.canFallback);
-        if (steps != null) setVSteps(steps);
-        return;
-      }
-      setWasRun(false);
-      await run(() => checkIn(state, j.note));
-    } catch (e) {
-      setError(`Could not finish the check: ${message(e)}`);
-    } finally {
-      checking.current = false;
-    }
-  };
-
   const excuse = (why: string) =>
     run(async () => {
       setExcusing(false);
@@ -759,24 +701,6 @@ export default function App() {
           onExcuse={() => setExcusing(true)}
           onSkip={(why) => run(() => skipToday(state, why))}
           onLater={askLater}
-        />
-      );
-      break;
-    case 'verifying':
-      screen = route === 'workout' ? (
-        <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} nextDay={plan.saved?.plan.days[(new Date(now).getDay() + 1) % 7] ?? null} equipment={plan.saved?.input.equipment} avoid={plan.saved?.input.avoid} onBack={() => setRoute('today')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
-      ) : route === 'exercise' ? (
-        <ExerciseScreen name={exName} api={workouts} sex={food.f.targets.sex} onBack={() => setRoute(from)} backLabel="Today's workout" />
-      ) : (
-        <VerifyScreen
-          onWorkout={() => setRoute('workout')}
-          s={state}
-          now={now}
-          steps={vSteps}
-          canFallback={vFallback}
-          onFinish={() => finishVerify(false)}
-          onFallback={() => finishVerify(true)}
-          onCancel={() => run(() => cancelVerify())}
         />
       );
       break;
@@ -908,8 +832,6 @@ export default function App() {
         />
       ) : route === 'slots' ? (
         <SlotsScreen api={food} onBack={() => setRoute('food')} />
-      ) : route === 'mealTimes' ? (
-        <MealTimesScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'addMeal' ? (
         <AddToSlotScreen key={`${editMeal?.id ?? 'new'}-${addSlot ?? ''}`} api={food} initial={editMeal} slotId={addSlot} onDone={() => setRoute('food')} />
       ) : route === 'plan' ? (

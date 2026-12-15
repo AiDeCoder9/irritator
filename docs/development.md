@@ -90,7 +90,7 @@ These commands were not run while writing these docs. Adding a `test` script and
 
 ## How updates reach a phone
 
-- **JavaScript-only changes** reach installed apps through Expo Updates (`app.json` `updates.url`, channel `main`). `runtimeVersion` uses the `appVersion` policy, so an OTA update only applies to builds with the same `version` in `app.json` (now `0.6.0`). Change `version` whenever native code or native config changes, or an OTA update could reach a binary it does not fit.
+- **JavaScript-only changes** reach installed apps through Expo Updates (`app.json` `updates.url`, channel `main`). `runtimeVersion` uses the `appVersion` policy, so an OTA update only applies to builds with the same `version` in `app.json` (now `0.7.0`). Change `version` whenever native code or native config changes, or an OTA update could reach a binary it does not fit.
 - **Native changes** need a new APK. The in-app Updates screen reads `AiDeCoder9/irritator` releases, picks the highest `build-N` with an `.apk`, compares N with the installed `versionCode`, downloads the APK and opens Android's installer. The user must allow installs from IRRITATOR once. Android only accepts the update if it is signed with the same key, which today is the CI debug key.
 
 ## Building locally

@@ -268,7 +268,6 @@ const GLYPHS = {
   walk: 'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 8l-2 5 3 2 1 6M11 8l4 2 3 1M9 13l-3 6',
 } as const;
 export type GlyphName = keyof typeof GLYPHS;
-export const hasGlyph = (n: string): n is GlyphName => n in GLYPHS;
 
 /** A small line icon. */
 export function Glyph({ name, size = 22, tint = color.yellow }: { name: GlyphName; size?: number; tint?: string }) {

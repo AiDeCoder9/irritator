@@ -15,19 +15,19 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm run typecheck           # type-check the app and the tests
+npm test                    # unit tests (tests/*.test.ts)
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `npm run typecheck` and `npm test` before declaring any task done. There is no lint script.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- This app does **not** use Expo Router. `index.ts` registers `App.tsx`, and `App.tsx` switches screens with a `route` state (the `Route` type) and a `phase` that comes from the saved state and the clock (`src/phase.ts`). Add a screen by adding a `Route` name and a branch in `App.tsx`.
+- Pure logic lives in `*Core.ts` files with unit tests in `tests/`. Anything that imports `expo-*` or `react-native` cannot be imported by a test, so keep the logic in a Core file.
+- Read `docs/` (start at `docs/README.md`) before changing behaviour.
 
 ## Building with EAS
 

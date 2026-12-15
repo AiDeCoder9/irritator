@@ -12,10 +12,10 @@ const base = {
   alarmHour: 5, alarmMinute: 0, dayTimes: [null, null, null, null, null, null, null],
   days: [true, true, true, true, true, true, true], kinds: ['gym', 'gym', 'gym', 'gym', 'gym', 'gym', 'gym'],
   countdownMin: 30, snoozeMin: 5, reason: '', streak: 4, bestStreak: 6,
-  alarmAt: ALARM, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null, history: [],
+  alarmAt: ALARM, dismissedAt: null, checkedInAt: null, leftHomeAt: null, history: [],
 } as unknown as State;
 const st = (over: Partial<State> = {}): State => ({ ...base, ...over });
-const next = { alarmAt: NEXT, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null } as Partial<State>;
+const next = { alarmAt: NEXT, dismissedAt: null, checkedInAt: null, leftHomeAt: null } as Partial<State>;
 
 // phaseOf: the app is a function of the saved state and the clock.
 assert.equal(phaseOf(st({ alarmAt: null }), ALARM), 'idle');

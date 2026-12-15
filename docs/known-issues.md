@@ -18,7 +18,7 @@ Batch 1 fixed the rows marked below (none confirmed on a phone yet). Excuses sti
 | Check-in passes anywhere when no gym is saved | `src/gym.ts` `checkAtGym` | The gym step in onboarding can be skipped, after which a gym day can be checked in from anywhere. **Fixed in Batch 1.** |
 | The Log button can disappear after closing the cleared screen | `src/alarm.ts` `closeToday` sets `checkedInAt` to null; `App.tsx` `checkedInToday` reads it | Contradicts the comment above `checkedInToday`. Needs a check on a phone. **Fixed in Batch 1.** |
 | `topUpRings` does not run on app start | Only `RingingScreen` mount and the snooze setting call it | After a reboot, re-rings may not be re-queued until the ringing screen is opened. **Fixed in Batch 1.** |
-| The 20-minute verification is dead code | `src/verifyCore.ts`, `src/verifyScreen.tsx`, `beginVerify`, the `verifying` phase, `state.verifyWorkout` | Unreachable. The gap review and old comments describe it as live. Remove it, or bring it back on purpose. |
+| The 20-minute verification is dead code | `src/verifyCore.ts`, `src/verifyScreen.tsx`, `beginVerify`, the `verifying` phase, `state.verifyWorkout` | Unreachable. The gap review and old comments describe it as live. Remove it, or bring it back on purpose. **Removed in Batch 5.** |
 | Streak can be edited directly | `src/screens.tsx` Settings "Days in a row" stepper | Edits `streak` without touching `bestStreak` or history. **Fixed in Batch 1.** |
 | Nag text uses `Date.now()` | `src/motivation.ts` `messageFor` | Text is built when scheduled, so time-relative wording can be off. **Fixed in Batch 4.** |
 
@@ -63,7 +63,6 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 - **Weight lives in the water store** (`water.weightKg`, `water.weightLog`). Several screens still say "Add your weight in Water settings".
 - **The plan is rebuilt from inputs** on every load, so changing `makePlan` changes existing users' plans without warning.
 - **Debug-key signing.** CI signs release APKs with the debug key. Moving to a real key later means every user must uninstall and reinstall (losing data unless they back up), so plan the switch before more people install.
-- **`expo-gl` and `three` are installed but unused.** They add size to every APK.
 
 ## Tests and CI
 
@@ -74,6 +73,8 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 - `phaseOf`, `isMissed` and the check-in, skip, excuse and close state changes are tested in `tests/streak.test.ts` (Batch 0). The pure logic lives in `src/alarmCore.ts`.
 
 ## Dead code
+
+**Removed in Batch 5:** everything in this table. The notes below record what was there.
 
 | What | Where |
 |---|---|
@@ -86,6 +87,8 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 
 ## Stale comments and docs
 
+**Fixed in Batch 5.** The comments are corrected and `AGENTS.md` now describes the real app. Comments that cite `claude/irritator-…` files point to docs in the claude.ai Project, not the repo, and stay.
+
 - `src/alarm.ts`: `checkIn` is still called a "Test stand-in until gym check-in exists".
 - `src/theme.ts`: `TAKEOVER_AFTER_MIN` and `SKIP_WAIT_SEC` are called "Spike constant".
 - `src/store.ts`: the `gyms` comment sits above `bring`; `history` is described as "went or skipped" (excused is missing); `verifyWorkout` mentions 100 steps.
@@ -96,11 +99,13 @@ Batch 2 fixed the rows marked below (not tested on a phone). One workout per day
 
 ## Privacy text
 
+**Fixed in Batch 5.** The privacy screen now lists `u.expo.dev`, and the USDA key is sent in an `X-Api-Key` header instead of the address.
+
 The privacy screen says nothing leaves the phone except USDA search, GitHub releases, Android geocoding and YouTube. It does not mention `u.expo.dev`, which the app contacts for over-the-air updates. Also the USDA key is sent in the URL query string.
 
 ## Corrections to earlier notes
 
 The [gap review](roadmap.md) was written from an earlier read of the code. Two points in it are not accurate:
 
-- It lists "20-minute and steps verification" as a current check-in feature. That flow is unreachable today.
-- It describes the library as having "drawn figures". Only the anatomy muscle map is shown; the drawn and 3D figures are not used.
+- It lists "20-minute and steps verification" as a current check-in feature. That flow was unreachable and was removed in Batch 5.
+- It describes the library as having "drawn figures". Only the anatomy muscle map is shown; the drawn and 3D figures were removed in Batch 5.

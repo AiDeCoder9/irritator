@@ -48,7 +48,6 @@ Files: `src/gym.ts`, `src/geofence.ts`, `src/autoCheckInCore.ts`, `src/places.ts
 - **Leaving the gym:** ends the gym visit, and reminds you to log your workout if you have not.
 - **Places:** add or edit home and your gyms, with a 6-second undo after removing one. Only the first 5 gyms are watched in the background.
 
-The older "stay 20 minutes" verification flow (`src/verifyCore.ts`, `src/verifyScreen.tsx`) is still in the code but is no longer reachable. See [Known issues](known-issues.md).
 
 ## 4. Training plans
 
@@ -88,7 +87,7 @@ Files: `src/exerciseLibrary.tsx`, `src/exerciseScreen.tsx`, `src/exerciseInfo.ts
 - **Exercise page:** Summary (muscle map, equipment, next weight, record), History (chart and sessions) and How to (steps and common mistakes; 36 exercises have their own guide, the rest use a guide for their muscle group). "Watch how on YouTube" opens a YouTube search.
 - **Records wall:** records grouped by muscle with an estimated 1-rep max; records from the last 14 days are marked NEW. Records can be set or removed by hand.
 - **Plateau tips:** after 3 or more stalled sessions.
-- **Muscle map:** anatomy images tinted by muscle (Z-Anatomy, CC BY-SA). An animated 2D and 3D figure exists in `src/figure/` and `src/figure3d/` but is not shown anywhere.
+- **Muscle map:** anatomy images tinted by muscle (Z-Anatomy, CC BY-SA). The old animated 2D and 3D figure was removed in Batch 5.
 
 ## 7. Starter walking program
 

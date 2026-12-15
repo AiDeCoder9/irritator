@@ -17,7 +17,6 @@ import { kindOf } from './kinds';
 import { checkInState, closeState, excuseState, missState, skipState } from './alarmCore';
 import type { State } from './store';
 import { TAKEOVER_AFTER_MIN } from './theme';
-import { endsAt, VERIFY_MIN, VERIFY_MIN_TEST, type Verify } from './verifyCore';
 
 const MIN = 60_000;
 
@@ -161,14 +160,13 @@ export async function scheduleAlarm(s: State, whenMs?: number): Promise<Partial<
   await cancelNags();
   await notifee.cancelNotification('alarm');
   await cancelRings();
-  await notifee.cancelNotification('verify-done');
 
   const alarmAt = whenMs ?? nextOccurrenceBy((d) => timeOnDay(s, d), s.days);
 
   await notifee.createTriggerNotification(ringNote('alarm', cleanSnooze(s.snoozeMin)), at(alarmAt, true));
   await scheduleRings(alarmAt, s.snoozeMin);
 
-  return { alarmAt, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null };
+  return { alarmAt, dismissedAt: null, checkedInAt: null, leftHomeAt: null };
 }
 
 /** The alarm is ringing and not dismissed: make sure rings are queued from now on (also after a reboot or a snooze change). */
@@ -183,8 +181,7 @@ export async function cancelAlarm(): Promise<Partial<State>> {
   await notifee.cancelNotification('alarm');
   await cancelRings();
   await cancelNags();
-  await notifee.cancelNotification('verify-done');
-  return { alarmAt: null, dismissedAt: null, checkedInAt: null, leftHomeAt: null, verify: null };
+  return { alarmAt: null, dismissedAt: null, checkedInAt: null, leftHomeAt: null };
 }
 
 /** Stops the ringing and schedules the escalating nags. The caller saves dismissedAt first, so the countdown always starts. */
@@ -293,27 +290,4 @@ export async function excuseToday(s: State, why: string): Promise<Partial<State>
 /** Hides the cleared screen. The next alarm is already scheduled. */
 export async function closeToday(): Promise<Partial<State>> {
   return closeState(Date.now());
-}
-
-/** Starts the workout check: stops the nags, and rings when the time is up so you remember to finish. */
-export async function beginVerify(s: State, gymId: string | null): Promise<Partial<State>> {
-  await ensureChannels();
-  await cancelNags();
-  const v: Verify = { startAt: Date.now(), gymId, minutes: s.verifyLocation ? VERIFY_MIN : VERIFY_MIN_TEST };
-  await notifee.createTriggerNotification(
-    {
-      id: 'verify-done',
-      title: `${v.minutes} ${v.minutes === 1 ? 'minute' : 'minutes'} done`,
-      body: 'Open IRRITATOR and finish your check-in.',
-      android: { channelId: CH.nag, importance: AndroidImportance.HIGH, pressAction: { id: 'default' } },
-    },
-    at(endsAt(v)),
-  );
-  return { verify: v };
-}
-
-/** Drops a workout check you started by mistake. */
-export async function cancelVerify(): Promise<Partial<State>> {
-  await notifee.cancelNotification('verify-done');
-  return { verify: null };
 }

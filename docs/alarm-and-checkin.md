@@ -49,8 +49,6 @@ Computed by `phaseOf` in `src/phase.ts`, in this order:
 
 A dismissal only counts if it happened after the current `alarmAt`, and "left home" only counts if it happened after that dismissal. Older values belong to an earlier day and are ignored.
 
-The type also lists `verifying`, but `phaseOf` never returns it.
-
 ## Notifications scheduled by `src/alarm.ts`
 
 | Id | When | Channel |
@@ -59,7 +57,6 @@ The type also lists `verifying`, but `phaseOf` never returns it.
 | `alarm-r1` … `alarm-r60` | Every `snoozeMin` after `alarmAt` up to 3 hours. Each clears itself 3 s before the next | `irritator-alarm` |
 | `nag-1` … `nag-16` | Every 5 min after dismissal until the takeover. Quiet before leave-by, loud after | `irritator-quiet`, `irritator-nag` |
 | `nag-takeover` | Leave-by + 10 min, full-screen, looping sound | `irritator-takeover` |
-| `verify-done` | Only from `beginVerify`, which is never called | `irritator-nag` |
 
 Nags use `SET_EXACT_AND_ALLOW_WHILE_IDLE`. Nag text is built when it is scheduled, by `messageFor(levelAt(dismissedAt, ts), s)`, from a ladder of messages that grows stronger. Run days use a separate ladder.
 
@@ -112,10 +109,6 @@ Needs `bgLeave` on, background location ("Allow all the time") granted, and at l
 ### Foreground watches
 
 While the app is open, `App.tsx` also polls location every 15 seconds during countdown, late and takeover to see you leave home, and every 3 minutes during a gym visit to see you leave the gym.
-
-### The old 20-minute verification
-
-`src/verifyCore.ts` and `src/verifyScreen.tsx` describe a check that needed you to stay 20 minutes at the gym (once also 100 steps). `beginVerify` is imported but never called and `phaseOf` never returns `verifying`, so this flow is unreachable today. The gap review describes it as current; it is not. Either remove it or wire it back in on purpose (see [Known issues](known-issues.md)).
 
 ## Background saves and the PR #1 fix
 
