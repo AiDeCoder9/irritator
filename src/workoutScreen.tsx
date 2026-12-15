@@ -17,13 +17,13 @@ import { adjustTimer, isTimed, mmss, type HoldTimer } from './timerCore';
 import { cancelTimer, scheduleTimer } from './timerNotify';
 import { Button, Card, Chip, LinkButton, T, topInset, useNow } from './ui';
 import { FillBar } from './viz';
-import { goalOf, GYM_SIPS, gymSip, mlText, nextSipAt, sessionMl, totalOf, workoutNudge } from './waterCore';
+import { goalOf, GYM_SIPS, gymSip, mlText, nextSipAt, sessionMl, setWeight, totalOf, workoutNudge } from './waterCore';
 import { cancelSipNudge, scheduleSipNudge } from './workoutNotify';
 import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
 import { ShareScreen } from './shareCard';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
-import { lastLabel } from './workoutCore';
+import { bodyWeightOf, lastLabel } from './workoutCore';
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
   addDropSet, addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
@@ -198,6 +198,12 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
   }, [buzzed]);
 
   const save = (next: Session) => api.change((x) => ({ ...x, sessions: { ...x.sessions, [date]: next } }));
+  /** Saves the session, and copies a weight set here into your body weight (today's workout only). */
+  const saveWithBody = (next: Session) => {
+    save(next);
+    const kg = bodyWeightOf(next);
+    if (water && kg != null && next.date === date && kg !== water.w.weightKg) water.change((x) => setWeight(x, kg));
+  };
   const done = doneCount(s);
   const history = useMemo(() => Object.fromEntries(s.exercises.map((e) => [e.name, historyOf(api.w, e.name, 3).filter((h) => h.date !== date)])), [api.w.sessions, s.exercises.map((e) => e.name).join('|'), date]);
   const ys = useRef<Record<number, number>>({});
@@ -295,7 +301,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         {stage === 'recap' ? (
           <MuscleRecap s={s} w={api.w} nextDay={nextDay ?? null} onDone={onBack} onShare={() => setSharing(true)} />
         ) : (
-          <FinishSummary s={s} w={api.w} nextDay={nextDay ?? null} lastKg={water?.w.weightKg ?? null} onSave={() => setStage('recap')} onEdit={() => setEditing(true)} onRate={(i) => setSheet({ k: 'effort', i })} onChange={save}
+          <FinishSummary s={s} w={api.w} nextDay={nextDay ?? null} lastKg={water?.w.weightKg ?? null} onSave={() => setStage('recap')} onEdit={() => setEditing(true)} onRate={(i) => setSheet({ k: 'effort', i })} onChange={saveWithBody}
             footer={records.length ? (
               <Card pad={16} style={{ gap: 8 }}>
                 <T size={14} weight="semibold" tint={color.text2}>Your records</T>
@@ -638,7 +644,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
         return (
           <WorkoutMenu
             onClose={close} onAdd={() => setSheet({ k: 'add' })} onAll={s.exercises.some((e) => !e.done) ? () => save(markAllDone(s)) : undefined}
-            water={water} now={now} s={s} onBefore={(kg) => save(setBody(s, 'before', kg))}
+            water={water} now={now} s={s} onBefore={(kg) => saveWithBody(setBody(s, 'before', kg))}
           />
         );
       case 'add':

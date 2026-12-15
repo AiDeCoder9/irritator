@@ -1,3 +1,4 @@
+import { bodyWeightOf } from '../src/workoutCore';
 // Batch 3: numbers that were wrong. Dates are worked out in a time zone with daylight saving.
 process.env.TZ = 'America/Los_Angeles';
 
@@ -132,3 +133,11 @@ assert.deepEqual(keepTune(tune, { trainDays: [1, 2, 5] }).moved, { 5: 6 });
 assert.equal(keepTune(undefined, { trainDays: [1] }), noTune);
 
 console.log('numbers ok');
+
+/* ---- weight set at a workout ---- */
+{
+  const base = { date: '2026-12-15', title: 'Push', exercises: [], finishedAt: null, newPRs: [] };
+  assert.equal(bodyWeightOf(base), null);
+  assert.equal(bodyWeightOf({ ...base, bodyAfter: 69.2 }), 69.2, 'only an after weight is used when that is all there is');
+  assert.equal(bodyWeightOf({ ...base, bodyBefore: 70, bodyAfter: 69.2 }), 70, 'the before weight wins, the after one is lower from sweat');
+}
