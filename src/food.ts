@@ -96,13 +96,12 @@ const USDA = 'https://api.nal.usda.gov/fdc/v1/foods/search';
 
 /** Searches plain and cooked foods (not store brands). Without your own free key the shared DEMO_KEY allows about 50 searches a day. */
 export async function searchFoods(query: string, key: string): Promise<Hit[]> {
-  const url =
-    `${USDA}?api_key=${encodeURIComponent(key.trim() || 'DEMO_KEY')}&query=${encodeURIComponent(query)}` +
-    `&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)')}&pageSize=15`;
+  // The key goes in a header, not the address, so it does not end up in logs or history.
+  const url = `${USDA}?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)')}&pageSize=15`;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10_000);
   try {
-    const res = await fetch(url, { signal: ctl.signal });
+    const res = await fetch(url, { signal: ctl.signal, headers: { 'X-Api-Key': key.trim() || 'DEMO_KEY' } });
     if (res.status === 429) throw new Error(key.trim() ? 'Too many searches. Try again in an hour.' : 'Search limit reached for today. Add your own free key below for more.');
     if (res.status === 403) throw new Error('The USDA key was refused. Check it, or clear it to use the shared one.');
     if (!res.ok) throw new Error(`The food search failed (${res.status}). Try again, or type the meal.`);

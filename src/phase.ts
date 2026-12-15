@@ -1,8 +1,7 @@
 import { TAKEOVER_AFTER_MIN } from './theme';
 import type { State } from './store';
-import { isActive } from './verifyCore';
 
-export type Phase = 'idle' | 'waiting' | 'later' | 'ringing' | 'countdown' | 'late' | 'takeover' | 'onway' | 'verifying' | 'cleared';
+export type Phase = 'idle' | 'waiting' | 'later' | 'ringing' | 'countdown' | 'late' | 'takeover' | 'onway' | 'cleared';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -93,11 +92,6 @@ export function nextOccurrenceBy(timeFor: (day: number) => [number, number], day
     if (days[d.getDay()] && d.getTime() > from + 5000) return d.getTime();
   }
   return from + DAY;
-}
-
-/** Same time on every chosen day. */
-export function nextOccurrence(hour: number, minute: number, days: boolean[], from = Date.now()) {
-  return nextOccurrenceBy(() => [hour, minute], days, from);
 }
 
 /** The alarm time for a weekday: its own time if set, otherwise the default. */

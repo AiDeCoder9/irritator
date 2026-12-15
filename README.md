@@ -2,7 +2,7 @@
 
 An Android fitness app built around a gym alarm that keeps nagging until you check in at the gym. Around the alarm it has generated training plans, workout logging, food, water, sleep, body measurements, challenges and progress. Everything is stored on the phone, with no account and no server of its own.
 
-Built with Expo SDK 58 and React Native. Version 0.6.0.
+Built with Expo SDK 58 and React Native. Version 0.7.0.
 
 ## Documentation
 

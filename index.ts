@@ -11,7 +11,7 @@ async function onEvent({ type, detail }: Event) {
   if (type === EventType.ACTION_PRESS) {
     await handleWaterAction(detail.pressAction?.id, detail.notification?.id);
   }
-  // Tapping the Sunday review reminder opens the review.
+  // Tapping a notification that names a route (the Sunday review, a meal, a workout) opens that screen.
   if (type === EventType.PRESS && typeof detail.notification?.data?.route === 'string') {
     emitRoute(detail.notification.data.route);
   }

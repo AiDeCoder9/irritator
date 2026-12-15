@@ -26,7 +26,7 @@ if (back.ok) {
   assert.deepEqual(back.parts.challenges, parts.challenges);
   assert.deepEqual(back.parts.bodyprefs, parts.bodyprefs);
   assert.deepEqual(back.parts.state.history, state.history);
-  for (const k of ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt', 'verify']) assert.equal(back.parts.state[k], null);
+  for (const k of ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt']) assert.equal(back.parts.state[k], null);
   assert.equal(back.parts.state.streak, 3);
 }
 

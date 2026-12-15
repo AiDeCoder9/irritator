@@ -58,15 +58,3 @@ export function targetFor(g: Group, style: Style, push: boolean): Range {
   return push ? { floor: 16, goal: 18, ceil: 20 } : { floor: 10, goal: 12, ceil: 14 };
 }
 
-export type Verdict = 'low' | 'ok' | 'high';
-/** Which muscles are under or over their range. Muscles the plan does not train are 'low' only if asked for. */
-export function checkBudget(plan: Pick<Plan, 'days'>, style: Style, push: boolean, groups: Group[], groupOf: GroupOf): Partial<Record<Group, { sets: number; verdict: Verdict; range: Range }>> {
-  const w = weeklySets(plan, groupOf);
-  const out: Partial<Record<Group, { sets: number; verdict: Verdict; range: Range }>> = {};
-  for (const g of groups) {
-    const sets = w[g]?.direct ?? 0;
-    const range = targetFor(g, style, push);
-    out[g] = { sets, range, verdict: sets < range.floor ? 'low' : sets > range.ceil ? 'high' : 'ok' };
-  }
-  return out;
-}

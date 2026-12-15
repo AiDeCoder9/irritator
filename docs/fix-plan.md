@@ -2,7 +2,7 @@
 
 This is a plan only. No fix has started. It covers every item in [Known issues](known-issues.md), checked against `main` at `ade95d8` (the code is the same as `5465bdb`; PR #2 only added docs, and the check-in fix from PR #1 was already in).
 
-**Status:** Batch 0 is merged. Batches 1 and 2 are merged and Batch 3 is merged and Batch 4 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
+**Status:** Batch 0 is merged. Batches 1 and 2 are merged and Batches 3 and 4 are merged and Batch 5 is in its pull request. All untested on a phone. The rest is not started. The [decisions](#decisions) at the end are open.
 
 ## Summary
 
@@ -190,6 +190,8 @@ Every merge to `main` type-checks, publishes an over-the-air update, then builds
 - **Test:** type-check, tests, then open every main screen once on a phone.
 - **Effort:** M to L, mostly careful deleting.
 
+**Done in the Batch 5 PR:** the verify flow (and `verify`, `verifyWorkout` in the saved state), old onboarding, the drawn and 3D figures, the old food screens and the `mealTimes` route, the unused exports, `expo-gl` and `three` (`version` is now 0.7.0), stale comments, `tools/body/README_glb.md`, `AGENTS.md`, the privacy text and the USDA header. **Needs a new APK:** `expo-gl` was native code, so phones get this only with a new build. Open every main screen once on a phone.
+
 ## Later, with the roadmap foundation
 
 These are real but bigger. Each is safer once Batches 0 to 2 are in.
@@ -212,11 +214,11 @@ None of these are decided yet. The suggested default is what the plan assumes.
 | 2 | Cap excuses now? | No. Leave it to the fair streaks spec. | Yes: no cap (Batch 1) |
 | 3 | Gym-day check-in with no gym saved | Offer to save the current spot as the gym, then check in. | Yes (Batch 1) |
 | 4 | The "Days in a row" stepper in Settings | Remove it. | Yes (Batch 1) |
-| 5 | The unused 20-minute verify flow | Remove it. | Not yet |
+| 5 | The unused 20-minute verify flow | Remove it. | Yes (Batch 5) |
 | 6 | How long to keep data | Keep check-ins and workouts forever; keep food and drinks for 1 year. | Yes (Batch 2) |
 | 7 | Do runs count for challenges? | Yes for showing-up challenges, no for lifting challenges. | Yes (Batch 4) |
-| 8 | Over-the-air update on every merge | Keep it, but only after tests pass. | Not yet |
-| 9 | Order of batches | 0 to 5, each its own pull request. | Not yet |
+| 8 | Over-the-air update on every merge | Keep it, but only after tests pass. | Yes (Batch 0) |
+| 9 | Order of batches | 0 to 5, each its own pull request. | Yes |
 
 ## How each batch would land
 

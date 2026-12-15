@@ -16,8 +16,9 @@ const BLOCKS: { title: string; lines: string[] }[] = [
   {
     title: 'What leaves the phone',
     lines: [
-      'Food search: the words you type are sent to the US government food database (USDA FoodData Central), with your free key.',
+      'Food search: the words you type are sent to the US government food database (USDA FoodData Central), with your free key if you added one, or a shared one if not.',
       'App updates: the app asks GitHub for the list of releases and downloads the new version from there.',
+      'Small fixes: the app asks Expo\'s update server (u.expo.dev) for new app code and downloads it. The request carries the app version, the phone type and the update channel, not your data.',
       'Gym address search: Android turns an address you type into a map position using its own location service.',
       'Watch on YouTube: opens your browser with the exercise name as the search.',
     ],

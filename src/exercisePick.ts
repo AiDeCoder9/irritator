@@ -31,18 +31,6 @@ export const isKnown = (q: string, mine: string[]) => {
   return libraryGroups().some(([name]) => name.toLowerCase() === n) || mine.some((x) => x.toLowerCase() === n);
 };
 
-/** Other exercises for the same muscle that fit your equipment and joints, not already in the workout. */
-export function alternativesFor(name: string, equipment: Equipment, avoid: Avoid[], skip: string[], limit = 6): Pick[] {
-  const all = libraryInfo();
-  const me = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
-  if (!me) return [];
-  const have = new Set(skip.map((x) => x.toLowerCase()));
-  return all
-    .filter((x) => x.group === me.group && x.hold === me.hold && x.eq.includes(equipment) && !x.avoid.some((a) => avoid.includes(a)) && !have.has(x.name.toLowerCase()))
-    .slice(0, limit)
-    .map((x) => ({ name: x.name, group: GROUP_LABEL[x.group] }));
-}
-
 /** Share of the workout's sets for each muscle, in whole percent, biggest first. Adds up to 100. */
 export function muscleShare(items: { name: string; sets: number }[]): { label: string; pct: number }[] {
   const group = new Map(libraryGroups().map(([n, g]) => [n.toLowerCase(), g]));

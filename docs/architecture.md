@@ -13,7 +13,6 @@
 | Health | `react-native-health-connect` (read only) |
 | Images and sharing | `react-native-svg`, `react-native-view-shot`, `expo-sharing`, `expo-image-picker` |
 | Updates | `expo-updates` (over-the-air JavaScript) and a GitHub-release APK updater |
-| Not used at runtime | `expo-gl` and `three` are installed but nothing imports them (they belong to the unused 3D figure) |
 
 There is no navigation library. Expo Router is **not** used, even though `AGENTS.md` says it should be (see [Known issues](known-issues.md)).
 
@@ -86,13 +85,13 @@ Pure logic usually lives in a `*Core.ts` file next to a storage file (`*.ts`) an
 
 | Area | Files |
 |---|---|
-| Alarm, phases, check-in | `alarm.ts`, `phase.ts`, `ringCore.ts`, `motivation.ts`, `kinds.ts`, `gym.ts`, `geofence.ts`, `autoCheckInCore.ts`, `outsideSave.ts`, `verifyCore.ts` and `verifyScreen.tsx` (unused) |
+| Alarm, phases, check-in | `alarm.ts`, `phase.ts`, `ringCore.ts`, `motivation.ts`, `kinds.ts`, `gym.ts`, `geofence.ts`, `autoCheckInCore.ts`, `outsideSave.ts` |
 | Main state | `store.ts` |
 | Shell screens | `screens.tsx` (Today, Settings, alarm screens), `ui.tsx`, `theme.ts`, `nav.ts`, `timePicker.tsx`, `brandMark.tsx`, `art.tsx`, `viz.tsx`, `equipIcons.tsx` |
-| Onboarding | `onboardFlow.tsx`, `onboardCore.ts`, `onboarding.tsx` (old, unused), `places.tsx` |
+| Onboarding | `onboardFlow.tsx`, `onboardCore.ts`, `places.tsx` |
 | Plans | `plan.ts`, `planCore.ts`, `planEngine.ts`, `planScreens.tsx`, `weekPlan.tsx`, `stall.ts`, `setBudget.ts`, `stretchTag.ts`, `restDay.ts` |
 | Workouts | `workout.ts`, `workoutCore.ts`, `workoutScreen.tsx`, `workoutParts.tsx`, `workoutSheets.tsx`, `workoutFinish.tsx`, `workoutNotify.ts`, `timerCore.ts`, `timerNotify.ts`, `circuitCore.ts`, `liftCore.ts`, `importCore.ts` |
-| Exercises and records | `exerciseInfo.ts`, `exerciseLibrary.tsx`, `exercisePick.ts`, `exerciseScreen.tsx`, `prCore.ts`, `prWall.tsx`, `plateauCore.ts`, `muscleStats.ts`, `figure/`, `figure3d/` (unused) |
+| Exercises and records | `exerciseInfo.ts`, `exerciseLibrary.tsx`, `exercisePick.ts`, `exerciseScreen.tsx`, `prCore.ts`, `prWall.tsx`, `plateauCore.ts`, `muscleStats.ts`, `figure/` (the muscle map only) |
 | Starter | `starter.ts`, `starterCore.ts`, `starterScreens.tsx` |
 | Food | `food.ts`, `foodCore.ts`, `foodScreens.tsx`, `mealScreens.tsx`, `localFoods.ts`, `slotCore.ts` |
 | Water | `water.ts`, `waterCore.ts`, `waterScreens.tsx` |

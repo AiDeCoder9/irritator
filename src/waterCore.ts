@@ -11,7 +11,7 @@ export type Water = {
   enabled: boolean;
   /** Body weight in kg. Null until the user enters it. */
   weightKg: number | null;
-  /** One entry per day the weight was set, newest last. Feeds the progress screen later. */
+  /** One entry per day the weight was set, newest last. The Body progress screen reads it. */
   weightLog: { t: number; kg: number }[];
   /** A goal you typed yourself. Null means use the suggested one. */
   customGoalMl: number | null;

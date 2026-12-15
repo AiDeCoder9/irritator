@@ -24,7 +24,7 @@ export const font = {
   bold: 'HankenGrotesk_700Bold',
 };
 
-// Spike constant: how long after "leave by" the full-screen motivation screen appears.
+// How long after "leave by" the full-screen motivation screen appears.
 export const TAKEOVER_AFTER_MIN = 10;
-// Spike constant: how long the skip button stays locked on the motivation screen.
+// How long the skip button stays locked on the motivation screen.
 export const SKIP_WAIT_SEC = 30;

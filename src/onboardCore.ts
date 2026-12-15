@@ -90,7 +90,6 @@ export function daysNote(days: number[]): string {
 }
 
 /** The one-line plan for the yellow card. */
-export const planLine = (plan: Plan) => plan.headline;
 
 export const alarmShift = (hour: number, minute: number, delta: number): { h: number; m: number } => {
   const t = (((hour * 60 + minute + delta) % 1440) + 1440) % 1440;

@@ -50,7 +50,6 @@ The main state. Defined in `src/store.ts`.
 | `onboarded` | boolean | Setup finished |
 | `sleep` | `{ enabled, hours, wake? }` | Bedtime reminder settings |
 | `reviewNotify` | boolean | Sunday review notification |
-| `verifyWorkout`, `verify` | boolean, `Verify \| null` | Left over from the 20-minute check; unused today |
 
 ### `DayEntry` (in `src/progressCore.ts`)
 

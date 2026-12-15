@@ -1,11 +1,8 @@
-# Live 3D exercise figure
+# Old 3D exercise figure (removed)
 
-`assets/models/figure_{male,female}.glb` are built in Blender (`pip install bpy`) by `build_glb.py`:
-Quaternius Universal Base Characters (CC0; Superhero_Male/Female + Hair_Buzzed/Hair_Long glTF files, not stored here),
-textures replaced by flat materials, props (bench, bars, dumbbells) parented to hand/neck bones, and one baked clip per exercise
-(17 keyframes, start -> end). The app plays a clip by setting its time (`src/figure/Figure3D.tsx`) with the timing in `tempo.ts`.
+These Blender scripts (`build_glb.py`, `rig.py`, `ual_pose.py`, `bench_anim.py` and the helpers) built the animated 3D figure
+that the app used to play. The app no longer uses it: the figure code (`src/figure3d/`, the drawn poses) and the `expo-gl` and
+`three` packages were removed in Batch 5, and exercise pages now play bundled MP4 clips (`assets/clips`, `src/clipMap.ts`).
+The models those scripts wrote (`assets/models/*.glb`) are not in the repo.
 
-    SEX=male python -I build_glb.py     # writes av/glb/figure_male.glb (edit OUT or the paths at the top of ual_pose.py)
-
-To add an exercise: write a `*_pose(t)` function, `bake('<exercise-id>', fn)`, add its props and camera to `src/figure/figure3dAssets.ts`.
-Needs a native build (expo-gl); the drawn figure is the fallback if the phone cannot start GL.
+The scripts are kept only for reference. They are not part of the build.

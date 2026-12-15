@@ -5,7 +5,7 @@ export type Parts = { state: Record<string, unknown>; water: Record<string, unkn
 export const BACKUP_VERSION = 1;
 
 /** Fields that only make sense on the phone and moment they were saved. A restore clears them so nothing stale rings. */
-const TRANSIENT = ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt', 'verify'] as const;
+const TRANSIENT = ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt'] as const;
 
 /** The backup text. The USDA key is left out so it is not shared by accident. */
 export function makeBackup(p: Parts, now: number): string {
