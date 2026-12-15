@@ -90,10 +90,16 @@ export const HUMAN: Partial<Palette> = {
 const HAIR: [number, number][] = [[-0.44, 0.42], [-0.47, 0.76], [-0.2, 0.99], [0.18, 1.0], [0.4, 0.84], [0.44, 0.7], [0.22, 0.8], [-0.04, 0.76], [-0.26, 0.62]];
 const BULK: Record<string, number> = { torso: 1.55, upperArm: 1.5, forearm: 1.32, thigh: 1.36, calf: 1.28, neck: 1.6 };
 // Human look: athletic, slimmer than the rooster-man. Torso gets its own stations (narrow waist, deep chest).
-const BULK_HUMAN: Record<string, number> = { upperArm: 1.18, forearm: 1.04, thigh: 1.3, calf: 1.2, neck: 1.08 };
+const BULK_HUMAN: Record<string, number> = { upperArm: 1.18, forearm: 1.16, thigh: 1.5, calf: 1.42, neck: 1.5 };
+// Human shape overrides (before bulk): rounder deltoid cap, fuller lower thigh, a higher calf belly.
+const SHAPE_HUMAN: Record<string, Pick<SegDef, 'front' | 'back'>> = {
+  upperArm: { front: [[0, 0.4], [0.25, 0.37], [0.55, 0.3], [0.9, 0.3], [1.2, 0.22], [1.45, 0.17]], back: [[0, 0.42], [0.3, 0.37], [0.65, 0.33], [1.1, 0.24], [1.45, 0.18]] },
+  thigh: { front: [[0, 0.43], [0.45, 0.45], [1.05, 0.42], [1.6, 0.35], [2.0, 0.24]], back: [[0, 0.44], [0.5, 0.42], [1.2, 0.35], [1.7, 0.27], [2.0, 0.23]] },
+  calf: { front: [[0, 0.22], [0.4, 0.19], [1.0, 0.14], [1.75, 0.1]], back: [[0, 0.22], [0.35, 0.32], [0.65, 0.31], [1.05, 0.2], [1.45, 0.12], [1.75, 0.1]] },
+};
 const TORSO_HUMAN: Pick<SegDef, 'front' | 'back'> = {
-  front: [[-0.38, 0.2], [-0.15, 0.46], [0.1, 0.5], [0.5, 0.45], [0.9, 0.42], [1.3, 0.46], [1.6, 0.6], [1.88, 0.62], [2.2, 0.48], [2.5, 0.24]],
-  back: [[-0.38, 0.34], [-0.15, 0.64], [0.08, 0.66], [0.4, 0.54], [0.85, 0.42], [1.3, 0.45], [1.7, 0.5], [2.05, 0.51], [2.32, 0.45], [2.5, 0.27]],
+  front: [[-0.38, 0.2], [-0.15, 0.46], [0.1, 0.5], [0.5, 0.46], [0.9, 0.44], [1.3, 0.52], [1.6, 0.7], [1.88, 0.72], [2.2, 0.52], [2.5, 0.26]],
+  back: [[-0.38, 0.4], [-0.15, 0.74], [0.08, 0.76], [0.4, 0.58], [0.85, 0.44], [1.3, 0.5], [1.7, 0.6], [2.05, 0.62], [2.32, 0.58], [2.5, 0.42]],
 };
 
 export type El = {
@@ -105,8 +111,8 @@ export type El = {
 // Each material has 8 linear gradients, one per light direction (k * 45 deg, in objectBoundingBox space):
 // the stop at 0 (lit) sits on the side the light comes from. Use `grad(mat, d)` to pick one.
 export const MATERIALS: Record<string, [string, string, string]> = {
-  skin: ['#F6CFAA', '#DB9A70', '#94562F'],
-  skinFar: ['#CE946C', '#B47650', '#7A4628'],
+  skin: ['#C9CBCE', '#9B9EA3', '#5C5F64'],
+  skinFar: ['#8E9196', '#76797E', '#4A4D52'],
   shorts: ['#44444B', '#1E1E22', '#0A0A0C'],
   shortsFar: ['#2A2A2F', '#151518', '#070709'],
   hair: ['#5A4638', '#231A15', '#0D0907'],
@@ -121,9 +127,19 @@ export const FIGURE_DEFS: El = {
       children: [
         { tag: 'stop', a: { offset: 0, 'stop-color': lit } },
         { tag: 'stop', a: { offset: 0.42, 'stop-color': mid } },
-        { tag: 'stop', a: { offset: 1, 'stop-color': dark } },
+        { tag: 'stop', a: { offset: 0.86, 'stop-color': dark } },
+        { tag: 'stop', a: { offset: 1, 'stop-color': m.startsWith('skin') ? mid : dark } }, // soft rim light on the skin
       ],
     }))),
+    // Muscle bulge overlay: lights the side facing the light, shades the far side, clear in between.
+    ...DIRS.map(([ux, uy], k): El => ({
+      tag: 'linearGradient', a: { id: 'bulge' + k, x1: 0.5 + 0.5 * ux, y1: 0.5 + 0.5 * uy, x2: 0.5 - 0.5 * ux, y2: 0.5 - 0.5 * uy },
+      children: [
+        { tag: 'stop', a: { offset: 0, 'stop-color': '#FFFFFF', 'stop-opacity': 0.42 } },
+        { tag: 'stop', a: { offset: 0.5, 'stop-color': '#C8CACE', 'stop-opacity': 0 } },
+        { tag: 'stop', a: { offset: 1, 'stop-color': '#1E2024', 'stop-opacity': 0.5 } },
+      ],
+    })),
     { tag: 'radialGradient', a: { id: 'groundShadow', cx: 0.5, cy: 0.5, r: 0.5 }, children: [
       { tag: 'stop', a: { offset: 0, 'stop-color': '#000000', 'stop-opacity': 0.55 } },
       { tag: 'stop', a: { offset: 1, 'stop-color': '#000000', 'stop-opacity': 0 } },
@@ -361,6 +377,33 @@ const MDEFS: MDef[] = [
   { m: 'calves', seg: 'calf', pts: [[0.05, -0.15], [0.08, -0.85], [0.28, -1.0], [0.55, -0.85], [0.62, -0.4], [0.35, -0.05]] },
 ];
 
+// Sculpted forms of the grey mannequin: soft bulges (closed) and separation grooves (open), segment-local like MDEFS.
+type Sculpt = { seg: string; pts: [number, number][]; open?: boolean; op?: number };
+const SCULPT: Sculpt[] = [
+  // torso
+  { seg: 'torso', pts: [[0.64, 0.2], [0.66, 0.95], [0.75, 1.03], [0.85, 0.98], [0.9, 0.62], [0.86, 0.25], [0.75, 0.12]] }, // pec
+  { seg: 'torso', pts: [[0.28, 0.55], [0.27, 0.96], [0.45, 1.0], [0.62, 0.97], [0.63, 0.6], [0.45, 0.5]] }, // rectus abdominis
+  { seg: 'torso', pts: [[0.4, -0.5], [0.52, -0.1], [0.72, 0.1], [0.82, -0.25], [0.8, -0.85], [0.6, -0.98]] }, // lats
+  { seg: 'torso', pts: [[0.84, -0.85], [0.9, -0.3], [0.99, -0.2], [1.03, -0.6], [0.98, -1.0]] }, // traps
+  { seg: 'torso', pts: [[0.66, 0.25], [0.64, 0.7], [0.7, 1.0]], open: true, op: 0.4 }, // under-pec groove
+  { seg: 'torso', pts: [[0.39, 0.62], [0.39, 0.99]], open: true, op: 0.4 }, // ab grooves
+  { seg: 'torso', pts: [[0.5, 0.6], [0.5, 1.0]], open: true, op: 0.4 },
+  { seg: 'torso', pts: [[0.62, 0.3], [0.58, 0.42], [0.62, 0.48], [0.56, 0.58]], open: true, op: 0.35 }, // serratus
+  { seg: 'torso', pts: [[0.3, 0.5], [0.45, 0.42], [0.62, 0.5]], open: true, op: 0.3 }, // oblique edge
+  // arm
+  { seg: 'upperArm', pts: [[-0.18, -0.75], [-0.22, 0.05], [-0.12, 0.88], [0.15, 1.02], [0.45, 0.55], [0.52, 0.0], [0.42, -0.6], [0.15, -1.0]] }, // deltoid
+  { seg: 'upperArm', pts: [[0.42, 0.15], [0.4, 0.85], [0.62, 1.02], [0.86, 0.85], [0.92, 0.35], [0.7, 0.1]] }, // biceps
+  { seg: 'upperArm', pts: [[0.36, -0.15], [0.34, -0.85], [0.6, -1.02], [0.85, -0.85], [0.9, -0.35], [0.62, -0.1]] }, // triceps
+  { seg: 'forearm', pts: [[0.02, 0.0], [0.04, 0.9], [0.28, 1.02], [0.58, 0.6], [0.5, 0.0], [0.25, -0.2]] }, // brachioradialis
+  // leg
+  { seg: 'thigh', pts: [[0.28, 0.15], [0.3, 0.92], [0.6, 1.02], [0.88, 0.9], [0.92, 0.4], [0.7, 0.1]] }, // quads
+  { seg: 'thigh', pts: [[0.4, 0.2], [0.65, 0.25], [0.9, 0.45]], open: true, op: 0.4 }, // vastus lateralis line
+  { seg: 'thigh', pts: [[0.45, -0.1], [0.42, -0.9], [0.7, -1.0], [0.9, -0.8], [0.92, -0.35], [0.7, -0.05]] }, // hamstrings
+  { seg: 'thigh', pts: [[0.95, 0.55], [0.96, 1.02], [1.06, 1.04], [1.1, 0.6]] }, // kneecap
+  { seg: 'calf', pts: [[0.06, -0.2], [0.12, -0.95], [0.34, -1.02], [0.6, -0.75], [0.68, -0.3], [0.42, -0.02]] }, // calf diamond
+  { seg: 'calf', pts: [[0.1, 0.6], [0.45, 0.75], [0.75, 0.55]], open: true, op: 0.3 }, // shin / tibialis edge
+];
+
 function musclePts(fr: Frame, d: SegDef, pts: [number, number][]): Pt[] {
   const P = pts.map(([u, v]) => {
     const s = u * d.len;
@@ -433,18 +476,21 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     feather(76, 2.7, 0.52, 0.4, '#B14A1D', '#F0A05A');
   }
 
-  type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: Muscle }[]; hw: number; n: Vec };
+  type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: string; open?: boolean; op?: number }[]; hw: number; n: Vec };
   const human = RM && opts.head === 'human';
   const segDef = (name: string): SegDef => {
     const d0 = SEG[name];
     if (human && name === 'torso') return { ...d0, ...TORSO_HUMAN };
+    const base = human && SHAPE_HUMAN[name] ? { ...d0, ...SHAPE_HUMAN[name] } : d0;
     const k = human ? (BULK_HUMAN[name] ?? 1) : RM ? (BULK[name] ?? 1) : 1;
-    return k === 1 ? d0 : { ...d0, front: d0.front.map(([a, b]) => [a, b * k]), back: d0.back.map(([a, b]) => [a, b * k]) };
+    return k === 1 ? base : { ...base, front: base.front.map(([a, b]) => [a, b * k]), back: base.back.map(([a, b]) => [a, b * k]) };
   };
   const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
     const d = segDef(name);
     const fr: Frame = { o, ax: dir(a, f), n, U };
-    const ms = muscles ? MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) })) : [];
+    const ms: Part['muscles'] = !muscles ? [] : human
+      ? SCULPT.filter(m => m.seg === name).map(m => ({ m: name, pts: musclePts(fr, d, m.pts), open: m.open, op: m.op }))
+      : MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) }));
     const hw = (d.front.reduce((s, x) => s + x[1], 0) / d.front.length + d.back.reduce((s, x) => s + x[1], 0) / d.back.length) / 2;
     return { pts: segOutline(fr, d), muscles: ms, hw: hw * U, n };
   };
@@ -452,10 +498,16 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
 
   // light side of a part: its normal, flipped toward the light, nudged up a little
   const litDir = (n: Vec) => { const k = n.x * LIGHT.x + n.y * LIGHT.y >= 0 ? 1 : -1; return add(mul(n, k), mul(LIGHT, 0.35)); };
-  const edge = (far: boolean) => ({ stroke: far ? '#4A2814' : '#5A321C', 'stroke-width': r1(0.03 * U), 'stroke-opacity': far ? 0.55 : 0.45 });
+  const edge = (far: boolean) => ({ stroke: far ? '#2C2E32' : '#34363B', 'stroke-width': r1(0.03 * U), 'stroke-opacity': far ? 0.6 : 0.5 });
   const chain = (parts: Part[], far: boolean, mat = far ? 'skinFar' : 'skin') => {
     for (const p of parts) out.push(path(smoothPath(p.pts.map(q => q.p)), grad(mat, litDir(p.n)), edge(far)));
-    if (!far) for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFE6CF', { opacity: 0.22 }));
+    if (far) return;
+    for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFFFFF', { opacity: 0.09 }));
+    for (const p of parts) for (const m of p.muscles) {
+      const P = m.pts.map(q => q.p);
+      if (m.open) out.push(path(smoothPath(P, false), 'none', { stroke: '#3C3F44', 'stroke-width': r1(0.03 * U), 'stroke-linecap': 'round', opacity: m.op ?? 0.35 }));
+      else out.push(path(smoothPath(P), grad('bulge', litDir(p.n)), {}));
+    }
   };
   const wAt = (d: SegDef, sv: number, side: 1 | -1) => widthAt(side > 0 ? d.front : d.back, sv, d.cap0, d.cap1, d.len);
   const HEM = 0.85; // shorts end a little above mid-thigh
@@ -496,7 +548,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
       const k = s.reach;
       const sq = (q: Vec) => { const d = sub(q, s.shoulder); const ax = dir(s.aUpper, f); const along = d.x * ax.x + d.y * ax.y; return add(q, mul(ax, along * (k - 1))); };
       up.pts = up.pts.map(q => ({ p: sq(q.p), c: sq(q.c) }));
-      up.muscles = up.muscles.map(m => ({ m: m.m, pts: m.pts.map(q => ({ p: sq(q.p), c: sq(q.c) })) }));
+      up.muscles = up.muscles.map(m => ({ ...m, pts: m.pts.map(q => ({ p: sq(q.p), c: sq(q.c) })) }));
     }
     const fo = seg('forearm', s.elbow, s.aFore, frontN(s.aFore, f));
     const hk = human ? 1.05 : RM ? 1.2 : 1;
@@ -506,7 +558,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
       const sq = (o: Vec, a: number) => (q: Vec) => { const d = sub(q, o); const ax = dir(a, f); const along = d.x * ax.x + d.y * ax.y; return add(q, mul(ax, along * (k - 1))); };
       const sf = sq(s.elbow, s.aFore), sh = sq(s.wrist, s.aHand);
       fo.pts = fo.pts.map(q => ({ p: sf(q.p), c: sf(q.c) }));
-      fo.muscles = fo.muscles.map(m => ({ m: m.m, pts: m.pts.map(q => ({ p: sf(q.p), c: sf(q.c) })) }));
+      fo.muscles = fo.muscles.map(m => ({ ...m, pts: m.pts.map(q => ({ p: sf(q.p), c: sf(q.c) })) }));
       hand.pts = hand.pts.map(q => ({ p: sh(q.p), c: sh(q.c) }));
     }
     return [up, fo, hand];
@@ -540,31 +592,21 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     ln([1.2, fw(0.52)], [1.4, fw(0.62)], undefined, 0.035, 0.4);
   }
 
-  if (opts.head === 'human') {
-    // abs and chest hint, soft
-    const ln = (a: [number, number], b: [number, number], c: [number, number], w: number, op: number) => {
-      const A = j.torsoPoint(a[0], a[1]), B = j.torsoPoint(b[0], b[1]), Cc = j.torsoPoint(c[0], c[1]);
-      out.push(path(`M${r1(A.x)} ${r1(A.y)}Q${r1(Cc.x)} ${r1(Cc.y)} ${r1(B.x)} ${r1(B.y)}`, 'none', { stroke: '#8A4E2C', 'stroke-width': r1(w * U), 'stroke-linecap': 'round', opacity: op }));
-    };
-    ln([0.7, 0.34], [1.25, 0.4], [0.95, 0.33], 0.035, 0.3);
-    ln([1.52, 0.24], [1.46, 0.56], [1.43, 0.42], 0.04, 0.35);
-  }
-
   // head
-  const HS = human ? 1.12 : RM ? 1.25 : 1;
+  const HS = human ? 1.02 : RM ? 1.25 : 1;
   const sc = (a: [number, number][]) => a.map(([x, y]) => [x * HS, y * HS] as [number, number]);
   const head = shapeAt(j.atlas, j.headFront, j.headUp, sc(HEAD), 0.46);
   if (opts.head === 'human') {
     out.push(path(smoothPath(head.pts.map(q => q.p)), grad('skin', add(mul(j.headFront, 0.6), mul(LIGHT, 1))), edge(false)));
-    out.push(path(smoothPath(tone(head.pts, 0.45, 0.4 * head.hw)), '#FFE6CF', { opacity: 0.2 }));
+    out.push(path(smoothPath(tone(head.pts, 0.45, 0.4 * head.hw)), '#FFFFFF', { opacity: 0.1 }));
   } else {
     out.push(path(smoothPath(head.pts.map(q => q.p)), C.body[0], { stroke: C.line, 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.7 }));
     out.push(path(smoothPath(tone(head.pts, 0.86, 0.15 * head.hw)), C.body[1]));
     out.push(path(smoothPath(tone(head.pts, 0.5, 0.4 * head.hw)), C.body[2], { opacity: 0.55 }));
   }
   const hp = (x: number, y: number) => add(j.atlas, add(mul(j.headFront, x * HS * U), mul(j.headUp, y * HS * U)));
-  const ear = hp(-0.04, 0.42);
-  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#C98763' : C.body[0], stroke: opts.head === 'human' ? '#8A4E2C' : 'none', 'stroke-width': r1(0.025 * U), opacity: opts.head === 'human' ? 0.6 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
+  const ear = hp(-0.1, 0.44);
+  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#7E8186' : C.body[0], stroke: 'none', 'stroke-width': r1(0.025 * U), opacity: opts.head === 'human' ? 0.6 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
   if (opts.head === 'rooster') {
     const comb = localShape(j.atlas, j.headFront, j.headUp, U, sc(RM ? COMB_BIG : COMB));
     out.push(path(smoothPath(comb.map(q => q.p)), RM ? '#A8121C' : C.yellowDeep));
@@ -579,10 +621,11 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   }
 
   if (opts.head === 'human') {
-    const hair = localShape(j.atlas, j.headFront, j.headUp, U, sc(HAIR));
-    out.push(path(smoothPath(hair.map(q => q.p)), grad('hair', add(j.headUp, mul(j.headFront, 0.5))), { stroke: '#000000', 'stroke-width': r1(0.02 * U), 'stroke-opacity': 0.5 }));
-    const eye = hp(0.3, 0.5);
-    out.push({ tag: 'ellipse', a: { cx: r1(eye.x), cy: r1(eye.y), rx: r1(0.04 * U), ry: r1(0.03 * U), fill: '#3A2418', opacity: 0.85 } });
+    // faceless sculpt head: soft brow-to-nose ridge, jaw line and a neck (sternocleidomastoid) groove
+    const ln = (pts: Vec[], op: number) => out.push(path(smoothPath(pts, false), 'none', { stroke: '#3C3F44', 'stroke-width': r1(0.03 * U), 'stroke-linecap': 'round', opacity: op }));
+    ln([hp(-0.1, 0.25), hp(0.12, 0.08), hp(0.34, 0.02)], 0.2);
+    const n0 = add(j.neckBase, mul(j.headFront, 0.15 * U)), n1 = add(j.atlas, mul(j.headFront, -0.05 * U));
+    ln([n0, add(mul(add(n0, n1), 0.5), mul(j.headFront, -0.05 * U)), n1], 0.3);
   }
 
   out.push(...(lay.afterTorso ?? []));
