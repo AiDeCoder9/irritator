@@ -130,7 +130,7 @@ export function cablePulley(x: number, topY: number, floorY: number, pulleyY: nu
 
 /** Exercise mat. */
 export function mat(x0: number, x1: number, floorY: number, U: number): El[] {
-  return [rect(x0, floorY - 0.1 * U, x1 - x0, 0.12 * U, C.ink, 0.06 * U), rect(x0 + 0.1 * U, floorY - 0.1 * U, x1 - x0 - 0.2 * U, 0.03 * U, '#3A3628')];
+  return [rect(x0, floorY - 0.1 * U, x1 - x0, 0.12 * U, C.ink, 0.06 * U), rect(x0 + 0.1 * U, floorY - 0.1 * U, x1 - x0 - 0.2 * U, 0.03 * U, '#2E3036')];
 }
 
 // ---------- small props for the exercise library (all flat, side view) ----------
@@ -142,7 +142,7 @@ export function pad(c: Vec, len: number, thick: number, angle: number, U: number
   const t = `rotate(${r1(angle)} ${r1(c.x)} ${r1(c.y)})`;
   return [
     rect(c.x - len / 2, c.y - thick / 2, len, thick, fill, 0.12 * U, { transform: t }),
-    rect(c.x - len / 2 + 0.1 * U, c.y - thick / 2 + 0.05 * U, len - 0.2 * U, 0.08 * U, '#3A3628', 0.04 * U, { transform: t }),
+    rect(c.x - len / 2 + 0.1 * U, c.y - thick / 2 + 0.05 * U, len - 0.2 * U, 0.08 * U, '#2E3036', 0.04 * U, { transform: t }),
   ];
 }
 
@@ -164,8 +164,8 @@ export function strut(a: Vec, b: Vec, U: number, wd = 0.22): El[] {
 /** Box, step or plyo box from x0..x1 with its top at topY. */
 export function box(x0: number, x1: number, topY: number, floorY: number, U: number): El[] {
   return [
-    rect(x0, topY, x1 - x0, floorY - topY, '#3A3628', 0.08 * U),
-    rect(x0 + 0.08 * U, topY + 0.08 * U, x1 - x0 - 0.16 * U, floorY - topY - 0.16 * U, '#4A4535', 0.05 * U),
+    rect(x0, topY, x1 - x0, floorY - topY, '#2E3036', 0.08 * U),
+    rect(x0 + 0.08 * U, topY + 0.08 * U, x1 - x0 - 0.16 * U, floorY - topY - 0.16 * U, '#43464D', 0.05 * U),
     rect(x0, topY, x1 - x0, 0.16 * U, C.ink, 0.06 * U),
   ];
 }
@@ -174,8 +174,8 @@ export function box(x0: number, x1: number, topY: number, floorY: number, U: num
 export function table(x0: number, x1: number, topY: number, floorY: number, U: number): El[] {
   const legW = 0.2 * U;
   return [
-    rect(x0 + 0.3 * U, topY, legW, floorY - topY, '#4A4535'),
-    rect(x1 - 0.3 * U - legW, topY, legW, floorY - topY, '#4A4535'),
+    rect(x0 + 0.3 * U, topY, legW, floorY - topY, '#43464D'),
+    rect(x1 - 0.3 * U - legW, topY, legW, floorY - topY, '#43464D'),
     rect(x0, topY, x1 - x0, 0.26 * U, C.ink, 0.06 * U),
   ];
 }
@@ -184,9 +184,9 @@ export function table(x0: number, x1: number, topY: number, floorY: number, U: n
 export function chair(x0: number, x1: number, seatY: number, floorY: number, U: number): El[] {
   const legW = 0.16 * U;
   return [
-    rect(x0, seatY - 3.0 * U, 0.22 * U, 3.0 * U, '#4A4535', 0.06 * U),
-    rect(x0 + 0.05 * U, floorY - (floorY - seatY), legW, floorY - seatY, '#4A4535'),
-    rect(x1 - 0.2 * U - legW, seatY, legW, floorY - seatY, '#4A4535'),
+    rect(x0, seatY - 3.0 * U, 0.22 * U, 3.0 * U, '#43464D', 0.06 * U),
+    rect(x0 + 0.05 * U, floorY - (floorY - seatY), legW, floorY - seatY, '#43464D'),
+    rect(x1 - 0.2 * U - legW, seatY, legW, floorY - seatY, '#43464D'),
     rect(x0, seatY, x1 - x0, 0.24 * U, C.ink, 0.06 * U),
   ];
 }
@@ -195,12 +195,12 @@ export function chair(x0: number, x1: number, seatY: number, floorY: number, U: 
 export function wall(x: number, topY: number, floorY: number, U: number, side: -1 | 1 = -1): El[] {
   const w = 1.2 * U;
   const x0 = side < 0 ? x - w : x;
-  return [rect(x0, topY, w, floorY - topY, '#DADBD6'), rect(side < 0 ? x - 0.12 * U : x, topY, 0.12 * U, floorY - topY, '#C3C5C0')];
+  return [rect(x0, topY, w, floorY - topY, '#3A3C42'), rect(side < 0 ? x - 0.12 * U : x, topY, 0.12 * U, floorY - topY, '#4C4F56')];
 }
 
 /** Foam roller pad seen end-on. */
 export function roller(c: Vec, U: number, r = 0.34): El[] {
-  return [circle(c, r * U, C.ink), circle(lit(c, r * U, 0.7), r * 0.7 * U, '#3A3628'), circle(c, 0.08 * U, C.steel[1])];
+  return [circle(c, r * U, C.ink), circle(lit(c, r * U, 0.7), r * 0.7 * U, '#2E3036'), circle(c, 0.08 * U, C.steel[1])];
 }
 
 /** Dumbbell seen from the side (neutral grip): handle along `angle` deg (0 = horizontal). */
@@ -238,7 +238,7 @@ export function towelRoll(c: Vec, U: number): El[] {
 
 /** Ab wheel: wheel on the floor with the handle at c. */
 export function abWheel(c: Vec, U: number, r = 0.55): El[] {
-  return [circle(c, r * U, C.ink), circle(lit(c, r * U, 0.8), r * 0.78 * U, '#3A3628'), circle(c, r * 0.35 * U, C.yellow), circle(c, 0.09 * U, C.steel[1])];
+  return [circle(c, r * U, C.ink), circle(lit(c, r * U, 0.8), r * 0.78 * U, '#2E3036'), circle(c, r * 0.35 * U, C.yellow), circle(c, 0.09 * U, C.steel[1])];
 }
 
 /** Cable from a pulley point to a handle, with a small pulley wheel. */
@@ -246,7 +246,7 @@ export function cable(pulley: Vec, handle: Vec, U: number, rope = false): El[] {
   return [
     line(pulley, handle, C.ink, 0.06 * U),
     circle(pulley, 0.28 * U, C.ink), circle(pulley, 0.12 * U, C.yellow),
-    rope ? circle(handle, 0.16 * U, '#E8BE00') : rect(handle.x - 0.12 * U, handle.y - 0.28 * U, 0.24 * U, 0.56 * U, C.ink, 0.1 * U),
+    rope ? circle(handle, 0.16 * U, '#6E737B') : rect(handle.x - 0.12 * U, handle.y - 0.28 * U, 0.24 * U, 0.56 * U, C.ink, 0.1 * U),
   ];
 }
 
@@ -269,7 +269,7 @@ export function barEnd(c: Vec, U: number): El[] {
 /** Push-up handle (end-on bar on a small base) with the bar at c. */
 export function pushHandle(c: Vec, floorY: number, U: number): El[] {
   return [
-    rect(c.x - 0.18 * U, c.y, 0.36 * U, floorY - c.y, '#3A3628', 0.06 * U),
+    rect(c.x - 0.18 * U, c.y, 0.36 * U, floorY - c.y, '#2E3036', 0.06 * U),
     rect(c.x - 0.5 * U, floorY - 0.16 * U, 1.0 * U, 0.16 * U, C.ink, 0.06 * U),
     circle(c, 0.16 * U, C.steel[0]),
   ];

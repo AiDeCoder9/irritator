@@ -111,8 +111,8 @@ export type El = {
 // Each material has 8 linear gradients, one per light direction (k * 45 deg, in objectBoundingBox space):
 // the stop at 0 (lit) sits on the side the light comes from. Use `grad(mat, d)` to pick one.
 export const MATERIALS: Record<string, [string, string, string]> = {
-  skin: ['#C9CBCE', '#9B9EA3', '#5C5F64'],
-  skinFar: ['#8E9196', '#76797E', '#4A4D52'],
+  skin: ['#BFC1C5', '#9C9FA4', '#66696E'],
+  skinFar: ['#8D9095', '#777A7F', '#505358'],
   shorts: ['#44444B', '#1E1E22', '#0A0A0C'],
   shortsFar: ['#2A2A2F', '#151518', '#070709'],
   hair: ['#5A4638', '#231A15', '#0D0907'],
@@ -135,9 +135,9 @@ export const FIGURE_DEFS: El = {
     ...DIRS.map(([ux, uy], k): El => ({
       tag: 'linearGradient', a: { id: 'bulge' + k, x1: 0.5 + 0.5 * ux, y1: 0.5 + 0.5 * uy, x2: 0.5 - 0.5 * ux, y2: 0.5 - 0.5 * uy },
       children: [
-        { tag: 'stop', a: { offset: 0, 'stop-color': '#FFFFFF', 'stop-opacity': 0.42 } },
+        { tag: 'stop', a: { offset: 0, 'stop-color': '#FFFFFF', 'stop-opacity': 0.26 } },
         { tag: 'stop', a: { offset: 0.5, 'stop-color': '#C8CACE', 'stop-opacity': 0 } },
-        { tag: 'stop', a: { offset: 1, 'stop-color': '#1E2024', 'stop-opacity': 0.5 } },
+        { tag: 'stop', a: { offset: 1, 'stop-color': '#1E2024', 'stop-opacity': 0.4 } },
       ],
     })),
     { tag: 'radialGradient', a: { id: 'groundShadow', cx: 0.5, cy: 0.5, r: 0.5 }, children: [
@@ -309,8 +309,13 @@ function widthAt(st: Station[], s: number, cap0: number, cap1: number, len: numb
   void len; return last[1];
 }
 
-interface Frame { o: Vec; ax: Vec; n: Vec; U: number }
-const at = (fr: Frame, s: number, w: number) => add(fr.o, add(mul(fr.ax, s * fr.U), mul(fr.n, w * fr.U)));
+/** bow: the segment's axis bends toward n by bow * sin(pi * s / len) head units (a soft spine curve). */
+interface Frame { o: Vec; ax: Vec; n: Vec; U: number; bow?: number; len?: number }
+const at = (fr: Frame, s: number, w: number) => {
+  const b = fr.bow ? fr.bow * Math.sin(Math.PI * clamp(s / (fr.len ?? 1), 0, 1)) : 0;
+  return add(fr.o, add(mul(fr.ax, s * fr.U), mul(fr.n, (w + b) * fr.U)));
+};
+const SPINE_BOW = 0.07;
 
 function segOutline(fr: Frame, d: SegDef): Pt[] {
   const pts: Pt[] = [];
@@ -487,7 +492,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   };
   const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
     const d = segDef(name);
-    const fr: Frame = { o, ax: dir(a, f), n, U };
+    const fr: Frame = { o, ax: dir(a, f), n, U, ...(human && name === 'torso' ? { bow: SPINE_BOW, len: d.len } : {}) };
     const ms: Part['muscles'] = !muscles ? [] : human
       ? SCULPT.filter(m => m.seg === name).map(m => ({ m: name, pts: musclePts(fr, d, m.pts), open: m.open, op: m.op }))
       : MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) }));
@@ -498,13 +503,13 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
 
   // light side of a part: its normal, flipped toward the light, nudged up a little
   const litDir = (n: Vec) => { const k = n.x * LIGHT.x + n.y * LIGHT.y >= 0 ? 1 : -1; return add(mul(n, k), mul(LIGHT, 0.35)); };
-  const edge = (far: boolean) => ({ stroke: far ? '#2C2E32' : '#34363B', 'stroke-width': r1(0.03 * U), 'stroke-opacity': far ? 0.6 : 0.5 });
+  const edge = (far: boolean) => ({ stroke: '#1B1C20', 'stroke-width': r1(0.035 * U), 'stroke-opacity': far ? 0.75 : 0.65 });
   const chain = (parts: Part[], far: boolean, mat = far ? 'skinFar' : 'skin') => {
     for (const p of parts) out.push(path(smoothPath(p.pts.map(q => q.p)), grad(mat, litDir(p.n)), edge(far)));
-    if (far) return;
-    for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFFFFF', { opacity: 0.09 }));
+    if (!far) for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFFFFF', { opacity: 0.06 }));
     for (const p of parts) for (const m of p.muscles) {
       const P = m.pts.map(q => q.p);
+      if (far) { if (!m.open) out.push(path(smoothPath(P), grad('bulge', litDir(p.n)), { opacity: 0.6 })); continue; }
       if (m.open) out.push(path(smoothPath(P, false), 'none', { stroke: '#3C3F44', 'stroke-width': r1(0.03 * U), 'stroke-linecap': 'round', opacity: m.op ?? 0.35 }));
       else out.push(path(smoothPath(P), grad('bulge', litDir(p.n)), {}));
     }
@@ -523,11 +528,14 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     const dT = segDef('torso'), dH = segDef('thigh');
     const T: Frame = { o: j.hip, ax: dir(torsoA, f), n: j.front, U };
     const H: Frame = { o: s.hip, ax: dir(s.aThigh, f), n: frontN(s.aThigh, f), U };
-    const g = 0.05, WAIST = 0.6;
+    T.bow = SPINE_BOW; T.len = dT.len;
+    const g = 0.05, WAIST = 0.6, fw = (v: number) => wAt(dH, v, 1), bw = (v: number) => wAt(dH, v, -1);
     const pts: Vec[] = [
       at(T, WAIST, wAt(dT, WAIST, 1) + 0.02), at(T, 0.3, wAt(dT, 0.3, 1) + g),
-      at(H, 0.35, wAt(dH, 0.35, 1) + g), at(H, 0.7, wAt(dH, 0.7, 1) + g + 0.02), at(H, HEM, wAt(dH, HEM, 1) + g + 0.05),
-      at(H, HEM + 0.02, -(wAt(dH, HEM, -1) + g + 0.05)), at(H, 0.6, -(wAt(dH, 0.6, -1) + g + 0.02)),
+      at(H, 0.4, fw(0.4) + g), at(H, 0.72, fw(0.72) + g),
+      // rounded hem, fitting a little closer than the top
+      at(H, HEM - 0.06, fw(HEM) + 0.035), at(H, HEM, fw(HEM) * 0.45), at(H, HEM, -bw(HEM) * 0.45), at(H, HEM - 0.06, -(bw(HEM) + 0.035)),
+      at(H, 0.55, -(bw(0.55) + g)),
     ];
     // The seat: follow the buttock only where it sticks out past the back of the thigh (hip flexed), else go straight up.
     const seat = at(T, -0.3, -(wAt(dT, -0.3, -1) + g));
@@ -535,11 +543,11 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     if (along < 0.2 || across < -(wAt(dH, Math.max(0, along), -1) + g + 0.05)) pts.push(seat);
     pts.push(at(T, 0.1, -(wAt(dT, 0.1, -1) + g)), at(T, WAIST, -(wAt(dT, WAIST, -1) + 0.02)));
     out.push(path(smoothPath(pts), grad('shorts', litDir(H.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
-    // waistband and a hem crease
+    // waistband and a soft fold at the hip crease
     const wf = at(T, WAIST - 0.08, wAt(dT, WAIST, 1)), wb = at(T, WAIST - 0.08, -wAt(dT, WAIST, -1));
     out.push(path(`M${r1(wf.x)} ${r1(wf.y)}L${r1(wb.x)} ${r1(wb.y)}`, 'none', { stroke: '#3A3A42', 'stroke-width': r1(0.05 * U), 'stroke-linecap': 'round' }));
-    const h0 = at(H, HEM - 0.12, 0.25), h1 = at(H, HEM - 0.2, -0.2);
-    out.push(path(`M${r1(h0.x)} ${r1(h0.y)}L${r1(h1.x)} ${r1(h1.y)}`, 'none', { stroke: '#3C3C44', 'stroke-width': r1(0.035 * U), 'stroke-linecap': 'round', opacity: 0.8 }));
+    const c0 = at(T, 0.32, wAt(dT, 0.32, 1) - 0.12), c1 = at(H, 0.3, fw(0.3) * 0.2), c2 = at(H, 0.62, -bw(0.62) * 0.3);
+    out.push(path(smoothPath([c0, c1, c2], false), 'none', { stroke: '#44444C', 'stroke-width': r1(0.035 * U), 'stroke-linecap': 'round', opacity: 0.75 }));
   };
 
   const arm = (s: Side): Part[] => {
