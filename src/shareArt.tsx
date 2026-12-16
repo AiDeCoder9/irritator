@@ -9,13 +9,13 @@ import { font } from './theme';
 
 export type ArtProps = { d: CardData; show: Show; c: Palette };
 
-const DK = '#0A0A0B';
+export const DK = '#0A0A0B';
 const GREY = '#8A8A92';
-const SH: TextStyle = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } };
+export const SH: TextStyle = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } };
 
 // ---- small pieces
 type TxProps = { children: ReactNode; size: number; col: string; kind?: 'disp' | 'bold' | 'semi' | 'body'; style?: StyleProp<TextStyle>; fit?: boolean; lines?: number };
-function Tx({ children, size, col, kind = 'body', style, fit, lines }: TxProps) {
+export function Tx({ children, size, col, kind = 'body', style, fit, lines }: TxProps) {
   const family = kind === 'disp' ? font.display : kind === 'bold' ? font.bold : kind === 'semi' ? font.semibold : font.body;
   return (
     <Text
@@ -28,7 +28,7 @@ function Tx({ children, size, col, kind = 'body', style, fit, lines }: TxProps) 
     </Text>
   );
 }
-const Brand = ({ col, size = 12, sp = 2, extra = '' }: { col: string; size?: number; sp?: number; extra?: string }) => (
+export const Brand = ({ col, size = 12, sp = 2, extra = '' }: { col: string; size?: number; sp?: number; extra?: string }) => (
   <Tx size={size} col={col} kind="bold" style={{ letterSpacing: sp }}>{`IRRITATOR${extra}`}</Tx>
 );
 const Stat = ({ label, value, size = 40, col, align = 'flex-start', shadow = true }: { label: string; value: string; size?: number; col: string; align?: 'flex-start' | 'center' | 'flex-end'; shadow?: boolean }) => (
@@ -37,7 +37,7 @@ const Stat = ({ label, value, size = 40, col, align = 'flex-start', shadow = tru
     <Tx size={size} col={col} kind="disp" style={shadow ? SH : undefined}>{value}</Tx>
   </View>
 );
-const abs = (s: object) => ({ position: 'absolute' as const, ...s });
+export const abs = (s: object) => ({ position: 'absolute' as const, ...s });
 const Foot = ({ d, show, c, bottom = 70, size = 28 }: ArtProps & { bottom?: number; size?: number }) => {
   const items = statItems(d, show);
   if (!items.length) return null;

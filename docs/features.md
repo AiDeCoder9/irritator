@@ -156,9 +156,11 @@ Solo challenges offered by the app: weekly challenges in rotation, a 4-week bloc
 
 ## 15. Sharing
 
-Files: `src/shareCard.tsx`, `src/shareCardCore.ts`, `src/shareArt.tsx`
+Files: `src/shareCard.tsx`, `src/shareCardCore.ts`, `src/shareArt.tsx`, `src/recordsCardCore.ts`, `src/recordsArt.tsx`
 
 After a workout, make a share card from 6 stats templates and 21 art templates in 9:16, 4:5 or 1:1, with an optional photo. It is saved as a PNG and shared through Android's share sheet.
+
+**Lift records card.** On Progress > Lift records, "Share my records" opens the same photo, swipe and adjust flow with 4 record styles: Top lifts (five heaviest by estimated one-rep max), One lift (a PR badge), Big three (squat, bench and deadlift with a total; only when at least two are found) and Record count. The ↗ button on a lift row opens that lift's card first. Squat, bench and deadlift are matched by name, ignoring a bracketed suffix such as "(Barbell)"; Romanian, front and split variants do not count. The Adjust sheet shows only Date and One-rep estimate for these cards. Exports as `irritator-records-YYYY-MM-DD.png`. Pure logic and tests: `recordsCardCore.ts`, `tests/recordsCard.test.ts`.
 
 ## 16. Updates, backup and privacy
 
