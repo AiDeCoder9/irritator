@@ -4,7 +4,6 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { EquipIcon } from './equipIcons';
 import { isStretch, STRETCH_WHY } from './stretchTag';
 import { equipmentFor, hasGuide, infoFor, MUSCLE_LABEL, muscleList, youtubeLink } from './exerciseInfo';
-import { ExerciseClip, hasClip } from './exerciseClip';
 import { MuscleMap } from './figure/Figure';
 import { plateauHint } from './plateauCore';
 import { ProgressChart } from './progressChart';
@@ -77,11 +76,6 @@ export function ExerciseScreen({ name, api, onBack, backLabel, sex }: { name: st
               <Card pad={16} style={{ gap: 4, borderWidth: 1.5, borderColor: color.yellow }}>
                 <T size={15} weight="bold" tint={color.yellow}>Stretch exercise</T>
                 <T size={14} tint={color.text2}>{STRETCH_WHY}</T>
-              </Card>
-            ) : null}
-            {hasClip(name) ? (
-              <Card pad={10}>
-                <ExerciseClip name={name} />
               </Card>
             ) : null}
             {info.primary.length ? (
