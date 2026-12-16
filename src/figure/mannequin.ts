@@ -166,6 +166,8 @@ export interface FigureOpts {
   roosterMan?: boolean;
   colors?: Partial<Palette>;
   floorY?: number;  // draws a soft contact shadow under parts touching this floor line
+  /** 'clay' (default): grey sculpt with soft gradients. 'flat': flat illustration, solid fills, no outlines. */
+  style?: 'clay' | 'flat';
   /** Equipment hooks: receive solved joints, return elements for each depth layer. */
   attach?: (j: Joints) => Layers;
 }
@@ -430,8 +432,52 @@ const FOOT: [number, number][] = [
   [-0.17, 0.16], [-0.27, -0.08], [-0.23, -0.27], [0.1, -0.3], [0.55, -0.3], [0.8, -0.27], [0.84, -0.18],
   [0.62, -0.1], [0.3, 0.0], [0.13, 0.15],
 ];
+// trainer: a little taller than the bare foot, with a rounded toe
+const SHOE: [number, number][] = [
+  [-0.22, 0.22], [-0.32, -0.06], [-0.3, -0.33], [0.1, -0.37], [0.6, -0.37], [0.88, -0.32], [0.92, -0.16],
+  [0.7, -0.04], [0.36, 0.08], [0.16, 0.24],
+];
 const FIST: [number, number][] = [[-0.02, 0.15], [0.12, 0.2], [0.32, 0.19], [0.42, 0.11], [0.43, -0.03], [0.36, -0.16], [0.18, -0.19], [0.0, -0.14]];
 const FLAT: [number, number][] = [[-0.02, 0.12], [0.3, 0.11], [0.6, 0.07], [0.77, 0.03], [0.76, -0.05], [0.45, -0.09], [0.05, -0.12]];
+
+// ---------- flat illustration style ----------
+/** Flat style colours: [base, shade] pairs; shade is the one darker tone on the side away from the light. */
+export const FLAT_STYLE = {
+  bg: '#DDF1FA', floorShadow: '#C2E1EE',
+  skin: ['#E7AD84', '#CF9068'], skinFar: ['#C98C64', '#B87C56'],
+  hair: '#2E2520',
+  top: ['#17B3C2', '#119AA8'], topFar: ['#0F8F9C', '#0F8F9C'],
+  shorts: ['#26375F', '#1D2B4C'], shortsFar: ['#1B2846', '#1B2846'], shortsLine: '#3A4C7C',
+  shoe: ['#FFFFFF', '#D3DAE3'], shoeFar: ['#DCE2EA', '#DCE2EA'],
+};
+function lum(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+/** Equipment in flat greys: plates dark grey, pads/frames light grey, no outlines or gradients. */
+function flatColour(c: string, isStroke: boolean): string {
+  if (c === 'none') return c;
+  if (c.startsWith('url(#plate')) return '#4E545D';
+  if (c.startsWith('url(#steel')) return '#B9BFC8';
+  if (c.startsWith('url(#pad')) return '#A3AAB5';
+  if (c.startsWith('url(')) return '#B9BFC8';
+  if (!/^#[0-9a-fA-F]{6}$/.test(c)) return c;
+  if (isStroke) return lum(c) < 0.2 ? '#3E434B' : '#8E96A1';
+  const l = lum(c);
+  return l < 0.12 ? '#8C939E' : l < 0.3 ? '#A3AAB5' : l < 0.6 ? '#B9BFC8' : '#D3D8DF';
+}
+function flatEquip(els: El[] | undefined): El[] {
+  return (els ?? []).map(e => {
+    const a = { ...e.a };
+    if (typeof a.fill === 'string') a.fill = flatColour(a.fill, false);
+    if (typeof a.stroke === 'string') {
+      // plate rims and cables keep a line; other outlines go
+      const keep = e.tag === 'line' || (e.tag === 'circle' && a.fill === 'none') || e.tag === 'circle';
+      if (keep) a.stroke = flatColour(a.stroke, true); else { delete a.stroke; delete a['stroke-width']; delete a['stroke-opacity']; }
+    }
+    return { ...e, a };
+  });
+}
 
 // ---------- renderer ----------
 export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
@@ -442,11 +488,24 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const f = j.f;
   // The drawn figure carries no muscle tint (the app shows a separate muscle map); primary/secondary are ignored here.
   const prim = new Set<Muscle>(), sec = new Set<Muscle>();
-  const lay = opts.attach ? opts.attach(j) : {};
+  const flat = opts.style === 'flat';
+  const lay0 = opts.attach ? opts.attach(j) : {};
+  const lay: Layers = flat ? { back: flatEquip(lay0.back), afterTorso: flatEquip(lay0.afterTorso), beforeNearArm: flatEquip(lay0.beforeNearArm), front: flatEquip(lay0.front) } : lay0;
   const out: El[] = [];
 
   // soft contact shadow
-  if (opts.floorY !== undefined) {
+  if (flat && opts.floorY !== undefined) {
+    // one soft flat ellipse under the figure and its equipment
+    const xs = [j.R.toe, j.R.heel, j.L.toe, j.L.heel, j.hip, j.R.wrist, j.R.knee, j.neckBase].map(p => p.x);
+    // equipment feet standing on the floor widen the shadow too
+    for (const e of [...(lay.back ?? []), ...(lay.afterTorso ?? []), ...(lay.beforeNearArm ?? []), ...(lay.front ?? [])]) {
+      if (e.tag !== 'rect' || e.a.transform) continue;
+      const x = +e.a.x, w = +e.a.width, y = +e.a.y, h = +e.a.height;
+      if (Math.abs(y + h - opts.floorY) < 0.3 * U && w < 4 * U) xs.push(x + 0.6 * U, x + w - 0.6 * U);
+    }
+    const x0 = Math.min(...xs) - 1.2 * U, x1 = Math.max(...xs) + 1.2 * U;
+    out.push({ tag: 'ellipse', a: { cx: r1((x0 + x1) / 2), cy: r1(opts.floorY), rx: r1((x1 - x0) / 2), ry: r1(0.32 * U), fill: FLAT_STYLE.floorShadow } });
+  } else if (opts.floorY !== undefined) {
     const fy = opts.floorY;
     const cands = [j.R.toe, j.R.heel, j.L.toe, j.L.heel, j.R.wrist, j.L.wrist, j.R.elbow, j.R.knee, j.R.grip].filter(p => Math.abs(p.y - fy) < 0.5 * U);
     if (cands.length) {
@@ -481,7 +540,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     feather(76, 2.7, 0.52, 0.4, '#B14A1D', '#F0A05A');
   }
 
-  type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: string; open?: boolean; op?: number }[]; hw: number; n: Vec };
+  type Part = { pts: Pt[]; muscles: { pts: Pt[]; m: string; open?: boolean; op?: number }[]; hw: number; n: Vec; shoe?: boolean };
   const human = RM && opts.head === 'human';
   const segDef = (name: string): SegDef => {
     const d0 = SEG[name];
@@ -493,7 +552,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const seg = (name: string, o: Vec, a: number, n: Vec, muscles = true): Part => {
     const d = segDef(name);
     const fr: Frame = { o, ax: dir(a, f), n, U, ...(human && name === 'torso' ? { bow: SPINE_BOW, len: d.len } : {}) };
-    const ms: Part['muscles'] = !muscles ? [] : human
+    const ms: Part['muscles'] = !muscles || flat ? [] : human
       ? SCULPT.filter(m => m.seg === name).map(m => ({ m: name, pts: musclePts(fr, d, m.pts), open: m.open, op: m.op }))
       : MDEFS.filter(m => m.seg === name && (prim.has(m.m) || sec.has(m.m))).map(m => ({ m: m.m, pts: musclePts(fr, d, m.pts) }));
     const hw = (d.front.reduce((s, x) => s + x[1], 0) / d.front.length + d.back.reduce((s, x) => s + x[1], 0) / d.back.length) / 2;
@@ -504,7 +563,17 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   // light side of a part: its normal, flipped toward the light, nudged up a little
   const litDir = (n: Vec) => { const k = n.x * LIGHT.x + n.y * LIGHT.y >= 0 ? 1 : -1; return add(mul(n, k), mul(LIGHT, 0.35)); };
   const edge = (far: boolean) => ({ stroke: '#1B1C20', 'stroke-width': r1(0.035 * U), 'stroke-opacity': far ? 0.75 : 0.65 });
+  /** Flat style: base colour, plus the shade tone as a crescent on the side away from the light (near side only). */
+  const flatPart = (pts: Pt[], hw: number, cols: string[], far: boolean, k = 0.9) => {
+    if (far) { out.push(path(smoothPath(pts.map(q => q.p)), cols[0])); return; }
+    out.push(path(smoothPath(pts.map(q => q.p)), cols[1]));
+    out.push(path(smoothPath(tone(pts, k, 0.22 * hw)), cols[0]));
+  };
   const chain = (parts: Part[], far: boolean, mat = far ? 'skinFar' : 'skin') => {
+    if (flat) {
+      for (const p of parts) flatPart(p.pts, p.hw, p.shoe ? (far ? FLAT_STYLE.shoeFar : FLAT_STYLE.shoe) : far ? FLAT_STYLE.skinFar : FLAT_STYLE.skin, far);
+      return;
+    }
     for (const p of parts) out.push(path(smoothPath(p.pts.map(q => q.p)), grad(mat, litDir(p.n)), edge(far)));
     if (!far) for (const p of parts) out.push(path(smoothPath(tone(p.pts, 0.42, 0.42 * p.hw)), '#FFFFFF', { opacity: 0.06 }));
     for (const p of parts) for (const m of p.muscles) {
@@ -521,7 +590,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     const d = segDef('thigh'), fr: Frame = { o: s.hip, ax: dir(s.aThigh, f), n: frontN(s.aThigh, f), U };
     const F: Vec[] = [], B: Vec[] = [];
     for (const sv of [-0.2, 0.3, 0.65, HEM]) { const fl = sv > 0.6 ? 0.04 : 0; F.push(at(fr, sv, wAt(d, sv, 1) + 0.04 + fl)); B.push(at(fr, sv, -(wAt(d, sv, -1) + 0.04 + fl))); }
-    out.push(path(smoothPath([...F, ...B.reverse()]), grad('shortsFar', litDir(fr.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
+    out.push(path(smoothPath([...F, ...B.reverse()]), flat ? FLAT_STYLE.shortsFar[0] : grad('shortsFar', litDir(fr.n)), flat ? {} : { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
   };
   /** Near side shorts: one smooth shape from the waistband round the seat and down the near thigh to the hem. */
   const nearShorts = (s: Side, torsoA: number) => {
@@ -542,12 +611,13 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     const rel = sub(seat, s.hip), along = (rel.x * H.ax.x + rel.y * H.ax.y) / U, across = (rel.x * H.n.x + rel.y * H.n.y) / U;
     if (along < 0.2 || across < -(wAt(dH, Math.max(0, along), -1) + g + 0.05)) pts.push(seat);
     pts.push(at(T, 0.1, -(wAt(dT, 0.1, -1) + g)), at(T, WAIST, -(wAt(dT, WAIST, -1) + 0.02)));
-    out.push(path(smoothPath(pts), grad('shorts', litDir(H.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
+    if (flat) flatPart(pts.map(p => ({ p, c: at(H, 0.3, 0) })), 0.35 * U, FLAT_STYLE.shorts, false, 0.97);
+    else out.push(path(smoothPath(pts), grad('shorts', litDir(H.n)), { stroke: '#000000', 'stroke-width': r1(0.03 * U), 'stroke-opacity': 0.6 }));
     // waistband and a soft fold at the hip crease
     const wf = at(T, WAIST - 0.08, wAt(dT, WAIST, 1)), wb = at(T, WAIST - 0.08, -wAt(dT, WAIST, -1));
-    out.push(path(`M${r1(wf.x)} ${r1(wf.y)}L${r1(wb.x)} ${r1(wb.y)}`, 'none', { stroke: '#3A3A42', 'stroke-width': r1(0.05 * U), 'stroke-linecap': 'round' }));
+    out.push(path(`M${r1(wf.x)} ${r1(wf.y)}L${r1(wb.x)} ${r1(wb.y)}`, 'none', { stroke: flat ? FLAT_STYLE.shorts[1] : '#3A3A42', 'stroke-width': r1(0.05 * U), 'stroke-linecap': 'round' }));
     const c0 = at(T, 0.32, wAt(dT, 0.32, 1) - 0.12), c1 = at(H, 0.3, fw(0.3) * 0.2), c2 = at(H, 0.62, -bw(0.62) * 0.3);
-    out.push(path(smoothPath([c0, c1, c2], false), 'none', { stroke: '#44444C', 'stroke-width': r1(0.035 * U), 'stroke-linecap': 'round', opacity: 0.75 }));
+    out.push(path(smoothPath([c0, c1, c2], false), 'none', { stroke: flat ? FLAT_STYLE.shortsLine : '#44444C', 'stroke-width': r1(0.035 * U), 'stroke-linecap': 'round', opacity: 0.75 }));
   };
 
   const arm = (s: Side): Part[] => {
@@ -574,7 +644,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const leg = (s: Side): Part[] => [
     seg('thigh', s.hip, s.aThigh, frontN(s.aThigh, f)),
     seg('calf', s.knee, s.aCalf, frontN(s.aCalf, f)),
-    shapeAt(s.ankle, dir(s.aFoot, f), dir(s.aFoot + 90, f), FOOT, 0.2),
+    { ...shapeAt(s.ankle, dir(s.aFoot, f), dir(s.aFoot + 90, f), flat ? SHOE : FOOT, 0.2), shoe: flat },
   ];
 
   chain(arm(j.L), true);
@@ -586,6 +656,18 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const neck = seg('neck', j.neckBase, neckA, j.headFront, false);
   const torso = seg('torso', j.hip, torsoA, j.front);
   chain([neck, torso], false);
+  if (flat) {
+    // fitted sleeveless top: torso from the waistband up to a scoop neckline
+    const dT = segDef('torso'), T: Frame = { o: j.hip, ax: dir(torsoA, f), n: j.front, U, bow: SPINE_BOW, len: dT.len };
+    const g = 0.03, Fp: Vec[] = [], Bp: Vec[] = [];
+    for (const sv of [0.5, 1.0, 1.5, 1.9, 2.2]) {
+      Fp.push(at(T, sv, widthAt(dT.front, sv, dT.cap0, dT.cap1, dT.len) + g));
+      Bp.push(at(T, sv, -(widthAt(dT.back, sv, dT.cap0, dT.cap1, dT.len) + g)));
+    }
+    const neckF = at(T, 2.3, 0.1), neckB = at(T, 2.5, -0.3);
+    const top = [...Fp, neckF, neckB, ...Bp.reverse()];
+    flatPart(top.map(p => ({ p, c: at(T, 1.3, 0) })), 0.4 * U, FLAT_STYLE.top, false, 0.96);
+  }
   if (RM && opts.head !== 'human') {
     const ln = (a: [number, number], b: [number, number], c?: [number, number], w = 0.045, op = 0.6) => {
       const A = j.torsoPoint(a[0], a[1]), B = j.torsoPoint(b[0], b[1]);
@@ -604,7 +686,9 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   const HS = human ? 1.02 : RM ? 1.25 : 1;
   const sc = (a: [number, number][]) => a.map(([x, y]) => [x * HS, y * HS] as [number, number]);
   const head = shapeAt(j.atlas, j.headFront, j.headUp, sc(HEAD), 0.46);
-  if (opts.head === 'human') {
+  if (flat) {
+    flatPart(head.pts, head.hw, FLAT_STYLE.skin, false);
+  } else if (opts.head === 'human') {
     out.push(path(smoothPath(head.pts.map(q => q.p)), grad('skin', add(mul(j.headFront, 0.6), mul(LIGHT, 1))), edge(false)));
     out.push(path(smoothPath(tone(head.pts, 0.45, 0.4 * head.hw)), '#FFFFFF', { opacity: 0.1 }));
   } else {
@@ -614,7 +698,7 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
   }
   const hp = (x: number, y: number) => add(j.atlas, add(mul(j.headFront, x * HS * U), mul(j.headUp, y * HS * U)));
   const ear = hp(-0.1, 0.44);
-  out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#7E8186' : C.body[0], stroke: 'none', 'stroke-width': r1(0.025 * U), opacity: opts.head === 'human' ? 0.6 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
+  if (!flat) out.push({ tag: 'ellipse', a: { cx: r1(ear.x), cy: r1(ear.y), rx: r1(0.07 * U), ry: r1(0.11 * U), fill: opts.head === 'human' ? '#7E8186' : C.body[0], stroke: 'none', 'stroke-width': r1(0.025 * U), opacity: opts.head === 'human' ? 0.6 : 0.55, transform: `rotate(${r1(-(pose.torso + pose.neck) * f)} ${r1(ear.x)} ${r1(ear.y)})` } });
   if (opts.head === 'rooster') {
     const comb = localShape(j.atlas, j.headFront, j.headUp, U, sc(RM ? COMB_BIG : COMB));
     out.push(path(smoothPath(comb.map(q => q.p)), RM ? '#A8121C' : C.yellowDeep));
@@ -628,7 +712,10 @@ export function renderFigure(pose: Pose, opts: FigureOpts = {}): El[] {
     out.push({ tag: 'circle', a: { cx: r1(eye.x), cy: r1(eye.y), r: r1(0.055 * U), fill: C.ink } });
   }
 
-  if (opts.head === 'human') {
+  if (flat) {
+    const hair = localShape(j.atlas, j.headFront, j.headUp, U, sc(HAIR));
+    out.push(path(smoothPath(hair.map(q => q.p)), FLAT_STYLE.hair));
+  } else if (opts.head === 'human') {
     // faceless sculpt head: soft brow-to-nose ridge, jaw line and a neck (sternocleidomastoid) groove
     const ln = (pts: Vec[], op: number) => out.push(path(smoothPath(pts, false), 'none', { stroke: '#3C3F44', 'stroke-width': r1(0.03 * U), 'stroke-linecap': 'round', opacity: op }));
     ln([hp(-0.1, 0.25), hp(0.12, 0.08), hp(0.34, 0.02)], 0.2);

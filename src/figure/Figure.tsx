@@ -3,7 +3,7 @@ import { AccessibilityInfo, AppState } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { liftFirst, smoothTempoAt } from './tempo';
-import { FIGURE_DEFS, renderFigure, type El, type Muscle, type Pose } from './mannequin';
+import { FIGURE_DEFS, FLAT_STYLE, renderFigure, type El, type Muscle, type Pose } from './mannequin';
 import { EXERCISES, FRAME, poseAt } from './poses';
 import { FRAME3, benchPress3, renderExercise3 } from '../figure3d/poses3d';
 import { RealMuscleMap } from './RealMap';
@@ -87,6 +87,8 @@ function useLoopClock(): [number, boolean] {
   return [ms, still];
 }
 const BREATH_MS = 3600;
+/** Look of the drawn figure: 'clay' (grey sculpt on dark) is what the app shows; 'flat' is the flat illustration on light blue. */
+const FIGURE_STYLE: 'clay' | 'flat' = 'clay';
 const HOLD_KEYS = ['torso', 'shoulderR', 'elbowR', 'hipR', 'kneeR', 'ankleR'] as const;
 const isHold = (ex: { start: Pose; end: Pose }) => HOLD_KEYS.every((k) => Math.abs(ex.start[k] - ex.end[k]) < 3) && Math.abs(ex.start.root.y - ex.end.root.y) < 4;
 
@@ -104,11 +106,13 @@ function Figure2({ id, label, primary, secondary }: FigureProps) {
     const b = Math.sin((ms / BREATH_MS) * Math.PI * 2);
     pose = { ...ex.start, torso: ex.start.torso + b * 1.4, neck: (ex.start.neck ?? 0) + b * 2.5, shrug: (ex.start.shrug ?? 0) + b * 0.05 };
   }
-  const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'human', roosterMan: true, floorY: FRAME.floor, attach: ex.attach });
+  const els = renderFigure(pose, { unit: FRAME.unit, primary: primary ?? ex.primary, secondary: secondary ?? ex.secondary, head: 'human', roosterMan: true, floorY: FRAME.floor, attach: ex.attach, style: FIGURE_STYLE });
   return (
     <Svg width="100%" viewBox={`0 0 ${FRAME.w} ${FRAME.h}`} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: FRAME.w / FRAME.h }}>
       <FigureDefs />
-      <Rect x={0} y={FRAME.floor} width={FRAME.w} height={FRAME.h - FRAME.floor} fill="#2C2C31" />
+      {FIGURE_STYLE === 'flat'
+        ? <Rect x={0} y={0} width={FRAME.w} height={FRAME.h} fill={FLAT_STYLE.bg} />
+        : <Rect x={0} y={FRAME.floor} width={FRAME.w} height={FRAME.h - FRAME.floor} fill="#2C2C31" />}
       <Els els={els} />
     </Svg>
   );
