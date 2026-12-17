@@ -5,7 +5,7 @@ import type { MealSlot } from './slotCore';
 import { defaultPrefs, FoodPrefs } from './dietCore';
 import { addDays } from './dateCore';
 
-export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string };
+export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string; /** The menu dish it came from, so rotation knows what you ate. */ dish?: string };
 export type Saved = { id: string; name: string; kcal: number; protein: number | null };
 export type Fast = {
   enabled: boolean;
