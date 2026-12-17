@@ -81,7 +81,7 @@ Egg bhurji with roti|1 plate|380|20|egg||egg,gluten|eggs,onion,tomato,wheat flou
 Masala omelette with 2 rotis|1 plate|470|23|egg||egg,gluten|eggs,onion,wheat flour|b|meal|Protein to start the day
 Egg and veg wrap|1 wrap|380|19|egg||egg,gluten|eggs,wheat wrap,vegetables|b|meal|
 Scrambled eggs on toast|2 eggs and 2 slices|400|22|egg||egg,gluten,dairy|eggs,bread,butter|b|meal|
-Boiled eggs with fruit|3 eggs and 1 fruit|300|20|egg||egg|eggs,banana|b|meal|Protein with quick energy
+Boiled eggs with fruit|3 eggs and 1 fruit|320|19|egg||egg|eggs,banana|b|meal|Protein with quick energy
 Peanut butter banana toast|2 slices|380|13|vegan||peanut,gluten|bread,peanut butter,banana|b|meal|
 Banana milk smoothie|1 large glass|320|14|veg||dairy,gluten|milk,banana,oats|b|meal|
 Soy milk fruit smoothie|1 glass|280|10|vegan||soy|soy milk,banana,berries|b|meal|
@@ -113,7 +113,7 @@ Hummus and veg wrap|1 wrap|430|14|vegan||sesame,gluten|hummus,wheat wrap,vegetab
 Aloo gobi with rotis|1 plate|450|12|vegan||gluten|potato,cauliflower,wheat flour|m|meal|
 Sprouts salad bowl|1 bowl|320|18|vegan|||mixed sprouts,cucumber,lemon|m|meal|Sprouted beans give protein and vitamin C
 Chickpea salad bowl|1 bowl|400|17|vegan|||chickpeas,cucumber,tomato,olive oil|m|meal|Protein and fibre
-Paneer rice bowl|1 bowl|620|30|veg||dairy|paneer,rice,vegetables|m|meal|High in protein
+Paneer rice bowl|1 bowl|560|26|veg||dairy|paneer,rice,vegetables|m|meal|High in protein
 Paneer bhurji with rotis|1 plate|560|27|veg||dairy,gluten|paneer,onion,wheat flour|m|meal|High in protein
 Palak paneer with rotis|1 plate|560|26|veg||dairy,gluten|spinach,paneer,wheat flour|m|meal|Iron from spinach, protein from paneer
 Dal makhani with rice|1 plate|600|20|veg||dairy|black lentils,butter,rice|m|meal|
@@ -137,7 +137,7 @@ Butter chicken with rice|1 plate|720|36|nonveg|chicken|dairy|chicken,butter,crea
 Chicken salad bowl|1 bowl|400|38|nonveg|chicken||chicken,lettuce,cucumber,olive oil|m|meal|Lean protein
 Chicken fried rice|1 plate|580|26|nonveg|chicken|egg,soy|rice,chicken,eggs,soy sauce|m|meal|
 Fish curry with rice|1 plate|520|34|nonveg|fish|fish|fish,rice,tomato,onion|m|meal|Omega-3 fats for the heart
-Grilled fish with rice and veg|1 plate|480|40|nonveg|fish|fish|fish,rice,vegetables|m|meal|Lean protein and omega-3
+Grilled fish with rice and veg|1 plate|460|34|nonveg|fish|fish|fish,rice,vegetables|m|meal|Lean protein and omega-3
 Tuna sandwich|1 sandwich|380|28|nonveg|fish|fish,gluten,egg|tuna,bread,mayonnaise,eggs|m|meal|High in protein
 Goat curry with rice|1 plate|640|36|nonveg|goat||goat meat,rice,onion|m|meal|Iron and protein
 Buffalo momo steamed|10 pieces|420|24|nonveg|buffalo|gluten|buffalo meat,wheat flour,onion|m|meal|
@@ -166,6 +166,8 @@ Dates and almonds|3 dates and 8 almonds|200|5|vegan||treenut|dates,almonds|s|sna
 Masala corn|1 cup|130|4|vegan|||corn,lemon|s|snack|
 Glass of milk|1 glass|120|8|veg||dairy|milk|s|drink|Protein and calcium
 Glass of soy milk|1 glass|100|7|vegan||soy|soy milk|s|drink|Plant protein
+Steamed vegetables|1 cup|60|3|vegan|||mixed vegetables|m|side|Fibre and vitamins
+Green salad with lemon|1 bowl|45|2|vegan|||lettuce,cucumber,tomato,lemon|m|side|Fibre and vitamins
 `;
 
 const rows = (txt: string) => txt.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split('|'));

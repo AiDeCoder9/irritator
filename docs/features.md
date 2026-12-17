@@ -177,3 +177,5 @@ Files: `src/updateCore.ts`, `src/updateScreen.tsx`, `src/backup.ts`, `src/backup
 - **Updates:** the app first checks for an over-the-air JavaScript update (Expo Updates). It then checks this repo's GitHub releases for a newer `build-N` APK, downloads it, and opens Android's installer.
 - **Backup:** "Share backup" sends all saved data as text through the share sheet (your USDA key and in-progress alarm fields are left out). Restore by pasting that text; the app checks it, replaces your data and reloads. Body unit and reminder settings are not included.
 - **Privacy screen:** explains that data stays on the phone, lists what leaves it (USDA food search, GitHub releases, Android address lookup, YouTube search), why each permission is needed, and a health disclaimer.
+
+Menu engine checks (Dec 2026): dish numbers were compared with USDA FoodData Central and published Nepali and Indian plate data. A main dish is never served above 1.5 plates; a bigger meal gets a side (rotis, rice, idli) added instead. A dish shown in one slot is not shown in another slot the same day. One meal never goes over 60 g protein. All numbers stay estimates.

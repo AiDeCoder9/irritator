@@ -39,7 +39,10 @@ export type MenuInput = {
   pool?: MenuDish[];
 };
 
-export type MenuOption = { dish: MenuDish; servings: number; kcal: number; protein: number; reason: string | null; liked: boolean };
+/** Something added to a main dish to fill the meal, such as 2 rotis or a cup of rice. */
+export type Side = { dish: MenuDish; count: number; kcal: number; protein: number };
+/** kcal and protein include the sides. */
+export type MenuOption = { dish: MenuDish; servings: number; sides: Side[]; kcal: number; protein: number; reason: string | null; liked: boolean };
 export type MenuSlot = {
   slot: MealSlot;
   part: MealPart;
@@ -75,8 +78,11 @@ export function partOf(slot: MealSlot): MealPart {
 }
 const SHARE: Record<MealPart, number> = { breakfast: 0.25, main: 0.35, snack: 0.12 };
 const STEP: Record<MealPart, number> = { breakfast: 0.25, main: 0.25, snack: 0.5 };
-const RANGE: Record<MealPart, [number, number]> = { breakfast: [0.5, 2], main: [0.5, 2], snack: [1, 3] };
-const PROTEIN_WEIGHT: Record<Goal, number> = { build: 0.5, lose: 0.4, maintain: 0.3 };
+/** A plate is never doubled: a bigger meal gets a side instead. */
+const RANGE: Record<MealPart, [number, number]> = { breakfast: [0.75, 1.5], main: [0.75, 1.5], snack: [1, 3] };
+/** No single meal goes over this much protein. */
+export const MAX_MEAL_PROTEIN = 60;
+const PROTEIN_WEIGHT: Record<Goal, number> = { build: 1.2, lose: 1.2, maintain: 0.8 };
 
 /** The first slot that starts at or after the workout, when there is one. */
 function afterWorkoutId(slots: MealSlot[], workoutMin: number | null | undefined): string | null {
@@ -97,7 +103,34 @@ function recencyPenalty(days: number | undefined): number {
 /** The main thing a dish is built on, so four options are not all chicken. */
 const mainOf = (d: MenuDish) => d.meat[0] ?? d.ingredients[0] ?? d.name;
 
-type Cand = { dish: MenuDish; servings: number; kcal: number; protein: number; score: number };
+type Cand = { dish: MenuDish; servings: number; sides: Side[]; kcal: number; protein: number; score: number };
+
+const hasAny = (d: MenuDish, words: string[]) => d.ingredients.some((i) => words.some((w) => i.includes(w)));
+/** A side that would double up on what the main already has (rice with rice) is skipped. */
+function sideFits(side: MenuDish, main: MenuDish): boolean {
+  if (hasAny(side, ['rice']) && hasAny(main, ['rice', 'noodles', 'penne', 'quinoa', 'beaten rice'])) return false;
+  if (hasAny(side, ['wheat flour']) && hasAny(main, ['wheat', 'bread', 'noodles', 'flour'])) return false;
+  if (hasAny(side, ['lentils']) && hasAny(main, ['lentils', 'chickpeas', 'beans', 'dal'])) return false;
+  if ((side.id === 'd-dosa' || side.id === 'd-idli') && hasAny(main, ['rice', 'lentils', 'wheat', 'bread'])) return false;
+  return true;
+}
+const SIDE_MAX: Record<string, number> = { 'd-roti-or-chapati': 3, 'd-cooked-rice': 2, 'd-dosa': 2, 'd-idli': 2 };
+
+/** When the main dish is smaller than the slot, add the side that closes the gap best. */
+function withSide(input: MenuInput, main: MenuDish, kcal: number, protein: number, budgetKcal: number, part: MealPart, r: () => number): { sides: Side[]; kcal: number; protein: number } {
+  const gap = budgetKcal - kcal;
+  if (part === 'snack' || gap < budgetKcal * 0.2) return { sides: [], kcal, protein };
+  const pool = (input.pool ?? MENU_DISHES).filter((d) => d.kind === 'side' && d.parts.includes(part) && dishAllowed(d, input.prefs) && sideFits(d, main));
+  let best: { side: Side; miss: number } | null = null;
+  for (const d of pool) {
+    for (let n = 1; n <= (SIDE_MAX[d.id] ?? 1); n++) {
+      const miss = Math.abs(gap - d.kcal * n) + r() * 25;
+      if (!best || miss < best.miss) best = { side: { dish: d, count: n, kcal: d.kcal * n, protein: Math.round(d.protein * n * 10) / 10 }, miss };
+    }
+  }
+  if (!best || best.miss >= gap) return { sides: [], kcal, protein };
+  return { sides: [best.side], kcal: kcal + best.side.kcal, protein: Math.round((protein + best.side.protein) * 10) / 10 };
+}
 
 function candidates(input: MenuInput, part: MealPart, budgetKcal: number, budgetProtein: number | null, afterWorkout: boolean, r: () => number, taken: Set<string>): Cand[] {
   const pool = input.pool ?? MENU_DISHES;
@@ -111,18 +144,23 @@ function candidates(input: MenuInput, part: MealPart, budgetKcal: number, budget
     if (!dishAllowed(dish, input.prefs)) continue;
     if (taken.has(dish.id) || input.exclude?.includes(dish.id)) continue;
     const servings = Math.min(hi, Math.max(lo, Math.round(budgetKcal / dish.kcal / step) * step));
-    const kcal = Math.round(dish.kcal * servings);
+    const mainKcal = Math.round(dish.kcal * servings);
+    const mainProt = Math.round(dish.protein * servings * 10) / 10;
+    const { sides, kcal, protein } = withSide(input, dish, mainKcal, mainProt, budgetKcal, part, r);
     const miss = Math.abs(kcal - budgetKcal) / Math.max(budgetKcal, 1);
-    if (miss > 0.4) continue; // too far from what this slot needs, even after scaling
-    const protein = Math.round(dish.protein * servings * 10) / 10;
+    if (miss > 0.3) continue; // too far from what this slot needs, even with a side
+    if (protein > MAX_MEAL_PROTEIN) continue;
     let score = 1 - miss;
-    if (budgetProtein && budgetProtein > 0) score += w * Math.min(1, protein / budgetProtein);
+    if (budgetProtein && budgetProtein > 0) {
+      score += w * Math.min(1, protein / budgetProtein);
+      if (protein > budgetProtein * 1.5) score -= 0.2; // far more protein than the slot needs
+    }
     if (input.goal === 'lose' && kcal > budgetKcal) score -= 0.15; // never nudge over the budget when losing
     if (input.prefs.marks[dish.id] === 'like') score += 0.25;
     if (input.usual?.includes(dish.id)) score += 0.1;
     score -= recencyPenalty(input.recent?.[dish.id]);
     score += (r() - 0.5) * 0.16; // a little variety, steady for a given seed
-    out.push({ dish, servings, kcal, protein, score });
+    out.push({ dish, servings, sides, kcal, protein, score });
   }
   return out.sort((a, b) => b.score - a.score);
 }
@@ -187,11 +225,13 @@ export function buildDay(input: MenuInput): DayMenu {
       continue;
     }
     const r = rng(input.seed * 7919 + hashOf(slot.id));
-    const cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, r, takenToday);
+    // A dish shown in one slot is not shown again in another slot the same day, unless that leaves too few.
+    let cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, r, takenToday);
+    if (cands.length < OPTIONS_PER_SLOT) cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, r, new Set());
     const picks = pickOptions(cands, OPTIONS_PER_SLOT, used);
-    const options: MenuOption[] = picks.map((p) => ({ dish: p.dish, servings: p.servings, kcal: p.kcal, protein: p.protein, reason: p.dish.good, liked: input.prefs.marks[p.dish.id] === 'like' }));
+    const options: MenuOption[] = picks.map((p) => ({ dish: p.dish, servings: p.servings, sides: p.sides, kcal: p.kcal, protein: p.protein, reason: p.dish.good, liked: input.prefs.marks[p.dish.id] === 'like' }));
+    for (const o of options) takenToday.add(o.dish.id);
     if (options[0]) {
-      takenToday.add(options[0].dish.id);
       remKcal -= options[0].kcal;
       if (remProt != null) remProt -= options[0].protein;
       pickedKcal += options[0].kcal;

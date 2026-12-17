@@ -70,4 +70,40 @@ for (const diet of DIETS) {
 const vegan = setDiet(defaultPrefs(), 'vegan');
 assert.ok(MENU_DISHES.filter((d) => dishAllowed(d, vegan)).every((d) => d.diet === 'vegan'));
 
+
+// Anchors checked against USDA FoodData Central and published Nepali and Indian plate data (Dec 2026).
+// Ranges are wide on purpose: a dish is a typical plate, not a lab value.
+{
+  const anchors: [string, number, number, number, number][] = [
+    // name, kcal min, kcal max, protein min, protein max
+    ['Dal bhat', 460, 700, 12, 25],
+    ['Cooked rice', 180, 230, 3.5, 5],
+    ['Roti or chapati', 85, 125, 2.5, 4.5],
+    ['Boiled egg', 70, 80, 5.5, 6.5],
+    ['Steamed chicken momo', 350, 460, 15, 30],
+    ['Two boiled eggs', 140, 160, 11, 13],
+    ['Paneer cubes', 120, 170, 8, 11],
+    ['Boiled eggs with fruit', 280, 360, 17, 21],
+    ['Tofu stir fry with rice', 420, 600, 18, 30],
+    ['Paneer rice bowl', 480, 650, 22, 32],
+    ['Grilled fish with rice and veg', 400, 520, 28, 38],
+    ['Chicken curry with rice', 520, 700, 30, 45],
+    ['Lentil soup with 3 rotis', 450, 600, 18, 30],
+    ['Chickpea curry with rice', 450, 620, 15, 22],
+  ];
+  for (const [name, kmin, kmax, pmin, pmax] of anchors) {
+    const d = MENU_DISHES.find((x) => x.name === name);
+    assert.ok(d, `missing ${name}`);
+    assert.ok(d!.kcal >= kmin && d!.kcal <= kmax, `${name} kcal ${d!.kcal} outside ${kmin}-${kmax}`);
+    assert.ok(d!.protein >= pmin && d!.protein <= pmax, `${name} protein ${d!.protein} outside ${pmin}-${pmax}`);
+  }
+}
+
+{
+  for (const d of MENU_DISHES) {
+    // pure lean protein is about 0.19 g per kcal (chicken breast 31 g / 165 kcal); nothing real goes above 0.22
+    assert.ok(d.protein / d.kcal <= 0.22, `${d.name}: ${d.protein} g in ${d.kcal} kcal is too protein dense`);
+  }
+}
+
 console.log(`menuDishes ok: ${MENU_DISHES.length} dishes`);

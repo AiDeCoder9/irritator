@@ -120,3 +120,18 @@ const vb = vweek.flatMap((d) => d.slots.map((s) => s.options[0].dish.id));
 assert.ok(new Set(vb).size >= vb.length - 2, 'a vegan week repeats too much');
 
 console.log('menuCore ok');
+
+// Real-plate checks: no doubled plates, no repeats across slots, no huge protein hits
+{
+  const slots = defaultSlots();
+  for (const diet of DIETS) for (const kcal of [1500, 2000, 2800]) for (let seed = 1; seed <= 5; seed++) {
+    const day = buildDay({ kcal, protein: Math.round(kcal / 20), goal: 'build', slots, prefs: setDiet(defaultPrefs(), diet), seed });
+    const seen = new Set<string>();
+    for (const s of day.slots) for (const o of s.options) {
+      if (s.part !== 'snack') assert.ok(o.servings <= 1.5, `${o.dish.name} x${o.servings} is more than a plate and a half`);
+      assert.ok(o.protein <= 60, `${o.dish.name} has ${o.protein} g protein in one meal`);
+      assert.ok(!seen.has(o.dish.id) || day.slots.some((x) => x.short), `${o.dish.name} shown in two slots on one day`);
+      seen.add(o.dish.id);
+    }
+  }
+}
