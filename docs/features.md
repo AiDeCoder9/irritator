@@ -168,6 +168,8 @@ What you eat is saved with the food data as `prefs` (diet, meats, allergies, typ
 
 The menu draws from `src/menuDishes.ts`: 133 dishes (the 35 in the Add list plus about 100 from South Asian and global kitchens), each with diet, meat, allergens, ingredients, which meal it fits (breakfast, main, snack), a kind (meal, side, snack, drink) and a short "good for you" reason. All numbers are estimates. A test checks the tags against the ingredients (so a dish with peanuts always carries the peanut allergen) and that every diet, with any single allergy, still has enough dishes to build 4 options for each part of the day. The Add list in `localFoods.ts` is unchanged.
 
+The menu engine is `src/menuCore.ts` (pure, tested, no screen yet). `buildDay` returns 4 options for each meal slot, each with servings sized to the slot's share of the day's calories and protein (breakfast 25%, mains 35%, snacks 12%, re-balanced for what is already logged; the slot after a workout gets more and a tag). Options are scored on fit, protein (more weight for building and for after a workout), likes, recent meals (pushed down for 14 days) and variety, with a seeded nudge so Shuffle gives different dishes. Diet, meats, allergies, dislikes and hidden dishes are hard rules. Health answers that hide food numbers hide the whole menu. `buildWeek` plans 7 days so the best pick does not repeat.
+
 ## 16. Updates, backup and privacy
 
 Files: `src/updateCore.ts`, `src/updateScreen.tsx`, `src/backup.ts`, `src/backupCore.ts`, `src/backupScreen.tsx`, `src/privacyScreen.tsx`
