@@ -162,6 +162,10 @@ After a workout, make a share card from 6 stats templates and 21 art templates i
 
 **Lift records card.** On Progress > Lift records, "Share my records" opens the same photo, swipe and adjust flow with 4 record styles: Top lifts (five heaviest by estimated one-rep max), One lift (a PR badge), Big three (squat, bench and deadlift with a total; only when at least two are found) and Record count. The ↗ button on a lift row opens that lift's card first. Squat, bench and deadlift are matched by name, ignoring a bracketed suffix such as "(Barbell)"; Romanian, front and split variants do not count. The Adjust sheet shows only Date and One-rep estimate for these cards. Exports as `irritator-records-YYYY-MM-DD.png`. Pure logic and tests: `recordsCardCore.ts`, `tests/recordsCard.test.ts`.
 
+## 15b. Food preferences (data only, no screens yet)
+
+What you eat is saved with the food data as `prefs` (diet, meats, allergies, typed dislikes, liked and hidden dishes). Old saves load unchanged with the default (Non-veg, nothing avoided). Rules live in `src/dietCore.ts`: diet, meats, allergies, typed dislikes and hidden dishes are hard rules; a like never overrides them. "Not for me" on a healthy dish keeps it once with an explanation, a second "no" hides it for good. Allergy dishes are never shown, with no question asked. Screens and the menu come in later steps.
+
 ## 16. Updates, backup and privacy
 
 Files: `src/updateCore.ts`, `src/updateScreen.tsx`, `src/backup.ts`, `src/backupCore.ts`, `src/backupScreen.tsx`, `src/privacyScreen.tsx`

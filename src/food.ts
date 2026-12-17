@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import notifee, { AlarmType, AndroidImportance, AndroidVisibility, TriggerType } from 'react-native-notify-kit';
 
 import { fastEvents, Food, foodDefaults, Hit, mealReminderEvents, parseUsda } from './foodCore';
+import { normalizePrefs } from './dietCore';
 import { safetyOf } from './goalCore';
 import { timeText } from './phase';
 import { FOOD_KEEP_DAYS, keepRecent } from './retain';
@@ -16,7 +17,7 @@ export function loadFood(): Food {
     const raw = Storage.getItemSync(KEY);
     if (!raw) return foodDefaults;
     const saved = JSON.parse(raw);
-    return { ...foodDefaults, ...saved, fast: { ...foodDefaults.fast, ...saved.fast }, targets: { ...foodDefaults.targets, ...saved.targets }, remind: { ...foodDefaults.remind, ...saved.remind } };
+    return { ...foodDefaults, ...saved, fast: { ...foodDefaults.fast, ...saved.fast }, targets: { ...foodDefaults.targets, ...saved.targets }, remind: { ...foodDefaults.remind, ...saved.remind }, prefs: normalizePrefs(saved.prefs) };
   } catch {
     return foodDefaults;
   }
