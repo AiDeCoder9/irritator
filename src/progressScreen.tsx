@@ -366,6 +366,7 @@ export function ProgressScreen({
 
         {tab === 'strength' ? (
           <>
+            {onRecords ? <Card pad={8}><Row first title="Lift records" sub="Your best lifts by muscle. Share them as a picture." right={<Chevron />} onPress={onRecords} /></Card> : null}
             {latest.length ? (
               <Card pad={0} style={{ overflow: 'hidden' }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', padding: 16, paddingBottom: 6 }}>
@@ -396,7 +397,6 @@ export function ProgressScreen({
               </Card>
             ))}
             <Stat wide value={String(logged)} label="Workouts logged" sub="Finished and saved" visual={<Ring pct={Math.min(100, (logged / 50) * 100)} size={64} stroke={9} />} />
-            {onRecords ? <Card pad={8}><Row first title="Lift records" sub="Your best lifts by muscle" right={<Chevron />} onPress={onRecords} /></Card> : null}
           </>
         ) : null}
 
