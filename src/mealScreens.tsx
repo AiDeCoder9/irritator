@@ -61,6 +61,7 @@ export function FoodHome({
   onTargets,
   onPlan,
   onSlots,
+  onMenu,
 }: {
   api: FoodApi;
   now: number;
@@ -73,6 +74,7 @@ export function FoodHome({
   onTargets: () => void;
   onPlan: () => void;
   onSlots: () => void;
+  onMenu: () => void;
 }) {
   const { f, change, saveMeal, removeMeal, restore, undo } = api;
   const [menu, setMenu] = useState(false);
@@ -216,13 +218,18 @@ export function FoodHome({
             </Pressable>
           </View>
         ) : null}
+        {safetyOf(f.targets.health).hideFood || safetyOf(f.targets.health).noSuggest ? null : (
+          <Pressable accessibilityRole="button" onPress={onMenu} style={({ pressed }) => ({ minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            <T size={15} weight="bold" tint={color.yellow}>Menu ideas for today ›</T>
+          </Pressable>
+        )}
         <T size={13} tint={color.text2}>Calories are estimates. Tap any meal to change its numbers.</T>
       </ScrollView>
 
       {menu ? (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.62)' }} />
-          <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
+          <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
         </View>
       ) : null}
     </View>
@@ -241,7 +248,7 @@ function MenuRow({ title, sub, onPress, right, first }: { title: string; sub: st
   );
 }
 
-function FoodMenu({ api, onClose, onSlots, onFasting, onPlan, onTargets }: { api: FoodApi; onClose: () => void; onSlots: () => void; onFasting: () => void; onPlan: () => void; onTargets: () => void }) {
+function FoodMenu({ api, onClose, onMenu, onSlots, onFasting, onPlan, onTargets }: { api: FoodApi; onClose: () => void; onMenu: () => void; onSlots: () => void; onFasting: () => void; onPlan: () => void; onTargets: () => void }) {
   const { f, change } = api;
   const [keyOpen, setKeyOpen] = useState(false);
   const slots = slotsOf(f);
@@ -254,7 +261,8 @@ function FoodMenu({ api, onClose, onSlots, onFasting, onPlan, onTargets }: { api
         </Pressable>
       </View>
       <View style={{ backgroundColor: color.surface2, borderRadius: 20, overflow: 'hidden' }}>
-        <MenuRow first title="Meal slots" sub={`${slots.length} slots, your times`} onPress={onSlots} />
+        <MenuRow first title="Meal menu" sub="Ideas for each meal, 7 days" onPress={onMenu} />
+        <MenuRow title="Meal slots" sub={`${slots.length} slots, your times`} onPress={onSlots} />
         <MenuRow
           title="Meal reminders"
           sub={f.remind.enabled ? 'On, at your slot times' : 'Off'}

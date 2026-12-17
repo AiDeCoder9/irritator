@@ -2,9 +2,10 @@
 
 import type { HealthFlag } from './goalCore';
 import type { MealSlot } from './slotCore';
+import { defaultPrefs, FoodPrefs } from './dietCore';
 import { addDays } from './dateCore';
 
-export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string };
+export type Meal = { id: string; t: number; name: string; kcal: number; protein: number | null; /** The meal slot it was added to. Missing means: the slot its time falls in. */ slot?: string; /** The menu dish it came from, so rotation knows what you ate. */ dish?: string };
 export type Saved = { id: string; name: string; kcal: number; protein: number | null };
 export type Fast = {
   enabled: boolean;
@@ -39,7 +40,7 @@ export type Targets = {
 };
 /** Meal reminders at times you choose, in minutes after midnight. */
 export type Remind = { enabled: boolean; times: number[] };
-export type Food = { meals: Meal[]; saved: Saved[]; fast: Fast; fdcKey: string; targets: Targets; remind: Remind; /** Your meal slots. null until you set them up. */ slots: MealSlot[] | null };
+export type Food = { meals: Meal[]; saved: Saved[]; fast: Fast; fdcKey: string; targets: Targets; remind: Remind; /** Your meal slots. null until you set them up. */ slots: MealSlot[] | null; /** What you eat: diet, allergies, dislikes and liked or hidden dishes. */ prefs: FoodPrefs };
 
 export const EAT_HOURS = [8, 10, 12];
 export const MAX_MEAL_TIMES = 5;
@@ -53,6 +54,7 @@ export const foodDefaults: Food = {
   fast: { enabled: false, openHour: 12, openMinute: 0, eatHours: 8, notify: true },
   remind: { enabled: false, times: DEFAULT_MEAL_TIMES },
   slots: null,
+  prefs: defaultPrefs(),
 };
 
 const MIN = 60_000;
