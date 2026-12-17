@@ -1,6 +1,9 @@
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { prWall } from './prCore';
+import { recordsData } from './recordsCardCore';
+import { ShareScreen } from './shareCard';
 import { color } from './theme';
 import { Card, LinkButton, T, topInset, Titled } from './ui';
 import { prText, type PR } from './workoutCore';
@@ -11,6 +14,9 @@ const short = (d: string) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/); re
 /** Every lift record in one place. Tap a lift to see its history. */
 export function PRWallScreen({ prs, now, onBack, onExercise }: { prs: Record<string, PR>; now: number; onBack: () => void; onExercise: (name: string) => void }) {
   const wall = prWall(prs, now);
+  // null: closed. A name: that lift's card first. '': the whole wall.
+  const [sharing, setSharing] = useState<string | null>(null);
+  const records = useMemo(() => (sharing == null ? null : recordsData(prs, now, sharing || null)), [sharing, prs, now]);
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
@@ -18,6 +24,7 @@ export function PRWallScreen({ prs, now, onBack, onExercise }: { prs: Record<str
           <LinkButton label="‹ Progress" onPress={onBack} />
           <Titled size={34} art="chart">Lift records</Titled>
         </View>
+        {wall.total ? <LinkButton label="Share my records" tint={color.yellow} onPress={() => setSharing('')} /> : null}
         {wall.total ? (
           <Card pad={18} style={{ gap: 2 }}>
             <T size={32} weight="bold" tint={color.yellow}>{String(wall.total)}</T>
@@ -41,12 +48,16 @@ export function PRWallScreen({ prs, now, onBack, onExercise }: { prs: Record<str
                   </View>
                   {it.fresh ? <View style={{ backgroundColor: color.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}><T size={11} weight="bold" tint={color.ink}>NEW</T></View> : null}
                   <T size={16} weight="bold" tint={color.yellow}>{prText(it)}</T>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Share ${it.name} record`} hitSlop={4} onPress={() => setSharing(it.name)} style={({ pressed }) => ({ width: 40, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                    <T size={20} weight="bold" tint={color.text2}>↗</T>
+                  </Pressable>
                 </Pressable>
               ))}
             </Card>
           </View>
         ))}
       </ScrollView>
+      {records ? <ShareScreen records={records} onClose={() => setSharing(null)} /> : null}
     </View>
   );
 }

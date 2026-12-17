@@ -1,11 +1,13 @@
 // Share your workout: pick a photo, swipe through styles like filters, adjust, and send a picture.
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Image, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 
+import { RecordsArt } from './recordsArt';
+import { recordsFileName, recordTemplatesFor, type RecordsData } from './recordsCardCore';
 import { Art } from './shareArt';
 import {
   cardData, fileName, FRAME_W, palette, placeDy, SHAPES, SHOW_ALL, SIZE_SCALE, templatesFor,
@@ -37,6 +39,7 @@ const KIND: Record<string, string> = {
   T1: 'lines', T2: 'fig', T3: 'row', T4: 'grid', T5: 'medal', T6: 'lines',
   A1: 'num', A2: 'fig', A3: 'plates', A4: 'rings', A5: 'dots', A6: 'rings', A7: 'fig', A8: 'num', A9: 'lines', A10: 'pulse', A11: 'bars',
   A12: 'grid', A13: 'medal', A14: 'num', A15: 'peaks', A16: 'lines', A17: 'type', A18: 'dots', A19: 'rings', A20: 'dots', A21: 'bolt',
+  R1: 'lines', R2: 'medal', R3: 'plates', R4: 'num',
 };
 function Glyph({ id, size = 28 }: { id: string; size?: number }) {
   const k = KIND[id] ?? 'lines';
@@ -62,21 +65,19 @@ function Glyph({ id, size = 28 }: { id: string; size?: number }) {
 }
 
 /** One card: the photo or nothing behind, the style on top. Also what gets exported. */
-function Card({ t, s, photo, show, ink, dark, shape, size, dy, width, cardRef }: {
-  t: TemplateDef; s: Session; photo: string | null; show: Show; ink: Ink; dark: number; shape: Shape; size: Size; dy: number; width: number;
-  cardRef?: React.RefObject<ComponentRef<typeof View> | null>;
+function Card({ t, photo, dark, shape, size, dy, width, cardRef, children }: {
+  t: TemplateDef; photo: string | null; dark: number; shape: Shape; size: Size; dy: number; width: number;
+  cardRef?: React.RefObject<ComponentRef<typeof View> | null>; children: ReactNode;
 }) {
-  const d = useMemo(() => cardData(s), [s]);
   const h = (width * SHAPES[shape].h) / FRAME_W;
   const k = (width / FRAME_W) * (SHAPES[shape].h / GRID_H);
-  const c = palette(ink);
   return (
     <View ref={cardRef} collapsable={false} style={{ width, height: h, overflow: 'hidden', backgroundColor: !photo && t.solid ? t.solid : undefined }}>
       {photo ? <Image source={{ uri: photo }} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height: h }} /> : null}
       {photo && dark > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height: h, backgroundColor: `rgba(0,0,0,${dark})` }} /> : null}
       <View pointerEvents="none" style={{ position: 'absolute', width: FRAME_W, height: GRID_H, left: (width - FRAME_W) / 2, top: (h - GRID_H) / 2, transform: [{ scale: k }] }}>
         <View style={{ position: 'absolute', left: 0, top: 0, width: FRAME_W, height: GRID_H, transformOrigin: `50% ${t.cy}px`, transform: [{ translateY: dy }, { scale: SIZE_SCALE[size] }] }}>
-          <Art id={t.id} d={d} show={show} c={c} />
+          {children}
         </View>
       </View>
     </View>
@@ -85,12 +86,15 @@ function Card({ t, s, photo, show, ink, dark, shape, size, dy, width, cardRef }:
 
 const DARKS: [number, string][] = [[0, 'None'], [0.2, 'Light'], [0.35, 'Medium'], [0.55, 'Strong']];
 
-/** The share screen: pick a photo, then swipe styles. */
-export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void }) {
+/** The share screen: pick a photo, then swipe styles. Give it a finished workout, or the lift records (which must hold at least one). */
+export function ShareScreen({ s, records, onClose }: { s?: Session; records?: RecordsData; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const d = useMemo(() => cardData(s), [s]);
-  const list = useMemo(() => [...templatesFor(d, 'stats'), ...templatesFor(d, 'art')], [d]);
-  const firstArt = list.findIndex((t) => t.group === 'art');
+  const d = useMemo(() => (s ? cardData(s) : null), [s]);
+  const list = useMemo<TemplateDef[]>(
+    () => (records ? recordTemplatesFor(records).map((r) => ({ ...r, group: 'art' as const })) : d ? [...templatesFor(d, 'stats'), ...templatesFor(d, 'art')] : []),
+    [d, records],
+  );
+  const firstArt = records ? -1 : list.findIndex((t) => t.group === 'art');
   const [step, setStep] = useState<'pick' | 'swipe'>('pick');
   const [idx, setIdx] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -166,9 +170,9 @@ export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void })
     setMsg('');
     try {
       const [w, h] = SHAPES[shape].px;
-      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile', width: w, height: h, sizeUnit: 'px', fileName: fileName(s).replace('.png', '') });
+      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile', width: w, height: h, sizeUnit: 'px', fileName: (s ? fileName(s) : recordsFileName(Date.now())).replace('.png', '') });
       if (!(await Sharing.isAvailableAsync())) return setMsg('Sharing is not available on this phone.');
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your workout' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: records ? 'Share your lift records' : 'Share your workout' });
     } catch {
       setMsg('Could not make the picture. Try again.');
     } finally {
@@ -215,10 +219,11 @@ export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void })
   const cardW = Math.min(width - 70, (avail * FRAME_W) / SHAPES[shape].h);
   const cardH = (cardW * SHAPES[shape].h) / FRAME_W;
   const toggle = (k: keyof Show) => setShow((x) => ({ ...x, [k]: !x[k] }));
-  const rows: { k: keyof Show; label: string }[] = [
+  const workoutRows: { k: keyof Show; label: string }[] = [
     { k: 'name', label: 'Name' }, { k: 'date', label: 'Date' }, { k: 'sets', label: 'Sets' }, { k: 'kg', label: 'kg lifted' }, { k: 'minutes', label: 'Minutes' },
-    ...(d.pr ? [{ k: 'pr' as const, label: 'Record' }] : []),
+    ...(d?.pr ? [{ k: 'pr' as const, label: 'Record' }] : []),
   ];
+  const rows = records ? [{ k: 'date' as const, label: 'Date' }, { k: 'kg' as const, label: 'One-rep estimate' }] : workoutRows;
   const sizes = [40, 52, 72, 52, 40];
   const ops = [0.45, 0.75, 1, 0.75, 0.45];
   const tab = (label: string, on: boolean, to: number) => (
@@ -231,7 +236,7 @@ export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void })
       <T size={26} weight="bold">{glyph}</T>
     </Pressable>
   );
-  const sub = `${idx + 1} of ${list.length} · ${t.group === 'stats' ? 'Stats' : 'Artwork'}`;
+  const sub = `${idx + 1} of ${list.length} · ${records ? 'Lift records' : t.group === 'stats' ? 'Stats' : 'Artwork'}`;
   return (
     <View style={root}>
       <View style={{ paddingTop: topInset - 12, paddingHorizontal: 8, height: topInset + 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -246,7 +251,9 @@ export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void })
       </View>
       <View style={{ flex: 1, alignItems: 'center', paddingTop: 8 }}>
         <View {...pan.panHandlers} style={{ width: cardW, height: cardH, borderRadius: 20, overflow: 'hidden', backgroundColor: CHECK }}>
-          <Card t={t} s={s} photo={photo} show={show} ink={ink} dark={dark} shape={shape} size={size} dy={dy} width={cardW} cardRef={cardRef} />
+          <Card t={t} photo={photo} dark={dark} shape={shape} size={size} dy={dy} width={cardW} cardRef={cardRef}>
+            {records ? <RecordsArt id={t.id} r={records} show={show} c={palette(ink)} /> : d ? <Art id={t.id} d={d} show={show} c={palette(ink)} /> : null}
+          </Card>
         </View>
         {arrow('left', 'Previous style', '‹', idx - 1)}
         {arrow('right', 'Next style', '›', idx + 1)}
@@ -254,7 +261,7 @@ export function ShareScreen({ s, onClose }: { s: Session; onClose: () => void })
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: BELOW, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {firstArt > 0 ? tab('STATS', t.group === 'stats', 0) : null}
-          {tab('ARTWORK', t.group === 'art', Math.max(0, firstArt))}
+          {records ? null : tab('ARTWORK', t.group === 'art', Math.max(0, firstArt))}
         </View>
         <View style={{ height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
           {[-2, -1, 0, 1, 2].map((o, k) => {
