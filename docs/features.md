@@ -166,6 +166,8 @@ After a workout, make a share card from 6 stats templates and 21 art templates i
 
 What you eat is saved with the food data as `prefs` (diet, meats, allergies, typed dislikes, liked and hidden dishes). Old saves load unchanged with the default (Non-veg, nothing avoided). Rules live in `src/dietCore.ts`: diet, meats, allergies, typed dislikes and hidden dishes are hard rules; a like never overrides them. "Not for me" on a healthy dish keeps it once with an explanation, a second "no" hides it for good. Allergy dishes are never shown, with no question asked. Screens and the menu come in later steps.
 
+The menu draws from `src/menuDishes.ts`: 133 dishes (the 35 in the Add list plus about 100 from South Asian and global kitchens), each with diet, meat, allergens, ingredients, which meal it fits (breakfast, main, snack), a kind (meal, side, snack, drink) and a short "good for you" reason. All numbers are estimates. A test checks the tags against the ingredients (so a dish with peanuts always carries the peanut allergen) and that every diet, with any single allergy, still has enough dishes to build 4 options for each part of the day. The Add list in `localFoods.ts` is unchanged.
+
 ## 16. Updates, backup and privacy
 
 Files: `src/updateCore.ts`, `src/updateScreen.tsx`, `src/backup.ts`, `src/backupCore.ts`, `src/backupScreen.tsx`, `src/privacyScreen.tsx`
