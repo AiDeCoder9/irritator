@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildDay } from '../src/menuCore';
-import { dishName, eatenBySlot, mealFromOption, recentDishes, usualDishes, workoutMinOf } from '../src/menuGlue';
+import { dishName, eatenBySlot, mealFromOption, recentDishes, rescale, usualDishes, workoutMinOf } from '../src/menuGlue';
 import { defaultPrefs } from '../src/dietCore';
 import { defaultSlots } from '../src/slotCore';
 
@@ -43,3 +43,13 @@ assert.ok(meal.name.startsWith(pick.dish.name));
 assert.equal(dishName(pick.dish.id), pick.dish.name);
 
 console.log('menuGlue ok');
+
+{
+  const o = pick;
+  const two = rescale(o, o.servings + 0.5);
+  assert.equal(two.servings, o.servings + 0.5);
+  assert.ok(two.kcal > o.kcal && two.protein > o.protein);
+  assert.equal(rescale(o, o.servings).kcal, o.kcal);
+  assert.equal(rescale(o, 0).servings, 0.25);
+  assert.equal(rescale(o, 9).servings, 3);
+}

@@ -61,3 +61,11 @@ export function mealFromOption(o: MenuOption, slotId: string, t: number): { id: 
 }
 
 export const dishName = (id: string) => dishById(id)?.name ?? id;
+
+/** The same pick with a different number of servings of the main dish. Sides stay as they are. */
+export function rescale(o: MenuOption, servings: number): MenuOption {
+  const sv = Math.min(3, Math.max(0.25, Math.round(servings * 4) / 4));
+  const sideKcal = o.sides.reduce((a, s) => a + s.kcal, 0);
+  const sideProt = o.sides.reduce((a, s) => a + s.protein, 0);
+  return { ...o, servings: sv, kcal: Math.round(o.dish.kcal * sv + sideKcal), protein: Math.round((o.dish.protein * sv + sideProt) * 10) / 10 };
+}
