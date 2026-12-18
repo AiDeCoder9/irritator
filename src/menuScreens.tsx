@@ -5,16 +5,17 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { ALLERGENS, ALLERGEN_LABEL, DIETS, DIET_LABEL, DIET_SUB, MAX_DISLIKES, MEATS, addDislike, clearAllergens, clearMark, hideDish, markCounts, notForMe, removeDislike, setDiet, toggleAllergen, toggleLike, toggleMeat, type FoodPrefs } from './dietCore';
-import { dayTypeOf, targetFor, totalsOf } from './food';
+import { Ring } from './art';
+import { dayTypeOf, fastState, hm, targetFor, totalsOf, type Meal } from './food';
 import type { FoodApi } from './foodScreens';
 import { safetyOf } from './goalCore';
 import { buildWeek, shuffleSlot, type MenuOption, type MenuSlot } from './menuCore';
+import type { Training } from './menuGlue';
 import { dishName, eatenBySlot, mealFromOption, portionText, recentDishes, rescale, usualDishes } from './menuGlue';
-import { slotsOf } from './mealScreens';
-import { bySlot } from './slotCore';
+import { bySlot, defaultSlots, slotAt, usualFor, type MealSlot } from './slotCore';
 import { timeText } from './phase';
 import { color, font } from './theme';
-import { T, Toggle, topInset } from './ui';
+import { Card, T, Toggle, topInset } from './ui';
 import { FillBar } from './viz';
 
 const DAY = 86_400_000;
@@ -198,7 +199,7 @@ export function PrefsScreen({ api, first, onBack, onDone }: { api: FoodApi; firs
 
 /* ---------- icons and small pieces that match the design ---------- */
 
-type IconName = 'back' | 'sliders' | 'sunrise' | 'sun' | 'moon' | 'bowl' | 'plus' | 'check' | 'thumb' | 'shuffle' | 'meat' | 'egg' | 'leaf' | 'sprout' | 'target' | 'x' | 'info';
+type IconName = 'back' | 'sliders' | 'sunrise' | 'sun' | 'moon' | 'bowl' | 'plus' | 'check' | 'thumb' | 'shuffle' | 'meat' | 'egg' | 'leaf' | 'sprout' | 'target' | 'x' | 'info' | 'search';
 function Ic({ name, size = 20, stroke = color.text, fill = 'none', flip }: { name: IconName; size?: number; stroke?: string; fill?: string; flip?: boolean }) {
   const d = (path: string) => <Path d={path} />;
   const body =
@@ -216,6 +217,7 @@ function Ic({ name, size = 20, stroke = color.text, fill = 'none', flip }: { nam
     : name === 'sprout' ? d('M12 20v-8M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z')
     : name === 'meat' ? (<><Path d="M15 4a5.5 5.5 0 013.9 9.4L14 18.3 9.7 14l4.9-4.9A5.5 5.5 0 0115 4z" /><Path d="M10 13.5L5 18.5M5 18.5l-1.5-.5M5 18.5l.5 1.5" /></>)
     : name === 'target' ? (<><Circle cx="12" cy="12" r="9" /><Circle cx="12" cy="12" r="5" /><Circle cx="12" cy="12" r="1" /></>)
+    : name === 'search' ? (<><Circle cx="11" cy="11" r="7" /><Path d="M20 20l-4-4" /></>)
     : name === 'info' ? (<><Circle cx="12" cy="12" r="9" /><Path d="M12 11v5M12 8h.01" /></>)
     : name === 'sun' ? (<><Circle cx="12" cy="12" r="4" /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></>)
     : (<><Path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><Circle cx="15" cy="7" r="2" /><Circle cx="9" cy="17" r="2" /></>);
@@ -228,6 +230,7 @@ function Ic({ name, size = 20, stroke = color.text, fill = 'none', flip }: { nam
 
 const iconFor = (minutes: number): IconName => (minutes < 11 * 60 ? 'sunrise' : minutes < 17 * 60 ? 'sun' : 'moon');
 const hair = { borderWidth: 1, borderColor: color.line } as const;
+const slotsOf = (f: { slots: MealSlot[] | null }): MealSlot[] => f.slots ?? defaultSlots();
 const clockText = (m: number) => timeText(new Date(new Date().setHours(Math.floor(m / 60), m % 60, 0, 0)).getTime());
 
 function RoundBtn({ label, onPress, size = 44, children, bg = color.surface }: { label: string; onPress: () => void; size?: number; children: ReactNode; bg?: string }) {
@@ -245,9 +248,9 @@ const GOAL_LINE = { build: 'Muscle goal: more calories and protein', lose: 'Fat 
 type Pick = { optionIndex: number };
 type Dish = MenuOption['dish'];
 
-export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; workoutMin: number | null; onBack: () => void }) {
-  const { f, change, saveMeal } = api;
-  const [editing, setEditing] = useState(false);
+/** The Food screen: what you ate, a suggested meal for each slot, and a way to log anything else. Days ahead show the plan only. */
+export function FoodWithMenu({ api, now, weightKg, days, kinds, training, onMore, onAdd, onEdit, onTargets, onFasting, onPrefs }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; training: (ts: number) => Training | null; onMore: () => void; onAdd: (slotId: string) => void; onEdit: (m: Meal) => void; onTargets: () => void; onFasting: () => void; onPrefs: () => void }) {
+  const { f, change, saveMeal, undo, restore } = api;
   const [dayIdx, setDayIdx] = useState(0);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [shuffled, setShuffled] = useState<Record<string, { prefs: FoodPrefs; slot: MenuSlot }>>({});
@@ -261,26 +264,30 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
   const today = startOfDay(now);
   const goal = f.targets.goal;
 
+  const trainKey = JSON.stringify(Array.from({ length: 7 }, (_, i) => training(today + i * DAY + 12 * 3_600_000)));
   const week = useMemo(() => {
     const recent = recentDishes(f.meals, now);
     const usual = usualDishes(f.meals, now);
     const list = Array.from({ length: 7 }, (_, i) => {
       const dayStart = today + i * DAY;
       const t = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000));
-      return { dayStart, kcal: t.kcal, protein: t.protein ?? null, workoutMin: i === 0 ? workoutMin : null, eaten: i === 0 ? eatenBySlot(slots, f.meals, today) : undefined };
+      const tr = training(dayStart + 12 * 3_600_000);
+      return { dayStart, kcal: t.kcal, protein: t.protein ?? null, workoutMin: tr?.min ?? null, load: tr?.load, eaten: i === 0 ? eatenBySlot(slots, f.meals, today) : undefined };
     });
     return buildWeek({ goal, slots, prefs, recent, usual, hide: safety.hideFood || safety.noSuggest }, list, Math.floor(today / DAY));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f.meals, f.targets, prefs, slots, weightKg, days, kinds, workoutMin, today]);
+  }, [f.meals, f.targets, prefs, slots, weightKg, days, kinds, trainKey, today]);
 
-  if (!prefs.setUp) return <PrefsScreen api={api} first onBack={onBack} onDone={() => {}} />;
-  if (editing) return <PrefsScreen api={api} first={false} onBack={() => setEditing(false)} onDone={() => setEditing(false)} />;
 
   const menu = week[dayIdx];
   const dayStart = today + dayIdx * DAY;
   const dayTarget = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000));
   const isToday = dayIdx === 0;
   const eatenToday = totalsOf(f, now);
+  const leftToday = dayTarget.kcal - eatenToday.kcal;
+  const pctToday = dayTarget.kcal > 0 ? Math.min(100, (eatenToday.kcal / dayTarget.kcal) * 100) : 0;
+  const fs = fastState(f.fast, now);
+  const current = slotAt(slots, now);
   const todaysLogged = f.meals.filter((m) => m.t >= today && m.t < today + DAY);
   const dayName = (i: number) => (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(today + i * DAY).toLocaleDateString('en-GB', { weekday: 'short' }));
 
@@ -315,14 +322,12 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
       <ScrollView contentContainerStyle={{ ...page, gap: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <RoundBtn label="Back to Food" onPress={onBack}><Ic name="back" /></RoundBtn>
-          <Text style={{ fontFamily: font.display, fontSize: 22, letterSpacing: -0.4, color: color.text }}>Menu</Text>
-          <View style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel="What you eat" onPress={() => setEditing(true)} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: color.surface, ...hair, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.8 : 1 })}>
-            <Ic name="sliders" size={16} />
-            <T size={14} weight="semibold">Food</T>
-          </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <Text style={{ fontFamily: font.display, fontSize: 30, color: color.text }}>Food</Text>
+            <T size={14} tint={color.text2}>{`${new Date(dayStart).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${dayTypeLabel(dayTypeOf(days, kinds, dayStart + 12 * 3_600_000))}`}</T>
+          </View>
+          <RoundBtn label="Food settings" onPress={onMore} size={44}><Text style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 24, color: color.text }}>⋯</Text></RoundBtn>
         </View>
 
         {safety.hideFood || safety.noSuggest ? (
@@ -346,34 +351,78 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
               })}
             </ScrollView>
 
-            <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 22, padding: 18, gap: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <T size={16} weight="bold">{dayTypeLabel(dayTypeOf(days, kinds, dayStart + 12 * 3_600_000))}</T>
-                  <T size={13} tint={color.text2}>{GOAL_LINE[goal]}</T>
-                </View>
-                {menu.onTarget ? <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: color.okBg }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.ok }}>Menu on target</Text></View> : null}
-              </View>
-              <View style={{ flexDirection: 'row', gap: 16 }}>
-                <View style={{ flex: 1, gap: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text, fontVariant: ['tabular-nums'] }}>{menu.kcal.toLocaleString()}</Text>
-                    <T size={13} tint={color.text2}>{`of ${dayTarget.kcal.toLocaleString()} kcal`}</T>
+            {isToday ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Calories and protein targets" onPress={onTargets}>
+                <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 22, padding: 18, gap: 14 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+                    <Ring pct={pctToday} size={92} stroke={11}>
+                      <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text }}>{`${Math.round(pctToday)}%`}</Text>
+                    </Ring>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T size={13} tint={color.text2}>Calories</T>
+                      <Text style={{ fontFamily: font.display, fontSize: 30, color: color.text, fontVariant: ['tabular-nums'] }}>{leftToday >= 0 ? `${leftToday.toLocaleString()} left` : `${(-leftToday).toLocaleString()} over`}</Text>
+                      <T size={13} tint={color.text2}>{`${eatenToday.kcal.toLocaleString()} of ${dayTarget.kcal.toLocaleString()} eaten`}</T>
+                    </View>
                   </View>
-                  <FillBar pct={dayTarget.kcal ? Math.min(100, (menu.kcal / dayTarget.kcal) * 100) : 0} tint={color.yellow} height={8} label="Menu calories against target" />
+                  {dayTarget.protein ? (
+                    <View style={{ gap: 6 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <T size={13} tint={color.text2}>Protein</T>
+                        <T size={13} tint={color.text2}>{`${eatenToday.protein} of ${dayTarget.protein} g`}</T>
+                      </View>
+                      <FillBar pct={Math.min(100, (eatenToday.protein / dayTarget.protein) * 100)} tint={color.water} height={8} label="Protein eaten today" />
+                    </View>
+                  ) : <T size={13} tint={color.text2}>Add your weight in Water settings for a protein target.</T>}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {menu.onTarget ? <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: color.okBg }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.ok }}>Menu on target</Text></View> : null}
+                    <T size={12} tint={color.text2}>Dish numbers are estimates.</T>
+                  </View>
                 </View>
-                {dayTarget.protein ? (
+              </Pressable>
+            ) : (
+              <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 22, padding: 18, gap: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <T size={16} weight="bold">{`${dayTypeLabel(dayTypeOf(days, kinds, dayStart + 12 * 3_600_000))} plan`}</T>
+                    <T size={13} tint={color.text2}>{GOAL_LINE[goal]}</T>
+                  </View>
+                  {menu.onTarget ? <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: color.okBg }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.ok }}>On target</Text></View> : null}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 16 }}>
                   <View style={{ flex: 1, gap: 8 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                      <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text, fontVariant: ['tabular-nums'] }}>{menu.protein}</Text>
-                      <T size={13} tint={color.text2}>{`of ${dayTarget.protein} g protein`}</T>
+                      <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text, fontVariant: ['tabular-nums'] }}>{menu.kcal.toLocaleString()}</Text>
+                      <T size={13} tint={color.text2}>kcal planned</T>
                     </View>
-                    <FillBar pct={Math.min(100, (menu.protein / dayTarget.protein) * 100)} tint={color.water} height={8} label="Menu protein against target" />
+                    <FillBar pct={dayTarget.kcal ? Math.min(100, (menu.kcal / dayTarget.kcal) * 100) : 0} tint={color.yellow} height={8} label="Planned calories against target" />
                   </View>
-                ) : null}
+                  {dayTarget.protein ? (
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text, fontVariant: ['tabular-nums'] }}>{menu.protein}</Text>
+                        <T size={13} tint={color.text2}>g protein</T>
+                      </View>
+                      <FillBar pct={Math.min(100, (menu.protein / dayTarget.protein) * 100)} tint={color.water} height={8} label="Planned protein against target" />
+                    </View>
+                  ) : null}
+                </View>
+                <T size={12} tint={color.text2}>You are planning ahead. Log meals on the day.</T>
               </View>
-              <T size={12} tint={color.text2}>{isToday && eatenToday.count ? `Includes ${eatenToday.kcal} kcal you already logged. Calories and protein in dishes are estimates.` : 'Calories and protein in dishes are estimates.'}</T>
-            </View>
+            )}
+
+            {f.fast.enabled && isToday ? (
+              <Pressable accessibilityRole="button" onPress={onFasting} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, minHeight: 36, opacity: pressed ? 0.6 : 1 })}>
+                <T size={14} weight="semibold" tint={fs.eating ? color.ok : color.yellow}>{fs.eating ? 'Eating window open' : 'Fasting'}</T>
+                <T size={14} tint={color.text2}>{fs.eating ? `${hm(fs.changeAt - now)} left, closes ${timeText(fs.changeAt)}` : `${hm(fs.changeAt - now)} until ${timeText(fs.changeAt)}`}</T>
+              </Pressable>
+            ) : null}
+
+            {menu.tip ? (
+              <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 18, padding: 14, gap: 4 }}>
+                <T size={13} weight="bold" tint={color.yellow}>Before you train</T>
+                <T size={14}>{menu.tip}</T>
+              </View>
+            ) : null}
 
             {menu.slots.map((raw) => {
               const ms = shownSlot(raw);
@@ -386,38 +435,56 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <Text style={{ fontFamily: font.display, fontSize: 18, lineHeight: 22, color: color.text }}>{ms.slot.name}</Text>
+                      {isToday && current?.id === ms.slot.id ? <View style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: color.yellow, justifyContent: 'center' }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: color.ink }}>Now</Text></View> : null}
+                      {ms.beforeWorkout ? <View style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: color.yellow, justifyContent: 'center' }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: color.yellow }}>Before workout</Text></View> : null}
                       {ms.afterWorkout ? <View style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: color.yellow, justifyContent: 'center' }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: color.ink }}>After workout</Text></View> : null}
                     </View>
                     <T size={13} tint={color.text2}>{`${clockText(ms.slot.minutes)} · about ${ms.budget.kcal} kcal`}</T>
                   </View>
-                  {!ms.logged && !ms.short ? <RoundBtn label={`Shuffle ${ms.slot.name}`} onPress={() => shuffle(ms)}><Ic name="shuffle" size={18} /></RoundBtn> : null}
+                  {isToday ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Add food to ${ms.slot.name}`} onPress={() => onAdd(ms.slot.id)} hitSlop={4} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: color.yellow, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+                      <Ic name="plus" size={22} stroke={color.ink} />
+                    </Pressable>
+                  ) : null}
                 </View>
               );
               if (ms.logged) {
                 const items = isToday ? bySlot(slots, todaysLogged)[ms.slot.id] ?? [] : [];
-                const first = items[0];
-                const kc = items.reduce((a, m) => a + m.kcal, 0);
-                const pr = Math.round(items.reduce((a, m) => a + (m.protein ?? 0), 0));
+                if (!items.length) {
+                  return (
+                    <View key={ms.slot.id} style={{ gap: 10 }}>
+                      {head}
+                      <View style={{ backgroundColor: color.okBg, borderWidth: 1, borderColor: color.ok, borderRadius: 22, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.ok, alignItems: 'center', justifyContent: 'center' }}><Ic name="check" size={24} stroke={color.black} /></View>
+                        <View style={{ flex: 1 }}><T size={17} weight="bold">Logged</T><T size={14} tint={color.text2}>Already counted in today&apos;s total.</T></View>
+                      </View>
+                    </View>
+                  );
+                }
                 return (
                   <View key={ms.slot.id} style={{ gap: 10 }}>
                     {head}
-                    <View style={{ backgroundColor: color.okBg, borderWidth: 1, borderColor: color.ok, borderRadius: 22, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.ok, alignItems: 'center', justifyContent: 'center' }}><Ic name="check" size={24} stroke={color.black} /></View>
-                      <View style={{ flex: 1 }}>
-                        <T size={17} weight="bold">{first ? `${first.name}${items.length > 1 ? ` +${items.length - 1}` : ''}` : 'Logged'}</T>
-                        <T size={14} tint={color.text2}>{first ? `Logged ${timeText(first.t)} · ${kc} kcal · ${pr} g protein` : 'Already counted in today\'s total.'}</T>
-                      </View>
-                    </View>
+                    {items.map((m) => (
+                      <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`Edit ${m.name}`} onPress={() => onEdit(m)} style={({ pressed }) => ({ backgroundColor: color.okBg, borderWidth: 1, borderColor: color.ok, borderRadius: 22, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.8 : 1 })}>
+                        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.ok, alignItems: 'center', justifyContent: 'center' }}><Ic name="check" size={24} stroke={color.black} /></View>
+                        <View style={{ flex: 1 }}>
+                          <T size={17} weight="bold">{m.name}</T>
+                          <T size={14} tint={color.text2}>{`Logged ${timeText(m.t)} · ${m.kcal} kcal${m.protein != null ? ` · ${m.protein} g protein` : ''}`}</T>
+                        </View>
+                        <T size={22} tint={color.text2}>›</T>
+                      </Pressable>
+                    ))}
                   </View>
                 );
               }
+              const usualTop = isToday ? usualFor(f.meals, f.saved, slots, ms.slot.id, now, 1)[0] ?? null : null;
               const idx = Math.min(picks[key]?.optionIndex ?? 0, Math.max(0, ms.options.length - 1));
               const o = ms.options[idx];
               const others = ms.options.map((x, i) => ({ x, i })).filter(({ i }) => i !== idx);
               return (
                 <View key={ms.slot.id} style={{ gap: 10 }}>
                   {head}
-                  <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 22, padding: 14, gap: 12 }}>
+                  <View style={{ backgroundColor: color.surface, ...hair, ...(isToday && current?.id === ms.slot.id ? { borderWidth: 2, borderColor: color.yellow } : null), borderRadius: 22, padding: 14, gap: 12 }}>
                     {o ? (
                       <>
                         <Pressable accessibilityRole="button" accessibilityLabel={`${o.dish.name}, details`} onPress={() => setSheet({ o, slotId: ms.slot.id })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.85 : 1 })}>
@@ -434,29 +501,45 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
                               <Ic name="plus" size={18} stroke={color.ink} />
                               <Text style={{ fontFamily: font.display, fontSize: 15, color: color.ink }}>Log this</Text>
                             </Pressable>
-                          ) : <View style={{ flex: 1 }}><T size={13} tint={color.text2}>You can log it on the day.</T></View>}
+                          ) : <View style={{ flex: 1 }}><T size={13} tint={color.text2}>Log it on the day.</T></View>}
                           <RoundBtn size={48} bg={color.surface2} label={o.liked ? `Unlike ${o.dish.name}` : `Like ${o.dish.name}`} onPress={() => like(o.dish.id)}><Ic name="thumb" stroke={o.liked ? color.yellow : color.text} fill={o.liked ? color.yellow : 'none'} /></RoundBtn>
                           <RoundBtn size={48} bg={color.surface2} label={`Not for me: ${o.dish.name}`} onPress={() => notMe(o.dish)}><Ic name="thumb" flip /></RoundBtn>
                         </View>
-                        {others.length ? (
-                          <>
-                            <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1, color: color.text2, marginTop: 2 }}>OR TRY</Text>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                              {others.map(({ x, i }) => (
-                                <Pressable key={x.dish.id} accessibilityRole="button" accessibilityLabel={`${x.dish.name}, ${x.kcal} kcal`} onPress={() => setPicks((p) => ({ ...p, [key]: { optionIndex: i } }))} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: color.surface, ...hair, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.8 : 1 })}>
-                                  <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{x.dish.name}</Text>
-                                  <Text style={{ fontFamily: font.body, fontSize: 14, color: color.text2 }}>{x.kcal}</Text>
-                                </Pressable>
-                              ))}
-                            </ScrollView>
-                          </>
+                        {isToday && usualTop ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.surface2, borderRadius: 16, paddingVertical: 8, paddingLeft: 14, paddingRight: 8 }}>
+                            <View style={{ flex: 1 }}>
+                              <T size={12} tint={color.text2}>Your usual</T>
+                              <T size={14} weight="semibold">{`${usualTop.name} `}<Text style={{ fontFamily: font.body, color: color.text2 }}>{`${usualTop.kcal} kcal`}</Text></T>
+                            </View>
+                            <Pressable accessibilityRole="button" accessibilityLabel={`Log ${usualTop.name} for ${ms.slot.name}`} onPress={() => { const t = Date.now(); saveMeal({ id: `m${t}`, t, name: usualTop.name, kcal: usualTop.kcal, protein: usualTop.protein, slot: ms.slot.id }, false); }} style={({ pressed }) => ({ height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: color.surface, ...hair, justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                              <T size={14} weight="bold">Log it</T>
+                            </Pressable>
+                          </View>
                         ) : null}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+                          <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1, color: color.text2 }}>OR TRY</Text>
+                          {!ms.short || others.length ? <RoundBtn size={40} bg={color.surface2} label={`Shuffle ${ms.slot.name}`} onPress={() => shuffle(ms)}><Ic name="shuffle" size={18} /></RoundBtn> : null}
+                        </View>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                          {others.map(({ x, i }) => (
+                            <Pressable key={x.dish.id} accessibilityRole="button" accessibilityLabel={`${x.dish.name}, ${x.kcal} kcal`} onPress={() => setPicks((p) => ({ ...p, [key]: { optionIndex: i } }))} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: color.surface, ...hair, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.8 : 1 })}>
+                              <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{x.dish.name}</Text>
+                              <Text style={{ fontFamily: font.body, fontSize: 14, color: color.text2 }}>{x.kcal}</Text>
+                            </Pressable>
+                          ))}
+                          {isToday ? (
+                            <Pressable accessibilityRole="button" accessibilityLabel={`Add other food to ${ms.slot.name}`} onPress={() => onAdd(ms.slot.id)} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: color.text2, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
+                              <Ic name="search" size={16} stroke={color.text2} />
+                              <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text2 }}>Other food</Text>
+                            </Pressable>
+                          ) : null}
+                        </ScrollView>
                       </>
                     ) : (
                       <T size={14} tint={color.text2}>No dishes fit your filters for this meal.</T>
                     )}
                     {ms.short ? (
-                      <Pressable accessibilityRole="button" onPress={() => setEditing(true)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Pressable accessibilityRole="button" onPress={() => onPrefs()} style={{ minHeight: 44, justifyContent: 'center' }}>
                         <T size={14} weight="semibold" tint={color.yellow}>Few dishes fit. Change what you eat</T>
                       </Pressable>
                     ) : null}
@@ -466,6 +549,14 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
             })}
           </>
         )}
+        {undo ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: color.surface2, borderRadius: 16, paddingLeft: 16 }}>
+            <T size={15}>{undo.name} removed</T>
+            <Pressable accessibilityRole="button" onPress={restore} style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' }}>
+              <T size={15} weight="bold" tint={color.yellow}>Undo</T>
+            </Pressable>
+          </View>
+        ) : null}
       </ScrollView>
 
       {toast ? (
@@ -492,7 +583,7 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color.black }}>
             <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
               <View style={{ backgroundColor: color.surface2, paddingTop: topInset, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
-                <View style={{ flexDirection: 'row' }}><RoundBtn label="Back to menu" onPress={() => setSheet(null)}><Ic name="back" /></RoundBtn></View>
+                <View style={{ flexDirection: 'row' }}><RoundBtn label="Back to Food" onPress={() => setSheet(null)}><Ic name="back" /></RoundBtn></View>
                 <View style={{ alignItems: 'center', paddingVertical: 6 }}><Ic name="bowl" size={72} stroke={color.yellow} /></View>
                 <View>
                   <Text style={{ fontFamily: font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, color: color.text }}>{so.dish.name}</Text>
@@ -529,7 +620,7 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
                     <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>Not for me</Text>
                   </Pressable>
                 </View>
-                {isToday ? <Primary label={`Log to ${sm?.slot.name ?? 'meal'}`} onPress={() => log(so, sheet.slotId)} /> : <T size={13} tint={color.text2} style={{ textAlign: 'center' }}>You can log it on the day.</T>}
+                {isToday ? <Primary label={`Log to ${sm?.slot.name ?? 'meal'}`} onPress={() => log(so, sheet.slotId)} /> : <T size={13} tint={color.text2} style={{ textAlign: 'center' }}>Log it on the day.</T>}
               </View>
             </ScrollView>
           </View>
@@ -554,6 +645,11 @@ export function MenuScreen({ api, now, weightKg, days, kinds, workoutMin, onBack
       ) : null}
     </View>
   );
+}
+
+/** The setup and edit screen for what you eat. Opened from the first-time card and from ⋯ on Food. */
+export function MenuScreen({ api, onBack }: { api: FoodApi; onBack: () => void }) {
+  return <PrefsScreen api={api} first={!api.f.prefs.setUp} onBack={onBack} onDone={onBack} />;
 }
 
 const dayTypeLabel = (d: 'gym' | 'run' | 'rest') => (d === 'gym' ? 'Gym day' : d === 'run' ? 'Run day' : 'Rest day');

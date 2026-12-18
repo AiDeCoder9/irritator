@@ -1,5 +1,5 @@
 // Glue between the logged food and the menu engine: what was eaten, which dishes were eaten lately, and the meal a menu pick becomes.
-import type { Eaten, MenuOption } from './menuCore';
+import type { Eaten, Load, MenuOption } from './menuCore';
 import { dishById } from './menuDishes';
 import { bySlot, type MealSlot } from './slotCore';
 
@@ -68,4 +68,35 @@ export function rescale(o: MenuOption, servings: number): MenuOption {
   const sideKcal = o.sides.reduce((a, s) => a + s.kcal, 0);
   const sideProt = o.sides.reduce((a, s) => a + s.protein, 0);
   return { ...o, servings: sv, kcal: Math.round(o.dish.kcal * sv + sideKcal), protein: Math.round((o.dish.protein * sv + sideProt) * 10) / 10 };
+}
+
+/* ---------- training time and how hard the session is ---------- */
+
+export type Training = { min: number; load: Load };
+/** The alarm is when you get up for training. Training starts about this long after it. */
+export const ALARM_TO_TRAINING_MIN = 45;
+const HEAVY_FOCUS = ['legs', 'lower', 'quads', 'hamsglutes', 'fullA', 'fullB', 'fullC'];
+const LIGHT_FOCUS = ['mobility', 'abs'];
+
+/** How hard a planned day is: big lower body or full body days and long sessions are heavy, mobility and short ones are light. */
+export function loadOf(day: { kind: string; focus: string; minutes: number } | null | undefined): Load {
+  if (!day || day.kind === 'rest') return 'normal';
+  if (LIGHT_FOCUS.includes(day.focus) || day.minutes <= 30) return 'light';
+  if (day.kind === 'run') return day.minutes >= 50 ? 'heavy' : 'normal';
+  if (HEAVY_FOCUS.includes(day.focus) || day.minutes >= 75) return 'heavy';
+  return 'normal';
+}
+
+/**
+ * When and how hard the training is on a day. The time is when the workout was started if it was, otherwise the
+ * alarm time for that weekday plus a little. null on a rest day, or when there is nothing to tell the time from.
+ */
+export function trainingFor(
+  day: { kind: string; focus: string; minutes: number } | null | undefined,
+  alarm: [number, number] | null | undefined,
+  startedMin: number | null | undefined,
+): Training | null {
+  if (!day || day.kind === 'rest' || day.focus === 'rest') return null;
+  const min = startedMin ?? (alarm ? (alarm[0] * 60 + alarm[1] + ALARM_TO_TRAINING_MIN) % 1440 : null);
+  return min == null ? null : { min, load: loadOf(day) };
 }

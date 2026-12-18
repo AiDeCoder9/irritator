@@ -13,6 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import Constants from 'expo-constants';
 import { Drop, GlyphTile, Mountain, TabIcon, Walker, type GlyphName } from './art';
 import { color, font } from './theme';
 
@@ -36,7 +37,14 @@ export function useNow(intervalMs = 1000) {
   return now;
 }
 
-export const topInset = (RNStatusBar.currentHeight ?? 24) + 12;
+/**
+ * Space for the status bar. Read once when the code loads, so it must never come out too small: when Android starts the
+ * app in the background (an alarm, a reminder) the status bar is hidden then and currentHeight reads 0, and
+ * every screen would later sit under the status bar until the app was closed and opened again. The device's own
+ * default status bar height does not change with that, so the larger of the two wins.
+ */
+export const statusBarPad = (live: number | null | undefined, device: number | null | undefined): number => Math.max(live || 0, device || 0, 24);
+export const topInset = statusBarPad(RNStatusBar.currentHeight, Constants.statusBarHeight) + 12;
 
 /** Big numbers and headings. Sora, tight tracking. */
 export function Hero({

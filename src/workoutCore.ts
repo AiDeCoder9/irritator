@@ -86,8 +86,24 @@ export function repRange(dose: string): { min: number; max: number } {
   return m ? { min: Number(m[1]), max: Number(m[2] ?? m[1]) } : { min: 8, max: 12 };
 }
 
-const stepFor = (kg: number) => Math.max(1.25, Math.round((kg * 0.05) / 1.25) * 1.25);
 const tidy = (kg: number) => Math.round(kg * 100) / 100;
+/**
+ * Weights that exist: dumbbells, machine stacks and barbells with the smallest pair of plates all move in 2.5 kg
+ * from 10 kg up. Lighter dumbbells move in 0.5 kg. So 16.25 kg never comes out of a suggestion.
+ */
+export const gridKg = (kg: number) => (kg >= 10 ? 2.5 : 0.5);
+/** The nearest real weight. A weight halfway between two goes to the lighter one. */
+export const snapKg = (kg: number): number => {
+  if (!(kg > 0)) return 0;
+  const g = gridKg(kg);
+  return tidy(Math.max(g, Math.ceil(kg / g - 0.5 - 1e-9) * g));
+};
+/** A weight the person logged. Whole and half kilos are kept as they are, since some dumbbells go up by 1 kg. Others are snapped. */
+export const realKg = (kg: number) => (kg > 0 && Number.isInteger(kg * 2) ? kg : snapKg(kg));
+const stepFor = (kg: number) => {
+  const g = gridKg(kg);
+  return Math.max(g, Math.round((kg * 0.05) / g) * g);
+};
 
 /**
  * Double progression: do every set at the top of the rep range, then add weight. Two bad sessions in a row
@@ -105,13 +121,13 @@ export function suggestFor(w: Workouts, name: string, dose: string, before?: str
   const maxed = rpes.length > 0 && rpes.reduce((a, b) => a + b, 0) / rpes.length >= 9.5;
   const sameReps = last.map((x) => Math.min(max, Math.max(min, x.reps)));
   const oneMore = last.map((x) => Math.min(max, Math.max(min, x.reps + 1)));
-  if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => x.kg), reps: sameReps, why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
-  if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => tidy(x.kg + (x.kg > 0 ? stepFor(x.kg) : 0))), reps: last.map(() => min), why: `You did ${max} reps on every set last time. Go a little heavier.` };
-  if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => tidy(Math.max(0, x.kg - stepFor(x.kg)))), reps: last.map(() => min), why: 'The reps came up short twice. Take a little off and build back up.' };
+  if (last.every((x) => x.reps >= max) && maxed) return { kgs: last.map((x) => realKg(x.kg)), reps: sameReps, why: `You hit ${max} reps, but it felt like your limit. Stay at this weight once more.` };
+  if (last.every((x) => x.reps >= max)) return { kgs: last.map((x) => (x.kg > 0 ? snapKg(realKg(x.kg) + stepFor(x.kg)) : 0)), reps: last.map(() => min), why: `You did ${max} reps on every set last time. Go a little heavier.` };
+  if (poor(last) && hist[1] && poor(hist[1].sets)) return { kgs: last.map((x) => (x.kg > 0 ? snapKg(Math.max(0, realKg(x.kg) - stepFor(x.kg))) : 0)), reps: last.map(() => min), why: 'The reps came up short twice. Take a little off and build back up.' };
   // Stuck for three sessions: take a little off now, and build back up.
   const chrono = historyOf(w, name, 40).filter((h) => !before || h.date < before).reverse().map((h) => sessionScore(h.sets));
-  if (stallOf(chrono) === 3 && last.some((x) => x.kg > 0)) return { kgs: last.map((x) => tidy(Math.max(0, Math.round((x.kg * 0.9) / 1.25) * 1.25))), reps: last.map(() => min), why: 'No progress for three sessions. Take 10% off, then build back up.' };
-  return { kgs: last.map((x) => x.kg), reps: oneMore, why: `Same weight as last time. Try one more rep on each set, up to ${max}. At ${max} on every set, add weight.` };
+  if (stallOf(chrono) === 3 && last.some((x) => x.kg > 0)) return { kgs: last.map((x) => snapKg(x.kg * 0.9)), reps: last.map(() => min), why: 'No progress for three sessions. Take 10% off, then build back up.' };
+  return { kgs: last.map((x) => realKg(x.kg)), reps: oneMore, why: `Same weight as last time. Try one more rep on each set, up to ${max}. At ${max} on every set, add weight.` };
 }
 
 const setsFor = (dose: string, target: { kgs: number[]; reps?: number[] } | null): SetLog[] => {
@@ -273,7 +289,7 @@ export const addSet = (s: Session, i: number) =>
 export const addDropSet = (s: Session, i: number) =>
   patch(s, i, (e) => {
     const base = [...e.sets].reverse().find((x) => x.type !== 'warmup') ?? e.sets[e.sets.length - 1] ?? { reps: 10, kg: 0 };
-    const kg = base.kg > 0 ? Math.max(1.25, Math.round((base.kg * 0.75) / 1.25) * 1.25) : 0;
+    const kg = base.kg > 0 ? snapKg(base.kg * 0.75) : 0;
     return { ...e, sets: [...e.sets, { reps: base.reps, kg, type: 'drop' as const }] };
   });
 export const removeSet = (s: Session, i: number) => patch(s, i, (e) => ({ ...e, sets: e.sets.length > 1 ? e.sets.slice(0, -1) : e.sets }));
