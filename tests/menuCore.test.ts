@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Allergen, addDislike, defaultPrefs, dishAllowed, hideDish, setDiet, toggleAllergen, toggleLike, toggleMeat, notForMe, DIETS } from '../src/dietCore';
 import { buildDay, buildWeek, MenuInput, OPTIONS_PER_SLOT, partOf, shuffleSlot } from '../src/menuCore';
 import { MENU_DISHES } from '../src/menuDishes';
+import { loadOf, trainingFor } from '../src/menuGlue';
 import { defaultSlots } from '../src/slotCore';
 
 const base = (over: Partial<MenuInput> = {}): MenuInput => ({ kcal: 2450, protein: 150, goal: 'build', slots: defaultSlots(), prefs: defaultPrefs(), seed: 1, ...over });
@@ -118,6 +119,51 @@ assert.ok(week.every((d) => d.onTarget));
 const vweek = buildWeek({ goal: 'maintain', slots: defaultSlots(), prefs: setDiet(defaultPrefs(), 'vegan') }, days.map((d) => ({ ...d, kcal: 1900, protein: 100 })), 9);
 const vb = vweek.flatMap((d) => d.slots.map((s) => s.options[0].dish.id));
 assert.ok(new Set(vb).size >= vb.length - 2, 'a vegan week repeats too much');
+
+
+// Training time: an evening session at 18:30 has no meal in the 3 hours before it (lunch is too early), dinner is the meal after
+const eve = buildDay(base({ workoutMin: 18 * 60 + 30 }));
+assert.deepEqual(eve.slots.map((s) => s.beforeWorkout), [false, false, false]);
+assert.deepEqual(eve.slots.map((s) => s.afterWorkout), [false, false, true]);
+assert.equal(eve.tip, null);
+// A meal 60 minutes before training is kept smaller than the same meal on a rest day
+const near = buildDay(base({ workoutMin: 14 * 60 }));
+assert.equal(near.slots[1].beforeWorkout, true);
+assert.ok(near.slots[1].budget.kcal < noWo.slots[1].budget.kcal);
+assert.ok(near.slots[1].options.every((o) => o.servings <= 1));
+// An early morning session has no meal before it: a tip is shown and breakfast is the meal after
+const early = buildDay(base({ workoutMin: 6 * 60 + 30 }));
+assert.equal(early.slots.some((s) => s.beforeWorkout), false);
+assert.equal(early.slots[0].afterWorkout, true);
+assert.ok(early.tip && /banana/.test(early.tip));
+assert.equal(noWo.tip, null);
+// Afternoon training at 16:00: lunch (13:00) is the meal before, dinner the meal after
+const aft = buildDay(base({ workoutMin: 16 * 60 }));
+assert.equal(aft.slots[1].beforeWorkout, true);
+assert.equal(aft.slots[2].afterWorkout, true);
+// A heavy day puts more into the meal after than a light one
+const heavy = buildDay(base({ workoutMin: 18 * 60, load: 'heavy' }));
+const light = buildDay(base({ workoutMin: 18 * 60, load: 'light' }));
+assert.ok(heavy.slots[2].budget.kcal > light.slots[2].budget.kcal);
+// Session load and time from the plan and the alarm
+assert.equal(loadOf({ kind: 'gym', focus: 'legs', minutes: 60 }), 'heavy');
+assert.equal(loadOf({ kind: 'gym', focus: 'push', minutes: 50 }), 'normal');
+assert.equal(loadOf({ kind: 'gym', focus: 'mobility', minutes: 30 }), 'light');
+assert.equal(loadOf({ kind: 'run', focus: 'run', minutes: 60 }), 'heavy');
+assert.equal(loadOf({ kind: 'rest', focus: 'rest', minutes: 0 }), 'normal');
+assert.deepEqual(trainingFor({ kind: 'gym', focus: 'legs', minutes: 60 }, [6, 0], null), { min: 6 * 60 + 45, load: 'heavy' });
+assert.deepEqual(trainingFor({ kind: 'gym', focus: 'push', minutes: 50 }, [6, 0], 17 * 60), { min: 17 * 60, load: 'normal' });
+assert.equal(trainingFor({ kind: 'rest', focus: 'rest', minutes: 0 }, [6, 0], null), null);
+assert.equal(trainingFor({ kind: 'gym', focus: 'push', minutes: 50 }, null, null), null);
+
+// No side goes next to a sweet or dairy bowl, and idli or dosa are not paired with a plate
+for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  const m = buildDay(base({ seed, kcal: 2400 }));
+  for (const sl of m.slots) for (const o of sl.options) {
+    if (o.dish.ingredients.some((i) => ['greek yoghurt', 'oats', 'fruit', 'honey'].includes(i))) assert.equal(o.sides.length, 0, o.dish.name);
+    assert.ok(o.sides.every((x) => x.dish.id !== 'd-dosa' && x.dish.id !== 'd-idli'));
+  }
+}
 
 console.log('menuCore ok');
 

@@ -31,6 +31,8 @@ export type MenuInput = {
   exclude?: string[];
   /** When the workout is, in minutes after midnight, if known. The slot after it gets more protein and a tag. */
   workoutMin?: number | null;
+  /** How hard the session is. A heavy day puts more into the meal after it. */
+  load?: Load;
   /** Changes the choice. Shuffle adds one. */
   seed: number;
   /** True when health answers hide food numbers. Nothing is built. */
@@ -38,6 +40,8 @@ export type MenuInput = {
   /** Where the dishes come from. Only tests change this. */
   pool?: MenuDish[];
 };
+
+export type Load = 'light' | 'normal' | 'heavy';
 
 /** Something added to a main dish to fill the meal, such as 2 rotis or a cup of rice. */
 export type Side = { dish: MenuDish; count: number; kcal: number; protein: number };
@@ -47,13 +51,23 @@ export type MenuSlot = {
   slot: MealSlot;
   part: MealPart;
   afterWorkout: boolean;
+  /** The meal 30 minutes to 3 hours before the workout. Smaller, so it sits well. */
+  beforeWorkout: boolean;
   logged: boolean;
   budget: { kcal: number; protein: number | null };
   options: MenuOption[];
   /** Fewer than 4 dishes fit the filters. The screen says so and offers "Change filters". */
   short: boolean;
 };
-export type DayMenu = { hidden: boolean; slots: MenuSlot[]; kcal: number; protein: number; onTarget: boolean };
+export type DayMenu = {
+  hidden: boolean;
+  slots: MenuSlot[];
+  kcal: number;
+  protein: number;
+  onTarget: boolean;
+  /** Said when there is no meal before the workout, such as an early morning session. */
+  tip: string | null;
+};
 
 /* ---------- small helpers ---------- */
 
@@ -90,6 +104,21 @@ function afterWorkoutId(slots: MealSlot[], workoutMin: number | null | undefined
   const s = slots.filter((x) => partOf(x) !== 'snack').find((x) => x.minutes >= workoutMin);
   return s ? s.id : null;
 }
+/** The slot 30 minutes to 3 hours before the workout. A real meal wins over a snack, and the closest one wins. */
+export function beforeWorkoutId(slots: MealSlot[], workoutMin: number | null | undefined): string | null {
+  if (workoutMin == null) return null;
+  const inWindow = slots.filter((x) => x.minutes <= workoutMin - 30 && x.minutes >= workoutMin - 180);
+  const pick = (list: MealSlot[]) => list.sort((a, b) => b.minutes - a.minutes)[0];
+  const meal = pick(inWindow.filter((x) => partOf(x) !== 'snack'));
+  const any = meal ?? pick(inWindow);
+  return any ? any.id : null;
+}
+/** More goes into the meal after the workout when the session was hard. */
+const AFTER_SHARE: Record<Load, number> = { light: 1.1, normal: 1.15, heavy: 1.3 };
+const AFTER_PROTEIN: Record<Load, number> = { light: 1.15, normal: 1.3, heavy: 1.5 };
+/** Within 90 minutes of training the meal is kept small. */
+const PRE_SMALL_MIN = 90;
+const PRE_TIP = 'Have something small 45 to 60 minutes before you train, such as a banana, toast or a few dates. Eat your full meal after.';
 
 /** How much to push a dish down for being eaten lately. */
 function recencyPenalty(days: number | undefined): number {
@@ -107,7 +136,11 @@ type Cand = { dish: MenuDish; servings: number; sides: Side[]; kcal: number; pro
 
 const hasAny = (d: MenuDish, words: string[]) => d.ingredients.some((i) => words.some((w) => i.includes(w)));
 /** A side that would double up on what the main already has (rice with rice) is skipped. */
+const NO_SIDE = ['yoghurt', 'yogurt', 'curd', 'milk', 'oats', 'fruit', 'mixed fruit', 'honey', 'banana', 'berries', 'granola', 'semolina', 'flattened rice', 'wheat wrap', 'sprouts'];
 function sideFits(side: MenuDish, main: MenuDish): boolean {
+  // Sweet, dairy and light breakfast bowls stand alone, and idli or dosa never go next to a curry or a plate of rice.
+  if (hasAny(main, NO_SIDE)) return false;
+  if (side.id === 'd-dosa' || side.id === 'd-idli') return false;
   if (hasAny(side, ['rice']) && hasAny(main, ['rice', 'noodles', 'penne', 'quinoa', 'beaten rice'])) return false;
   if (hasAny(side, ['wheat flour']) && hasAny(main, ['wheat', 'bread', 'noodles', 'flour'])) return false;
   if (hasAny(side, ['lentils']) && hasAny(main, ['lentils', 'chickpeas', 'beans', 'dal'])) return false;
@@ -132,11 +165,12 @@ function withSide(input: MenuInput, main: MenuDish, kcal: number, protein: numbe
   return { sides: [best.side], kcal: kcal + best.side.kcal, protein: Math.round((protein + best.side.protein) * 10) / 10 };
 }
 
-function candidates(input: MenuInput, part: MealPart, budgetKcal: number, budgetProtein: number | null, afterWorkout: boolean, r: () => number, taken: Set<string>): Cand[] {
+function candidates(input: MenuInput, part: MealPart, budgetKcal: number, budgetProtein: number | null, afterWorkout: boolean, small: boolean, r: () => number, taken: Set<string>): Cand[] {
   const pool = input.pool ?? MENU_DISHES;
-  const [lo, hi] = RANGE[part];
+  const [lo, hiFull] = RANGE[part];
+  const hi = small ? Math.min(hiFull, 1) : hiFull;
   const step = STEP[part];
-  const w = PROTEIN_WEIGHT[input.goal] * (afterWorkout ? 1.3 : 1);
+  const w = PROTEIN_WEIGHT[input.goal] * (afterWorkout ? AFTER_PROTEIN[input.load ?? 'normal'] : small ? 0.7 : 1);
   const out: Cand[] = [];
   for (const dish of pool) {
     if (!dish.parts.includes(part)) continue;
@@ -190,16 +224,18 @@ function pickOptions(c: Cand[], n: number, preferNot: Set<string>): Cand[] {
 /* ---------- the day ---------- */
 
 export function buildDay(input: MenuInput): DayMenu {
-  if (input.hide) return { hidden: true, slots: [], kcal: 0, protein: 0, onTarget: false };
+  if (input.hide) return { hidden: true, slots: [], kcal: 0, protein: 0, onTarget: false, tip: null };
   const slots = [...input.slots].sort((a, b) => a.minutes - b.minutes);
   const eaten = input.eaten ?? {};
   const awId = afterWorkoutId(slots, input.workoutMin);
+  const bwId = beforeWorkoutId(slots, input.workoutMin);
+  const smallPre = (s: MealSlot) => s.id === bwId && (input.workoutMin ?? 0) - s.minutes <= PRE_SMALL_MIN;
   const eatenKcal = Object.values(eaten).reduce((a, e) => a + e.kcal, 0);
   const eatenProt = Object.values(eaten).reduce((a, e) => a + e.protein, 0);
   let remKcal = input.kcal - eatenKcal;
   let remProt = input.protein == null ? null : input.protein - eatenProt;
   const open = slots.filter((s) => !eaten[s.id]);
-  const shareOf = (s: MealSlot) => SHARE[partOf(s)] * (s.id === awId ? 1.15 : 1);
+  const shareOf = (s: MealSlot) => SHARE[partOf(s)] * (s.id === awId ? AFTER_SHARE[input.load ?? 'normal'] : smallPre(s) ? 0.6 : 1);
   let shareLeft = open.reduce((a, s) => a + shareOf(s), 0);
 
   const used = new Set(input.used ?? []);
@@ -211,9 +247,10 @@ export function buildDay(input: MenuInput): DayMenu {
   for (const slot of slots) {
     const part = partOf(slot);
     const afterWorkout = slot.id === awId;
+    const beforeWorkout = slot.id === bwId;
     const e = eaten[slot.id];
     if (e) {
-      out.push({ slot, part, afterWorkout, logged: true, budget: { kcal: e.kcal, protein: e.protein }, options: [], short: false });
+      out.push({ slot, part, afterWorkout, beforeWorkout, logged: true, budget: { kcal: e.kcal, protein: e.protein }, options: [], short: false });
       continue;
     }
     const share = shareOf(slot) / (shareLeft || 1);
@@ -221,13 +258,13 @@ export function buildDay(input: MenuInput): DayMenu {
     const budgetProt = remProt == null ? null : Math.max(0, Math.round(remProt * share));
     shareLeft -= shareOf(slot);
     if (budgetKcal < 80) {
-      out.push({ slot, part, afterWorkout, logged: false, budget: { kcal: budgetKcal, protein: budgetProt }, options: [], short: true });
+      out.push({ slot, part, afterWorkout, beforeWorkout, logged: false, budget: { kcal: budgetKcal, protein: budgetProt }, options: [], short: true });
       continue;
     }
     const r = rng(input.seed * 7919 + hashOf(slot.id));
     // A dish shown in one slot is not shown again in another slot the same day, unless that leaves too few.
-    let cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, r, takenToday);
-    if (cands.length < OPTIONS_PER_SLOT) cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, r, new Set());
+    let cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, smallPre(slot), r, takenToday);
+    if (cands.length < OPTIONS_PER_SLOT) cands = candidates(input, part, budgetKcal, budgetProt, afterWorkout, smallPre(slot), r, new Set());
     const picks = pickOptions(cands, OPTIONS_PER_SLOT, used);
     const options: MenuOption[] = picks.map((p) => ({ dish: p.dish, servings: p.servings, sides: p.sides, kcal: p.kcal, protein: p.protein, reason: p.dish.good, liked: input.prefs.marks[p.dish.id] === 'like' }));
     for (const o of options) takenToday.add(o.dish.id);
@@ -237,9 +274,9 @@ export function buildDay(input: MenuInput): DayMenu {
       pickedKcal += options[0].kcal;
       pickedProt += options[0].protein;
     }
-    out.push({ slot, part, afterWorkout, logged: false, budget: { kcal: budgetKcal, protein: budgetProt }, options, short: options.length < OPTIONS_PER_SLOT });
+    out.push({ slot, part, afterWorkout, beforeWorkout, logged: false, budget: { kcal: budgetKcal, protein: budgetProt }, options, short: options.length < OPTIONS_PER_SLOT });
   }
-  return { hidden: false, slots: out, kcal: Math.round(pickedKcal), protein: Math.round(pickedProt), onTarget: Math.abs(pickedKcal - input.kcal) <= input.kcal * DAY_TOLERANCE };
+  return { hidden: false, slots: out, kcal: Math.round(pickedKcal), protein: Math.round(pickedProt), onTarget: Math.abs(pickedKcal - input.kcal) <= input.kcal * DAY_TOLERANCE, tip: input.workoutMin != null && !bwId && input.workoutMin < 11 * 60 ? PRE_TIP : null };
 }
 
 /** Another set of options for one slot: the same budget with a new seed, leaving out what is shown now. */
@@ -253,12 +290,12 @@ export function shuffleSlot(input: MenuInput, slotId: string, shownIds: string[]
 
 /* ---------- the week ---------- */
 
-export type WeekDay = { dayStart: number; kcal: number; protein: number | null; workoutMin?: number | null; eaten?: Record<string, Eaten> };
+export type WeekDay = { dayStart: number; kcal: number; protein: number | null; workoutMin?: number | null; load?: Load; eaten?: Record<string, Eaten> };
 /** Days in order. The best pick of one day is not the best pick of another, so the week does not repeat itself. */
-export function buildWeek(base: Omit<MenuInput, 'kcal' | 'protein' | 'workoutMin' | 'eaten' | 'seed'>, days: WeekDay[], seed: number): DayMenu[] {
+export function buildWeek(base: Omit<MenuInput, 'kcal' | 'protein' | 'workoutMin' | 'load' | 'eaten' | 'seed'>, days: WeekDay[], seed: number): DayMenu[] {
   const used = [...(base.used ?? [])];
   return days.map((d, i) => {
-    const menu = buildDay({ ...base, kcal: d.kcal, protein: d.protein, workoutMin: d.workoutMin ?? null, eaten: d.eaten, seed: seed + i * 13, used });
+    const menu = buildDay({ ...base, kcal: d.kcal, protein: d.protein, workoutMin: d.workoutMin ?? null, load: d.load, eaten: d.eaten, seed: seed + i * 13, used });
     for (const s of menu.slots) if (s.options[0]) used.push(s.options[0].dish.id);
     return menu;
   });

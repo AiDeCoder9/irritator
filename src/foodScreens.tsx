@@ -3,6 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import {
   DAY_KCAL,
+  LOAD_KCAL,
   DayType,
   dayTypeOf,
   EAT_HOURS,
@@ -27,6 +28,7 @@ import {
   Saved,
   totalsOf,
   updateFood,
+  type SessionLoad,
 } from './food';
 import { newId } from './id';
 import { time12 } from './phase';
@@ -239,7 +241,7 @@ export function TargetsScreen({ api, weightKg, onBack, backLabel = 'Food' }: { a
             Training days add food
           </T>
           <T size={14} tint={color.text2}>
-            {`Gym days add ${DAY_KCAL.gym} kcal and run days add ${DAY_KCAL.run} kcal on top of a rest day. Days follow your alarm week plan, so a day with no alarm is a rest day.`}
+            {`Gym days add ${DAY_KCAL.gym} kcal and run days add ${DAY_KCAL.run} kcal on top of a rest day. A heavy session (legs, full body, a long run) adds ${LOAD_KCAL.heavy} more and an easy one (mobility, abs, a short session) takes off ${-LOAD_KCAL.light}. Days follow your alarm week plan, so a day with no alarm is a rest day.`}
           </T>
         </Card>
 
@@ -266,6 +268,7 @@ export function PlanScreen({
   weightKg,
   days,
   kinds,
+  loadOn,
   onBack,
   onAdd,
 }: {
@@ -274,12 +277,13 @@ export function PlanScreen({
   weightKg: number | null;
   days: boolean[];
   kinds: ('gym' | 'run')[];
+  loadOn: (ts: number) => SessionLoad;
   onBack: () => void;
   onAdd: () => void;
 }) {
   const { f, saveMeal } = api;
   const day = dayTypeOf(days, kinds, now);
-  const goal = targetFor(f.targets, weightKg, day);
+  const goal = targetFor(f.targets, weightKg, day, loadOn(now));
   const eaten = totalsOf(f, now);
   const slots = slotsFor(f.fast.enabled);
   const next = nextMealBudget(goal.kcal, goal.protein, eaten, slots.length);

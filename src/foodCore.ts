@@ -262,11 +262,14 @@ export function dayTypeOf(days: boolean[], kinds: ('gym' | 'run')[], ts: number)
 }
 
 /** Calories and protein for one day. Your own rest-day number is always respected. */
-export function targetFor(t: Targets, weightKg: number | null, day: DayType) {
+/** A hard session needs a little more, an easy one a little less. Rest days stay as they are. */
+export const LOAD_KCAL = { light: -50, normal: 0, heavy: 100 } as const;
+export type SessionLoad = keyof typeof LOAD_KCAL;
+export function targetFor(t: Targets, weightKg: number | null, day: DayType, load: SessionLoad = 'normal') {
   const rest = t.restKcal ?? suggestedRestKcal(t.goal, weightKg, t);
   return {
     rest,
-    kcal: rest + DAY_KCAL[day],
+    kcal: rest + DAY_KCAL[day] + (day === 'rest' ? 0 : LOAD_KCAL[load]),
     protein: weightKg == null ? null : Math.round((weightKg * GOAL_PROTEIN[t.goal]) / 5) * 5,
   };
 }

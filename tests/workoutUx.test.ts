@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { adjustTimer, overBy } from '../src/timerCore';
 import { compareLast, setCount, setsByBucket, volumeOf, weekSets } from '../src/muscleStats';
-import { addDropSet, complete, currentIndex, doneSets, editSet, emptyWorkouts, finish, groupOf, kindsOf, linkSuperset, restAfter, roundDone, setEffort, setKind, startSession, suggestFor, toggleRound, toggleSetOk, unlinkSuperset, working, type Session, type SetLog, type Workouts } from '../src/workoutCore';
+import { addDropSet, snapKg, realKg, complete, currentIndex, doneSets, editSet, emptyWorkouts, finish, groupOf, kindsOf, linkSuperset, restAfter, roundDone, setEffort, setKind, startSession, suggestFor, toggleRound, toggleSetOk, unlinkSuperset, working, type Session, type SetLog, type Workouts } from '../src/workoutCore';
 
 let n = 0;
 const t = (name: string, f: () => void) => { f(); n++; console.log('ok', name); };
@@ -194,6 +194,27 @@ t('finishing again after an edit keeps the first finish time', () => {
   assert.equal(w2.sessions[s.date].exercises[0].sets[0].kg, 65);
 });
 
+t('weights stay real: 2.5 kg steps from 10 kg, never 16.25', () => {
+  assert.equal(snapKg(16.25), 15);
+  assert.equal(snapKg(16.3), 17.5);
+  assert.equal(snapKg(21.25), 20);
+  assert.equal(snapKg(7.25), 7);
+  assert.equal(realKg(11), 11);
+  assert.equal(realKg(16.25), 15);
+  const log = (date: string, kg: number, reps: number): Workouts => {
+    let s = startSession(date, day as never, emptyWorkouts);
+    s = editSet(s, 0, 0, { kg, reps }); s = editSet(s, 0, 1, { kg, reps }); s = editSet(s, 0, 2, { kg, reps });
+    for (let k = 0; k < 3; k++) s = toggleSetOk(s, 0, k, k * 100000);
+    return finish(emptyWorkouts, s, 9);
+  };
+  const up = suggestFor(log('2026-12-01', 15, 12), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.deepEqual(up?.kgs, [17.5, 17.5, 17.5]);
+  const same = suggestFor(log('2026-12-01', 16.25, 9), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.deepEqual(same?.kgs, [15, 15, 15]);
+  const small = suggestFor(log('2026-12-01', 6, 12), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.ok(small?.kgs.every((k) => k * 2 === Math.round(k * 2) && k > 6));
+});
+
 console.log(`${n} passed`);
 import { alternativesFlagged } from '../src/exercisePick';
 t('replace list: fits first, greyed rows say why', () => {
@@ -227,6 +248,27 @@ t('finishing again after an edit keeps the first finish time', () => {
   const w2 = finish(w1, editSet(saved, 0, 0, { kg: 65 }), 9_999_999);
   assert.equal(w2.sessions[s.date].finishedAt, 1000);
   assert.equal(w2.sessions[s.date].exercises[0].sets[0].kg, 65);
+});
+
+t('weights stay real: 2.5 kg steps from 10 kg, never 16.25', () => {
+  assert.equal(snapKg(16.25), 15);
+  assert.equal(snapKg(16.3), 17.5);
+  assert.equal(snapKg(21.25), 20);
+  assert.equal(snapKg(7.25), 7);
+  assert.equal(realKg(11), 11);
+  assert.equal(realKg(16.25), 15);
+  const log = (date: string, kg: number, reps: number): Workouts => {
+    let s = startSession(date, day as never, emptyWorkouts);
+    s = editSet(s, 0, 0, { kg, reps }); s = editSet(s, 0, 1, { kg, reps }); s = editSet(s, 0, 2, { kg, reps });
+    for (let k = 0; k < 3; k++) s = toggleSetOk(s, 0, k, k * 100000);
+    return finish(emptyWorkouts, s, 9);
+  };
+  const up = suggestFor(log('2026-12-01', 15, 12), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.deepEqual(up?.kgs, [17.5, 17.5, 17.5]);
+  const same = suggestFor(log('2026-12-01', 16.25, 9), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.deepEqual(same?.kgs, [15, 15, 15]);
+  const small = suggestFor(log('2026-12-01', 6, 12), 'Bench press', '3 × 8–12', '2026-12-09');
+  assert.ok(small?.kgs.every((k) => k * 2 === Math.round(k * 2) && k > 6));
 });
 
 console.log(`${n} passed`);

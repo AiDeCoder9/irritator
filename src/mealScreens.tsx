@@ -10,6 +10,9 @@ import { findDishes, scaleDish, type Dish } from './localFoods';
 import { safetyOf } from './goalCore';
 import { time12, timeText } from './phase';
 import { bySlot, defaultSlots, MAX_SLOTS, nameFor, normalizeSlots, slotAt, slotKcal, suggestSlots, usualFor, type MealSlot, type Usual } from './slotCore';
+import { FoodWithMenu } from './menuScreens';
+import type { Training } from './menuGlue';
+import type { SessionLoad } from './foodCore';
 import { useTimePicker } from './timePicker';
 import { color, font } from './theme';
 import { Button, Card, T, Toggle, topInset } from './ui';
@@ -62,6 +65,8 @@ export function FoodHome({
   onPlan,
   onSlots,
   onMenu,
+  training,
+  loadOn,
 }: {
   api: FoodApi;
   now: number;
@@ -75,17 +80,23 @@ export function FoodHome({
   onPlan: () => void;
   onSlots: () => void;
   onMenu: () => void;
+  /** When the workout is on a day and how hard it is. null on rest days. */
+  training: (ts: number) => Training | null;
+  /** How hard the session is on a day. Changes the calorie target a little. */
+  loadOn: (ts: number) => SessionLoad;
 }) {
   const { f, change, saveMeal, removeMeal, restore, undo } = api;
   const [menu, setMenu] = useState(false);
   const totals = totalsOf(f, now);
   const day = dayTypeOf(days, kinds, now);
-  const goal = targetFor(f.targets, weightKg, day);
+  const goal = targetFor(f.targets, weightKg, day, loadOn(now));
   const slots = slotsOf(f);
   const grouped = bySlot(slots, todaysMeals(f, now));
   const current = slotAt(slots, now);
   const fs = fastState(f.fast, now);
   const notice = safetyOf(f.targets.health).notice;
+  const safe = safetyOf(f.targets.health);
+  const noMenu = safe.hideFood || safe.noSuggest;
   const left = goal.kcal - totals.kcal;
   const pct = goal.kcal > 0 ? Math.min(100, (totals.kcal / goal.kcal) * 100) : 0;
   const date = new Date(now).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -114,6 +125,20 @@ export function FoodHome({
           <Button label="Change them" bg={color.surface2} fg={color.text} onPress={() => { setSlots(sug.slots); onSlots(); }} />
           <T size={13} tint={color.text2}>You can change this any time from the ⋯ button on Food.</T>
         </ScrollView>
+      </View>
+    );
+  }
+
+  if (f.prefs.setUp && !noMenu) {
+    return (
+      <View style={{ flex: 1, backgroundColor: color.black }}>
+        <FoodWithMenu api={api} now={now} weightKg={weightKg} days={days} kinds={kinds} training={training} loadOn={loadOn} onMore={() => setMenu(true)} onAdd={onAdd} onEdit={onEdit} onTargets={onTargets} onFasting={onFasting} onPrefs={onMenu} />
+        {menu ? (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' }} />
+            <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -218,9 +243,11 @@ export function FoodHome({
             </Pressable>
           </View>
         ) : null}
-        {safetyOf(f.targets.health).hideFood || safetyOf(f.targets.health).noSuggest ? null : (
-          <Pressable accessibilityRole="button" onPress={onMenu} style={({ pressed }) => ({ minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-            <T size={15} weight="bold" tint={color.yellow}>Menu ideas for today ›</T>
+        {noMenu ? null : (
+          <Pressable accessibilityRole="button" onPress={onMenu} style={({ pressed }) => ({ backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: 22, padding: 16, gap: 2, opacity: pressed ? 0.7 : 1 })}>
+            <T size={16} weight="bold">Get meal ideas</T>
+            <T size={14} tint={color.text2}>Tell us what you eat. Every meal gets a suggestion that fits your goal and your training. Logging stays the same.</T>
+            <T size={14} weight="bold" tint={color.yellow} style={{ marginTop: 6 }}>Set it up ›</T>
           </Pressable>
         )}
         <T size={13} tint={color.text2}>Calories are estimates. Tap any meal to change its numbers.</T>
@@ -261,7 +288,7 @@ function FoodMenu({ api, onClose, onMenu, onSlots, onFasting, onPlan, onTargets 
         </Pressable>
       </View>
       <View style={{ backgroundColor: color.surface2, borderRadius: 20, overflow: 'hidden' }}>
-        <MenuRow first title="Meal menu" sub="Ideas for each meal, 7 days" onPress={onMenu} />
+        <MenuRow first title="What you eat" sub="Diet, allergies and foods you like or skip" onPress={onMenu} />
         <MenuRow title="Meal slots" sub={`${slots.length} slots, your times`} onPress={onSlots} />
         <MenuRow
           title="Meal reminders"

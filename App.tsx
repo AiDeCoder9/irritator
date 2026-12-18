@@ -30,7 +30,7 @@ import { OnboardFlow } from './src/onboardFlow';
 import { ExerciseScreen } from './src/exerciseScreen';
 import { ExerciseLibraryScreen } from './src/exerciseLibrary';
 import { kindOf } from './src/kinds';
-import { isMissed, phaseOf } from './src/phase';
+import { isMissed, phaseOf, timeOnDay } from './src/phase';
 import { rescheduleBedtime } from './src/sleep';
 import {
   ClearedScreen,
@@ -52,7 +52,7 @@ import { FadeIn, TabBar, topInset, useNow } from './src/ui';
 import { HealthScreen } from './src/healthScreens';
 import notifee from 'react-native-notify-kit';
 import { MenuScreen } from './src/menuScreens';
-import { workoutMinOf } from './src/menuGlue';
+import { loadOf, trainingFor, workoutMinOf } from './src/menuGlue';
 import { onRoute } from './src/nav';
 import { rescheduleReview } from './src/reviewNotify';
 import { findRecentRun, HealthData, mergeWeights, readHealthData, runSummary } from './src/health';
@@ -162,10 +162,15 @@ export default function App() {
   const [targetsFrom, setTargetsFrom] = useState<Route>('food');
   const [editMeal, setEditMeal] = useState<Meal | null>(null);
   const foodToday = totalsOf(food.f, now);
-  const foodTarget = targetFor(food.f.targets, water.w.weightKg, dayTypeOf(state.days, state.kinds, now));
   const foodDay = { gym: 'Gym day', run: 'Run day', rest: 'Rest day' }[dayTypeOf(state.days, state.kinds, now)];
   const starter = useStarter();
   const plan = usePlan();
+  /** How hard the session is on a day, from the plan. Normal when there is no plan or it is a rest day. */
+  const loadOn = (ts: number) => {
+    const wd = new Date(ts).getDay();
+    return loadOf(plan.saved?.plan.days[wd] ?? (state.days[wd] ? { kind: 'gym', focus: 'push', minutes: 50 } : null));
+  };
+  const foodTarget = targetFor(food.f.targets, water.w.weightKg, dayTypeOf(state.days, state.kinds, now), loadOn(now));
   const workouts = useWorkouts();
   const chs = useChallenges();
   const [offerPick, setOfferPick] = useState<CH.Offer | null>(null);
@@ -356,6 +361,13 @@ export default function App() {
   const loggedToday = todaySession?.finishedAt != null;
   const visit = activeVisit(wState, now);
   const planToday = plan.saved?.plan.days[new Date(now).getDay()] ?? null;
+  /** When the workout is on a day and how hard it is, for the meal menu. Today uses the time the workout actually started. */
+  const trainingOn = (ts: number) => {
+    const wd = new Date(ts).getDay();
+    const dayPlan = plan.saved?.plan.days[wd] ?? (state.days[wd] ? { kind: 'gym', focus: 'push', minutes: 50 } : null);
+    const isToday = ymd(ts) === todayKey;
+    return trainingFor(dayPlan, timeOnDay(state, wd), isToday ? workoutMinOf(todaySession) : null);
+  };
   useEffect(() => {
     if (loggedToday) cancelLogReminder().catch(() => {});
   }, [loggedToday]);
@@ -787,6 +799,8 @@ export default function App() {
           now={now}
           onSlots={() => setRoute('slots')}
           onMenu={() => setRoute('menu')}
+          training={trainingOn}
+          loadOn={loadOn}
           onAdd={(id) => {
             setEditMeal(null);
             setAddSlot(id);
@@ -834,7 +848,7 @@ export default function App() {
           onUndo={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: null } }))}
         />
       ) : route === 'menu' ? (
-        <MenuScreen api={food} now={now} weightKg={water.w.weightKg} days={state.days} kinds={state.kinds} workoutMin={workoutMinOf(todaySession)} onBack={() => setRoute('food')} />
+        <MenuScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'slots' ? (
         <SlotsScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'addMeal' ? (
@@ -846,6 +860,7 @@ export default function App() {
           weightKg={water.w.weightKg}
           days={state.days}
           kinds={state.kinds}
+          loadOn={loadOn}
           onBack={() => setRoute('food')}
           onAdd={() => {
             setEditMeal(null);
@@ -870,7 +885,7 @@ export default function App() {
             waterTotalOn: (ts) => water.w.drinks.filter((d) => ymd(d.t) === ymd(ts)).reduce((a, d) => a + d.ml, 0),
             waterGoalOn: (ts) => goalOf(water.w, ts),
             kcalOn: (ts) => food.f.meals.filter((m) => ymd(m.t) === ymd(ts)).reduce((a, m) => a + m.kcal, 0),
-            kcalTargetOn: (ts) => targetFor(food.f.targets, water.w.weightKg, dayTypeOf(state.days, state.kinds, ts)).kcal,
+            kcalTargetOn: (ts) => targetFor(food.f.targets, water.w.weightKg, dayTypeOf(state.days, state.kinds, ts), loadOn(ts)).kcal,
             weightLog: safety.hideWeight ? [] : water.w.weightLog,
             foodOff: safety.hideFood,
             sleepOn: (ts) => hd?.nights[ymd(ts)] ?? null,
