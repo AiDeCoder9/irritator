@@ -12,6 +12,7 @@ import { time12, timeText } from './phase';
 import { bySlot, defaultSlots, MAX_SLOTS, nameFor, normalizeSlots, slotAt, slotKcal, suggestSlots, usualFor, type MealSlot, type Usual } from './slotCore';
 import { FoodWithMenu } from './menuScreens';
 import type { Training } from './menuGlue';
+import type { SessionLoad } from './foodCore';
 import { useTimePicker } from './timePicker';
 import { color, font } from './theme';
 import { Button, Card, T, Toggle, topInset } from './ui';
@@ -65,6 +66,7 @@ export function FoodHome({
   onSlots,
   onMenu,
   training,
+  loadOn,
 }: {
   api: FoodApi;
   now: number;
@@ -80,12 +82,14 @@ export function FoodHome({
   onMenu: () => void;
   /** When the workout is on a day and how hard it is. null on rest days. */
   training: (ts: number) => Training | null;
+  /** How hard the session is on a day. Changes the calorie target a little. */
+  loadOn: (ts: number) => SessionLoad;
 }) {
   const { f, change, saveMeal, removeMeal, restore, undo } = api;
   const [menu, setMenu] = useState(false);
   const totals = totalsOf(f, now);
   const day = dayTypeOf(days, kinds, now);
-  const goal = targetFor(f.targets, weightKg, day);
+  const goal = targetFor(f.targets, weightKg, day, loadOn(now));
   const slots = slotsOf(f);
   const grouped = bySlot(slots, todaysMeals(f, now));
   const current = slotAt(slots, now);
@@ -128,7 +132,7 @@ export function FoodHome({
   if (f.prefs.setUp && !noMenu) {
     return (
       <View style={{ flex: 1, backgroundColor: color.black }}>
-        <FoodWithMenu api={api} now={now} weightKg={weightKg} days={days} kinds={kinds} training={training} onMore={() => setMenu(true)} onAdd={onAdd} onEdit={onEdit} onTargets={onTargets} onFasting={onFasting} onPrefs={onMenu} />
+        <FoodWithMenu api={api} now={now} weightKg={weightKg} days={days} kinds={kinds} training={training} loadOn={loadOn} onMore={() => setMenu(true)} onAdd={onAdd} onEdit={onEdit} onTargets={onTargets} onFasting={onFasting} onPrefs={onMenu} />
         {menu ? (
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' }} />

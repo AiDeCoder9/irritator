@@ -11,6 +11,7 @@ import type { FoodApi } from './foodScreens';
 import { safetyOf } from './goalCore';
 import { buildWeek, shuffleSlot, type MenuOption, type MenuSlot } from './menuCore';
 import type { Training } from './menuGlue';
+import type { SessionLoad } from './foodCore';
 import { dishName, eatenBySlot, mealFromOption, portionText, recentDishes, rescale, usualDishes } from './menuGlue';
 import { bySlot, defaultSlots, slotAt, usualFor, type MealSlot } from './slotCore';
 import { timeText } from './phase';
@@ -249,7 +250,7 @@ type Pick = { optionIndex: number };
 type Dish = MenuOption['dish'];
 
 /** The Food screen: what you ate, a suggested meal for each slot, and a way to log anything else. Days ahead show the plan only. */
-export function FoodWithMenu({ api, now, weightKg, days, kinds, training, onMore, onAdd, onEdit, onTargets, onFasting, onPrefs }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; training: (ts: number) => Training | null; onMore: () => void; onAdd: (slotId: string) => void; onEdit: (m: Meal) => void; onTargets: () => void; onFasting: () => void; onPrefs: () => void }) {
+export function FoodWithMenu({ api, now, weightKg, days, kinds, training, loadOn, onMore, onAdd, onEdit, onTargets, onFasting, onPrefs }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; training: (ts: number) => Training | null; loadOn: (ts: number) => SessionLoad; onMore: () => void; onAdd: (slotId: string) => void; onEdit: (m: Meal) => void; onTargets: () => void; onFasting: () => void; onPrefs: () => void }) {
   const { f, change, saveMeal, undo, restore } = api;
   const [dayIdx, setDayIdx] = useState(0);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -264,13 +265,13 @@ export function FoodWithMenu({ api, now, weightKg, days, kinds, training, onMore
   const today = startOfDay(now);
   const goal = f.targets.goal;
 
-  const trainKey = JSON.stringify(Array.from({ length: 7 }, (_, i) => training(today + i * DAY + 12 * 3_600_000)));
+  const trainKey = JSON.stringify(Array.from({ length: 7 }, (_, i) => [training(today + i * DAY + 12 * 3_600_000), loadOn(today + i * DAY + 12 * 3_600_000)]));
   const week = useMemo(() => {
     const recent = recentDishes(f.meals, now);
     const usual = usualDishes(f.meals, now);
     const list = Array.from({ length: 7 }, (_, i) => {
       const dayStart = today + i * DAY;
-      const t = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000));
+      const t = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000), loadOn(dayStart + 12 * 3_600_000));
       const tr = training(dayStart + 12 * 3_600_000);
       return { dayStart, kcal: t.kcal, protein: t.protein ?? null, workoutMin: tr?.min ?? null, load: tr?.load, eaten: i === 0 ? eatenBySlot(slots, f.meals, today) : undefined };
     });
@@ -281,7 +282,7 @@ export function FoodWithMenu({ api, now, weightKg, days, kinds, training, onMore
 
   const menu = week[dayIdx];
   const dayStart = today + dayIdx * DAY;
-  const dayTarget = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000));
+  const dayTarget = targetFor(f.targets, weightKg, dayTypeOf(days, kinds, dayStart + 12 * 3_600_000), loadOn(dayStart + 12 * 3_600_000));
   const isToday = dayIdx === 0;
   const eatenToday = totalsOf(f, now);
   const leftToday = dayTarget.kcal - eatenToday.kcal;
