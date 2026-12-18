@@ -90,6 +90,8 @@ export function TodayScreen({
   onPlaces,
   food,
   onFood,
+  shopDue,
+  onShop,
   safetyPrompt,
   onSafety,
   sleep,
@@ -111,6 +113,9 @@ export function TodayScreen({
   notes: string[];
   food?: { eaten: number; target: number; day: string };
   onFood?: () => void;
+  /** Month name when this month's shopping list still needs planning (first week of the month). */
+  shopDue?: string | null;
+  onShop?: () => void;
   /** Show the one-time safety question card. */
   safetyPrompt?: boolean;
   onSafety?: () => void;
@@ -344,6 +349,15 @@ export function TodayScreen({
         ) : null}
 </>),
     food: (<>
+        {shopDue && onShop ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Shopping list" onPress={onShop} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <Card bg={color.yellow} pad={18} style={{ gap: 4 }}>
+              <T size={14} weight="bold" tint={color.inkSoft}>New month</T>
+              <T size={20} weight="bold" tint={color.ink}>{`Your ${shopDue} shopping list is ready to plan.`}</T>
+              <T size={14} tint={color.inkSoft}>Tap to see what to buy for your diet and training.</T>
+            </Card>
+          </Pressable>
+        ) : null}
         {food && onFood ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Food" onPress={onFood} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Card pad={18} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

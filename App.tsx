@@ -52,6 +52,7 @@ import { FadeIn, TabBar, topInset, useNow } from './src/ui';
 import { HealthScreen } from './src/healthScreens';
 import notifee from 'react-native-notify-kit';
 import { MenuScreen } from './src/menuScreens';
+import { ShopDishesScreen, ShopHistoryScreen, ShopScreen, shopDue, useShop } from './src/shopScreens';
 import { loadOf, trainingFor, workoutMinOf } from './src/menuGlue';
 import { onRoute } from './src/nav';
 import { rescheduleReview } from './src/reviewNotify';
@@ -98,7 +99,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu' | 'shop' | 'shopDishes' | 'shopHistory';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -130,6 +131,8 @@ export default function App() {
   const now = useNow(1000);
   const water = useWater();
   const food = useFood();
+  const shop = useShop();
+  const [shopMonth, setShopMonth] = useState('');
 
   // Extras from Health Connect (sleep, weight, calories burned). Read at start, when the app comes back, and every 10 minutes.
   const [hd, setHd] = useState<HealthData | null>(null);
@@ -368,6 +371,7 @@ export default function App() {
     const isToday = ymd(ts) === todayKey;
     return trainingFor(dayPlan, timeOnDay(state, wd), isToday ? workoutMinOf(todaySession) : null);
   };
+  const shopCtx = { api: food, now, weightKg: water.w.weightKg, days: state.days, kinds: state.kinds, training: trainingOn, loadOn };
   useEffect(() => {
     if (loggedToday) cancelLogReminder().catch(() => {});
   }, [loggedToday]);
@@ -472,7 +476,7 @@ export default function App() {
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
       progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
-      slots: 'food', menu: 'food', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      slots: 'food', menu: 'food', shop: from === 'today' ? 'today' : 'food', shopDishes: 'shop', shopHistory: 'shop', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
     const to = parent[route];
@@ -799,6 +803,7 @@ export default function App() {
           now={now}
           onSlots={() => setRoute('slots')}
           onMenu={() => setRoute('menu')}
+          onShop={() => go('shop', 'food')}
           training={trainingOn}
           loadOn={loadOn}
           onAdd={(id) => {
@@ -847,6 +852,12 @@ export default function App() {
           onCommit={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: x.targets.goalKg == null ? null : { at: Date.now(), goalKg: x.targets.goalKg } } }))}
           onUndo={() => food.change((x) => ({ ...x, targets: { ...x.targets, commit: null } }))}
         />
+      ) : route === 'shop' ? (
+        <ShopScreen ctx={shopCtx} shop={shop} onBack={() => setRoute(from === 'today' ? 'today' : 'food')} onDishes={(m) => { setShopMonth(m); setRoute('shopDishes'); }} onHistory={() => setRoute('shopHistory')} />
+      ) : route === 'shopDishes' ? (
+        <ShopDishesScreen ctx={shopCtx} shop={shop} month={shopMonth} onBack={() => setRoute('shop')} />
+      ) : route === 'shopHistory' ? (
+        <ShopHistoryScreen shop={shop} onBack={() => setRoute('shop')} />
       ) : route === 'menu' ? (
         <MenuScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'slots' ? (
@@ -1004,6 +1015,8 @@ export default function App() {
           onLaterNow={laterNow}
           food={safety.hideFood ? undefined : { eaten: foodToday.kcal, target: foodTarget.kcal, day: foodDay }}
           onFood={() => setRoute('food')}
+          shopDue={safety.hideFood || safety.noSuggest || !food.f.prefs.setUp ? null : shopDue(shop.store, now)}
+          onShop={() => go('shop', 'today')}
           safetyPrompt={!food.f.targets.healthAsked}
           onSafety={() => setRoute('safety')}
           sleep={sleepCard(state, now, lastNight ?? null)}

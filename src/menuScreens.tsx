@@ -250,7 +250,7 @@ type Pick = { optionIndex: number };
 type Dish = MenuOption['dish'];
 
 /** The Food screen: what you ate, a suggested meal for each slot, and a way to log anything else. Days ahead show the plan only. */
-export function FoodWithMenu({ api, now, weightKg, days, kinds, training, loadOn, onMore, onAdd, onEdit, onTargets, onFasting, onPrefs }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; training: (ts: number) => Training | null; loadOn: (ts: number) => SessionLoad; onMore: () => void; onAdd: (slotId: string) => void; onEdit: (m: Meal) => void; onTargets: () => void; onFasting: () => void; onPrefs: () => void }) {
+export function FoodWithMenu({ api, now, weightKg, days, kinds, training, loadOn, onMore, onAdd, onEdit, onTargets, onFasting, onPrefs, onShop }: { api: FoodApi; now: number; weightKg: number | null; days: boolean[]; kinds: ('gym' | 'run')[]; training: (ts: number) => Training | null; loadOn: (ts: number) => SessionLoad; onMore: () => void; onAdd: (slotId: string) => void; onEdit: (m: Meal) => void; onTargets: () => void; onFasting: () => void; onPrefs: () => void; onShop: () => void }) {
   const { f, change, saveMeal, undo, restore } = api;
   const [dayIdx, setDayIdx] = useState(0);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -548,6 +548,13 @@ export function FoodWithMenu({ api, now, weightKg, days, kinds, training, loadOn
                 </View>
               );
             })}
+            <Pressable accessibilityRole="button" accessibilityLabel="Shopping list" onPress={onShop} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.surface, ...hair, borderRadius: 22, padding: 16, opacity: pressed ? 0.7 : 1 })}>
+              <View style={{ flex: 1 }}>
+                <T size={16} weight="bold">Shopping list</T>
+                <T size={14} tint={color.text2}>What to buy this month for your diet and training.</T>
+              </View>
+              <T size={22} tint={color.text2}>›</T>
+            </Pressable>
           </>
         )}
         {undo ? (

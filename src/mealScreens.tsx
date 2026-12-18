@@ -65,6 +65,7 @@ export function FoodHome({
   onPlan,
   onSlots,
   onMenu,
+  onShop,
   training,
   loadOn,
 }: {
@@ -80,6 +81,7 @@ export function FoodHome({
   onPlan: () => void;
   onSlots: () => void;
   onMenu: () => void;
+  onShop: () => void;
   /** When the workout is on a day and how hard it is. null on rest days. */
   training: (ts: number) => Training | null;
   /** How hard the session is on a day. Changes the calorie target a little. */
@@ -132,11 +134,11 @@ export function FoodHome({
   if (f.prefs.setUp && !noMenu) {
     return (
       <View style={{ flex: 1, backgroundColor: color.black }}>
-        <FoodWithMenu api={api} now={now} weightKg={weightKg} days={days} kinds={kinds} training={training} loadOn={loadOn} onMore={() => setMenu(true)} onAdd={onAdd} onEdit={onEdit} onTargets={onTargets} onFasting={onFasting} onPrefs={onMenu} />
+        <FoodWithMenu api={api} now={now} weightKg={weightKg} days={days} kinds={kinds} training={training} loadOn={loadOn} onMore={() => setMenu(true)} onAdd={onAdd} onEdit={onEdit} onTargets={onTargets} onFasting={onFasting} onPrefs={onMenu} onShop={onShop} />
         {menu ? (
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' }} />
-            <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
+            <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onShop={() => { setMenu(false); onShop(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
           </View>
         ) : null}
       </View>
@@ -256,7 +258,7 @@ export function FoodHome({
       {menu ? (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.62)' }} />
-          <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
+          <FoodMenu api={api} onClose={() => setMenu(false)} onSlots={() => { setMenu(false); onSlots(); }} onMenu={() => { setMenu(false); onMenu(); }} onShop={() => { setMenu(false); onShop(); }} onFasting={() => { setMenu(false); onFasting(); }} onPlan={() => { setMenu(false); onPlan(); }} onTargets={() => { setMenu(false); onTargets(); }} />
         </View>
       ) : null}
     </View>
@@ -275,7 +277,7 @@ function MenuRow({ title, sub, onPress, right, first }: { title: string; sub: st
   );
 }
 
-function FoodMenu({ api, onClose, onMenu, onSlots, onFasting, onPlan, onTargets }: { api: FoodApi; onClose: () => void; onMenu: () => void; onSlots: () => void; onFasting: () => void; onPlan: () => void; onTargets: () => void }) {
+function FoodMenu({ api, onClose, onMenu, onShop, onSlots, onFasting, onPlan, onTargets }: { api: FoodApi; onClose: () => void; onMenu: () => void; onShop: () => void; onSlots: () => void; onFasting: () => void; onPlan: () => void; onTargets: () => void }) {
   const { f, change } = api;
   const [keyOpen, setKeyOpen] = useState(false);
   const slots = slotsOf(f);
@@ -296,6 +298,7 @@ function FoodMenu({ api, onClose, onMenu, onSlots, onFasting, onPlan, onTargets 
           right={<Toggle on={f.remind.enabled} label="Meal reminders" onPress={() => change((x) => ({ ...x, remind: { enabled: !x.remind.enabled, times: slotsOf(x).map((s) => s.minutes) } }))} />}
         />
         <MenuRow title="Fasting" sub={f.fast.enabled ? `Eating window ${f.fast.eatHours} h` : 'Off'} onPress={onFasting} />
+        <MenuRow title="Shopping list" sub="What to buy this month" onPress={onShop} />
         <MenuRow title="Meal plan" sub="What to eat next" onPress={onPlan} />
         <MenuRow title="Daily targets" sub="Calories and protein" onPress={onTargets} />
         <MenuRow title="USDA key" sub={f.fdcKey ? 'Your key is set' : 'For searching the USDA list'} onPress={() => setKeyOpen((x) => !x)} right={<T size={22} tint={color.text2}>{keyOpen ? '⌄' : '›'}</T>} />
