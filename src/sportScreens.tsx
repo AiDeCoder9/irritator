@@ -7,12 +7,13 @@ import type { PlanApi } from './planScreens';
 import { loadSport, saveSport } from './sport';
 import { clearSport, newProfile, setProfile, type SportId } from './sportCore';
 import { color, font } from './theme';
+import { PowerliftingSetup } from './plScreens';
 import { Button, T, topInset } from './ui';
 
 type Item = { id: SportId; title: string; sub: string; ready: boolean };
 const ITEMS: Item[] = [
   { id: 'bodybuilding', title: 'Bodybuilding', sub: 'Size and shape. A small set ramp each week and reps left in the tank.', ready: true },
-  { id: 'powerlifting', title: 'Powerlifting', sub: 'Squat, bench, deadlift. Heavy and measured.', ready: false },
+  { id: 'powerlifting', title: 'Powerlifting', sub: 'Squat, bench, deadlift. Weights follow how hard sets felt.', ready: true },
   { id: 'running', title: 'Running', sub: 'Runs, paces and weekly distance.', ready: false },
   { id: 'crossfit', title: 'CrossFit-style', sub: 'Workouts of the day, benchmarks, skills.', ready: false },
   { id: 'combat', title: 'Combat sports', sub: 'Boxing, BJJ, MMA and more. Rounds and mat time.', ready: false },
@@ -37,7 +38,7 @@ function Card({ title, sub, on, soon, onPress }: { title: string; sub: string; o
   );
 }
 
-export function SportScreen({ api, onBack }: { api: PlanApi; onBack: () => void }) {
+export function SportScreen({ api, prs, onBack }: { api: PlanApi; prs: Record<string, { kg: number; reps: number; date: string }>; onBack: () => void }) {
   const [store, setStore] = useState(() => loadSport());
   const [confirm, setConfirm] = useState<SportId | null>(null);
   const cur = store.profile?.sport ?? null;
@@ -53,6 +54,8 @@ export function SportScreen({ api, onBack }: { api: PlanApi; onBack: () => void 
     api.change((c) => (c ? { ...c, input: nextInput, plan: makePlan(nextInput, c.tune) } : c));
     setConfirm(null);
   };
+
+  if (confirm === 'powerlifting') return <PowerliftingSetup api={api} prs={prs} onBack={() => setConfirm(null)} onDone={onBack} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -81,7 +84,7 @@ export function SportScreen({ api, onBack }: { api: PlanApi; onBack: () => void 
             <T size={14} tint={color.text2}>Pick what you train for. Your plan and log follow it. No competition needed.</T>
             <View style={{ gap: 8, marginTop: 6 }}>
               {ITEMS.map((x) => (
-                <Card key={x.id} title={x.title} sub={x.sub} on={cur === x.id} soon={!x.ready} onPress={() => (cur === x.id ? undefined : setConfirm(x.id))} />
+                <Card key={x.id} title={x.title} sub={x.sub} on={cur === x.id} soon={!x.ready} onPress={() => (cur === x.id && x.id !== 'powerlifting' ? undefined : setConfirm(x.id))} />
               ))}
               <Card title="Just general fitness" sub="Keep things as they are." on={cur == null} onPress={() => cur && choose(null)} />
             </View>

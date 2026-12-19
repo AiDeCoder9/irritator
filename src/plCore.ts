@@ -70,3 +70,8 @@ export function strengthSuggest(hist: Hist, dose: string, lift: LiftId, mode: St
   const why = capped ? `Top set: about ${min} reps at effort ${goal}. Your last one felt easy, but the jump is held to ${isLower(lift) ? 5 : 2.5}% a session.` : topKg > real(t.kg) ? `Top set: about ${min} reps at effort ${goal}. The last one felt easier than that, so a little more weight.` : topKg < real(t.kg) ? `Top set: about ${min} reps at effort ${goal}. The last one felt harder, so a little less.` : `Top set: about ${min} reps at effort ${goal}. Same weight as last time.`;
   return { kgs: n.map((_, i) => (i === 0 ? topKg : back)), reps: n.map(() => min), why: `${why} The other sets drop back 10%.` };
 }
+
+/** The lift id when this exercise is a main lift and a strength mode is on, else null. The workout screen asks for effort on these. */
+export function modeLift(name: string, liftOf: (n: string) => LiftId | null): LiftId | null {
+  return provider() ? liftOf(name) : null;
+}
