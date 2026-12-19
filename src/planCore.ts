@@ -1,6 +1,5 @@
 /** Pure logic for the training plan. No storage and no React, so it can be tested alone. */
 import type { Kind } from './kinds';
-import { rampLines, weekInfo } from './bbCore';
 import { blockOf, bumpSets, currentCtx, deloadDose, setRange, setsIn, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
 import { targetFor, weeklySets } from './setBudget';
 import { isStretch } from './stretchTag';
@@ -49,8 +48,6 @@ export type PlanInput = {
   priority?: Group[];
   /** Push harder: more sets inside the same days, to meet a faster date. Never an extra day or exercise. */
   push?: boolean;
-  /** A sport mode is on (see sportCore.ts). Unlocks library entries tagged for a sport. Missing means the general plan, exactly as before. */
-  sport?: { id: string } | null;
   /** The physique card, size and date. The plan answers it sets (goal, style, priority) are stored as usual. */
   target?: Target | null;
 };
@@ -104,9 +101,7 @@ export const defaultInput: PlanInput = {
 /* ---------- exercise library ---------- */
 
 export type Group = 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'biceps' | 'triceps' | 'forearms' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'obliques' | 'lowerBack' | 'traps';
-/** `tag` marks sport-only entries: the plan engine picks them only when PlanInput.sport is set. They still show in search and swaps. */
-export type ExTag = 'barbell' | 'bb';
-type Ex = { name: string; group: Group; eq: Equipment[]; avoid?: Avoid[]; hold?: boolean; tag?: ExTag };
+type Ex = { name: string; group: Group; eq: Equipment[]; avoid?: Avoid[]; hold?: boolean };
 const ALL: Equipment[] = ['gym', 'dumbbells', 'none'];
 const GD: Equipment[] = ['gym', 'dumbbells'];
 const G: Equipment[] = ['gym'];
@@ -271,47 +266,6 @@ const LIB: Ex[] = [
   { name: 'Reverse hyperextension on a bench', group: 'lowerBack', eq: GD, avoid: ['back'] },
   { name: 'Towel wring', group: 'forearms', eq: ALL, hold: true },
   { name: 'Book pinch hold', group: 'forearms', eq: ALL, hold: true },
-  // sport modes: barbell strength (powerlifting and all sports). Hidden from the general plan.
-  { name: 'Back squat', group: 'quads', eq: G, avoid: ['knees', 'back'], tag: 'barbell' },
-  { name: 'Front squat', group: 'quads', eq: G, avoid: ['knees', 'wrists'], tag: 'barbell' },
-  { name: 'Pause squat', group: 'quads', eq: G, avoid: ['knees', 'back'], tag: 'barbell' },
-  { name: 'Pin squat', group: 'quads', eq: G, avoid: ['knees', 'back'], tag: 'barbell' },
-  { name: 'Safety bar squat', group: 'quads', eq: G, avoid: ['knees'], tag: 'barbell' },
-  { name: 'High-bar squat', group: 'quads', eq: G, avoid: ['knees', 'back'], tag: 'barbell' },
-  { name: 'Deadlift', group: 'hamstrings', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Sumo deadlift', group: 'glutes', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Deficit deadlift', group: 'hamstrings', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Block pull', group: 'hamstrings', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Paused deadlift', group: 'hamstrings', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Trap bar deadlift', group: 'quads', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Overhead press', group: 'shoulders', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Push press', group: 'shoulders', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Close-grip bench press', group: 'triceps', eq: G, avoid: ['shoulders', 'wrists'], tag: 'barbell' },
-  { name: 'Paused bench press', group: 'chest', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Larsen press', group: 'chest', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Spoto press', group: 'chest', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Barbell floor press', group: 'chest', eq: G, tag: 'barbell' },
-  { name: 'Pendlay row', group: 'back', eq: G, avoid: ['back'], tag: 'barbell' },
-  { name: 'Weighted pull-up', group: 'back', eq: G, avoid: ['shoulders'], tag: 'barbell' },
-  { name: 'Weighted dip', group: 'chest', eq: G, avoid: ['shoulders', 'wrists'], tag: 'barbell' },
-  // sport modes: bodybuilding machines and cables
-  { name: 'Hack squat', group: 'quads', eq: G, avoid: ['knees'], tag: 'bb' },
-  { name: 'Smith machine squat', group: 'quads', eq: G, avoid: ['knees'], tag: 'bb' },
-  { name: 'Pendulum squat', group: 'quads', eq: G, avoid: ['knees'], tag: 'bb' },
-  { name: 'Lying leg curl', group: 'hamstrings', eq: G, tag: 'bb' },
-  { name: 'Hip adductor machine', group: 'glutes', eq: G, tag: 'bb' },
-  { name: 'Hip abductor machine', group: 'glutes', eq: G, tag: 'bb' },
-  { name: 'Glute-ham raise', group: 'hamstrings', eq: G, avoid: ['knees'], tag: 'bb' },
-  { name: 'Nordic curl', group: 'hamstrings', eq: ALL, avoid: ['knees'], tag: 'bb' },
-  { name: 'Smith incline press', group: 'chest', eq: G, avoid: ['shoulders'], tag: 'bb' },
-  { name: 'Cable crossover', group: 'chest', eq: G, avoid: ['shoulders'], tag: 'bb' },
-  { name: 'Chest dip', group: 'chest', eq: G, avoid: ['shoulders', 'wrists'], tag: 'bb' },
-  { name: 'Machine lateral raise', group: 'shoulders', eq: G, tag: 'bb' },
-  { name: 'Meadows row', group: 'back', eq: G, avoid: ['back'], tag: 'bb' },
-  { name: 'Machine pullover', group: 'back', eq: G, tag: 'bb' },
-  { name: 'EZ-bar curl', group: 'biceps', eq: G, avoid: ['wrists'], tag: 'bb' },
-  { name: 'Bayesian cable curl', group: 'biceps', eq: G, tag: 'bb' },
-  { name: 'JM press', group: 'triceps', eq: G, avoid: ['shoulders', 'wrists'], tag: 'bb' },
 ];
 
 /** Every library exercise with its muscle group, for the exercise guide. */
@@ -323,7 +277,7 @@ export const groupOf = (name: string): Group | undefined => GROUP_OF.get(name);
 export const PRIORITY_CHOICES: [Group, string][] = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['biceps', 'Biceps'], ['triceps', 'Triceps'], ['quads', 'Quads'], ['hamstrings', 'Hamstrings'], ['glutes', 'Glutes'], ['calves', 'Calves'], ['abs', 'Abs'], ['forearms', 'Forearms'], ['rearDelts', 'Rear shoulders']];
 export const STYLE_LABEL: Record<Style, string> = { strength: 'Get stronger: heavier sets, fewer reps', size: 'Build muscle: moderate weight, 6 to 12 reps', fitness: 'General fitness: lighter weight, more reps' };
 /** Library entries with what they need, for swapping one exercise for another. */
-export const libraryInfo = () => LIB.map((x) => ({ name: x.name, group: x.group, eq: x.eq, avoid: x.avoid ?? [], hold: !!x.hold, tag: x.tag }));
+export const libraryInfo = () => LIB.map((x) => ({ name: x.name, group: x.group, eq: x.eq, avoid: x.avoid ?? [], hold: !!x.hold }));
 
 /** Stretches. Each is held about 30 seconds a side. */
 const STRETCH: Record<'upper' | 'lower' | 'both', { name: string; avoid?: Avoid[] }[]> = {
@@ -426,7 +380,7 @@ export function dose(i: PlanInput, ex: { group: Group; hold?: boolean }, main = 
 }
 
 function eligible(group: Group, i: PlanInput, ctx?: PlanCtx): Ex[] {
-  const all = LIB.filter((e) => e.group === group && (!e.tag || i.sport?.id === 'bodybuilding' || i.sport?.id === 'powerlifting') && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
+  const all = LIB.filter((e) => e.group === group && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
   if (!ctx) return all;
   // Swapped away from twice, or stuck for six sessions: pick a variation instead, if there is one.
   const left = all.filter((e) => !ctx.dropped.includes(e.name) && (ctx.stall[e.name] ?? 0) < 6);
@@ -715,8 +669,6 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
       lines.push(...absBlock(absCount, i, used, have));
     }
     learn(lines, i, ctx, block, engine, tweaked, wk);
-    // Bodybuilding mode: a small set ramp through the block. Gentle plans (new, heart, under 18) skip it.
-    if (i.sport?.id === 'bodybuilding' && !block.deload && !i.heart && !i.minor && i.experience !== 'new') lines.splice(0, lines.length, ...rampLines(lines, groupOf, block.week));
     if (i.goal === 'lose' && !i.hideWeight && focus !== 'abs') lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
     if (i.flex === 'finisher') lines.push(...stretches(UPPER_F.includes(focus) ? 'upper' : LOWER_F.includes(focus) ? 'lower' : 'both', flexCount, i));
     days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
@@ -770,7 +722,6 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
   else if (i.goal === 'build') why.push('Heavier sets with enough rest build muscle. Sleep and protein do the rest.');
   else why.push('A balanced week that keeps you strong and fit.');
   if (i.minutes > 90) why.push('Long sessions: drink and snack during them, and cut a few exercises on a tired day. Quality beats volume.');
-  if (sessions && i.sport?.id === 'bodybuilding') why.push(`Bodybuilding: ${weekInfo(block.week, block.deload).hint}`);
   if (!input.hideWeight) why.push('Weight changes come mostly from food. Training protects muscle and fitness. Use Daily targets for calories.');
 
   const notes = ['This is a general plan, not medical advice. Stop if anything hurts, and start lighter than you think.', 'Add a little weight or one rep only when every set feels easy two sessions in a row.'];

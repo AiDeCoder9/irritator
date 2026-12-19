@@ -101,46 +101,6 @@ const GENERIC: Record<GroupName, { steps: string[]; mistakes: Mistake[] }> = {
 };
 
 const E: Record<string, Entry> = {
-  'Back squat': {
-    primary: ['quads', 'glutes'], secondary: ['hamstrings', 'lowerBack', 'abs'],
-    steps: ['Set the bar on your upper back, hands just outside the shoulders, elbows down.', 'Unrack, step back and set your feet a little wider than the hips, toes slightly out.', 'Take a big breath into the belly and brace, then sit down and back with the knees following the toes.', 'Go to at least thigh parallel, then drive up through the whole foot keeping the chest up.'],
-    mistakes: [m('Knees caving in', 'Push the knees out over the toes'), m('Hips shooting up first', 'Think chest up and push the floor away'), m('Losing the brace at the bottom', 'Breathe in and brace before every rep'), m('Cutting depth when it gets heavy', 'Lower the weight and keep the same depth')],
-  },
-  'Front squat': {
-    primary: ['quads'], secondary: ['glutes', 'abs', 'lowerBack'],
-    steps: ['Rest the bar on the front of the shoulders with elbows high, in a clean grip or arms crossed.', 'Feet shoulder width, brace, and sit straight down between the hips.', 'Keep the elbows high and the chest tall all the way down.', 'Stand up by driving the elbows up.'],
-    mistakes: [m('Elbows dropping', 'Lead the stand with the elbows up'), m('Rounding the upper back', 'Lighten the bar and keep the chest tall'), m('Heels lifting', 'Keep the whole foot on the floor')],
-  },
-  'Deadlift': {
-    primary: ['hamstrings', 'glutes', 'lowerBack'], secondary: ['quads', 'traps', 'forearm', 'lats'],
-    steps: ['Stand with the bar over mid-foot, feet hip width.', 'Hinge down and grip just outside the legs. Pull the slack out of the bar and bring the chest up.', 'Brace, push the floor away, and keep the bar against your legs.', 'Stand tall at the top with the hips and knees locked, then lower with control.'],
-    mistakes: [m('Rounding the lower back', 'Brace harder, lighten the bar, and keep the chest up'), m('Bar drifting away from the body', 'Drag the bar up the legs'), m('Yanking the bar off the floor', 'Take the slack out first, then push'), m('Hips shooting up first', 'Push the floor away with the legs')],
-  },
-  'Sumo deadlift': {
-    primary: ['glutes', 'quads', 'hamstrings'], secondary: ['lowerBack', 'traps', 'forearm'],
-    steps: ['Stand wide with the toes out and the shins close to the bar.', 'Grip inside the knees, chest up, push the knees out over the toes.', 'Brace, take the slack out, and push the floor apart as you stand.', 'Lock out the hips and lower with control.'],
-    mistakes: [m('Knees caving in', 'Push them out over the toes'), m('Hips too low and the lift turns into a squat', 'Start with the hips just above the knees'), m('Bar away from the legs', 'Keep it dragging up the legs')],
-  },
-  'Trap bar deadlift': {
-    primary: ['quads', 'glutes', 'hamstrings'], secondary: ['lowerBack', 'traps', 'forearm'],
-    steps: ['Stand inside the bar with the feet hip width and grip the handles.', 'Sit the hips back, chest up, and brace.', 'Push the floor away until you stand tall.', 'Lower with control and reset each rep.'],
-    mistakes: [m('Squatting it too deep', 'Start with the hips higher than in a squat'), m('Rounding the back', 'Brace and keep the chest up'), m('Leaning back at the top', 'Stand tall, no further')],
-  },
-  'Overhead press': {
-    primary: ['frontDelt', 'sideDelt', 'triceps'], secondary: ['traps', 'abs'],
-    steps: ['Hold the bar on the front of the shoulders, grip just outside the shoulders, elbows slightly in front of the bar.', 'Squeeze the glutes and brace the belly.', 'Press straight up, moving the head back then through as the bar passes the face.', 'Lock out over the middle of the foot and lower to the shoulders.'],
-    mistakes: [m('Leaning back and turning it into a bench press', 'Squeeze the glutes and keep the ribs down'), m('Bar looping out in front', 'Press the bar straight up past the face'), m('Not locking out', 'Finish with the biceps by the ears')],
-  },
-  'Close-grip bench press': {
-    primary: ['triceps', 'chest'], secondary: ['frontDelt'],
-    steps: ['Lie as for a bench press and grip about shoulder width, not narrower.', 'Unrack with straight arms and lower the bar to the lower chest, elbows tucked.', 'Press back up, keeping the wrists straight over the elbows.'],
-    mistakes: [m('Hands too narrow, wrists bent', 'Grip about shoulder width'), m('Elbows flaring', 'Keep them tucked'), m('Bouncing off the chest', 'Touch and press')],
-  },
-  'Pendlay row': {
-    primary: ['lats', 'traps'], secondary: ['rearDelt', 'biceps', 'lowerBack'],
-    steps: ['Stand with the bar over mid-foot and hinge until the back is nearly flat to the floor.', 'Grip just outside the legs and brace.', 'Pull the bar explosively to the lower chest.', 'Return it to the floor and reset every rep.'],
-    mistakes: [m('Standing up as you pull', 'Keep the torso angle fixed'), m('Rounded back', 'Lighten the weight and brace'), m('Swinging the bar', 'Reset on the floor each rep')],
-  },
   'Bench press': {
     figure: 'bench-press', primary: ['chest'], secondary: ['triceps', 'frontDelt'],
     steps: ['Lie with your eyes under the bar, feet flat, shoulder blades pinched together.', 'Grip a little wider than your shoulders and unrack with straight arms.', 'Lower the bar to the middle of your chest, elbows about 45 degrees from the body.', 'Press up and slightly back until the arms are straight.'],

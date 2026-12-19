@@ -91,14 +91,6 @@ import { BackupScreen } from './src/backupScreen';
 import { PrivacyScreen } from './src/privacyScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
-import { LiftsScreen } from './src/plScreens';
-import { loadSport } from './src/sport';
-import type { WodFormat, WodMove } from './src/sportLogCore';
-import { LogWodScreen, MyWodsScreen, TodayWodScreen } from './src/wodScreens';
-import { LogCombatScreen, MyCombatScreen } from './src/combatScreens';
-import { RoundTimerScreen } from './src/roundTimerScreen';
-import { LogRunScreen, MyRunsScreen } from './src/runScreens';
-import { SportScreen } from './src/sportScreens';
 import { askBackground, syncGeofences } from './src/geofence';
 import { useWorkouts, WorkoutScreen } from './src/workoutScreen';
 import { activeVisit, doneCount, endVisit, startVisit, startSession, syncWithPlan } from './src/workout';
@@ -109,7 +101,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu' | 'shop' | 'shopDishes' | 'shopHistory' | 'sport' | 'lifts' | 'myRuns' | 'logRun' | 'roundTimer' | 'myCombat' | 'logCombat' | 'myWods' | 'logWod' | 'todayWod';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu' | 'shop' | 'shopDishes' | 'shopHistory';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -125,7 +117,6 @@ export default function App() {
   const [state, setState] = useState<State>(loadState);
   const [notes, setNotes] = useState<string[]>([]);
   const [route, setRoute] = useState<Route>('today');
-  const [wodPre, setWodPre] = useState<{ format: WodFormat; moves: WodMove[]; capMin?: number } | null>(null);
   const [from, setFrom] = useState<Route>('settings');
   const [exName, setExName] = useState('');
   // Errors show on every screen, so a failure can never happen silently.
@@ -493,7 +484,7 @@ export default function App() {
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
       progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
-      slots: 'food', menu: 'food', shop: from === 'today' ? 'today' : 'food', shopDishes: 'shop', shopHistory: 'shop', sport: 'train', lifts: 'train', myRuns: 'train', roundTimer: 'sport', logRun: 'myRuns', myCombat: 'train', logCombat: 'myCombat', myWods: 'train', logWod: 'myWods', todayWod: 'myWods', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      slots: 'food', menu: 'food', shop: from === 'today' ? 'today' : 'food', shopDishes: 'shop', shopHistory: 'shop', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
     const to = parent[route];
@@ -767,7 +758,7 @@ export default function App() {
       ) : route === 'trainSetup' ? (
         <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute(plan.saved ? 'train' : 'settings')} onDone={() => setRoute('train')} />
       ) : route === 'train' ? (
-        plan.saved ? <TrainScreen onSport={() => setRoute('sport')} onLifts={() => setRoute('lifts')} onRuns={() => setRoute('myRuns')} onCombat={() => setRoute('myCombat')} onWods={() => setRoute('myWods')} loggedToday={loggedToday} api={plan} s={state} nightHr={hd?.nightHr} weightKg={water.w.weightKg} sex={food.f.targets.sex} weightLog={water.w.weightLog} waist={seriesOf(measures.m, 'waist')} onGoal={(g, only) => { const cur = food.f.targets.goal; if (cur === g || (only && cur !== only)) return null; food.change((x) => ({ ...x, targets: { ...x.targets, goal: g, restKcal: null } })); return cur; }} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
+        plan.saved ? <TrainScreen loggedToday={loggedToday} api={plan} s={state} nightHr={hd?.nightHr} weightKg={water.w.weightKg} sex={food.f.targets.sex} weightLog={water.w.weightLog} waist={seriesOf(measures.m, 'waist')} onGoal={(g, only) => { const cur = food.f.targets.goal; if (cur === g || (only && cur !== only)) return null; food.change((x) => ({ ...x, targets: { ...x.targets, goal: g, restKcal: null } })); return cur; }} onApply={update} onBack={() => setRoute('settings')} onEdit={() => setRoute('trainSetup')} onLog={() => setRoute('workout')} onExercise={(n) => { setExName(n); go('exercise', 'train'); }} /> : <TrainSetupScreen api={plan} ctx={planCtx} onBack={() => setRoute('settings')} onDone={() => setRoute('train')} />
       ) : route === 'workout' ? (
         <WorkoutScreen api={workouts} water={water} day={plan.saved?.plan.days[new Date(now).getDay()] ?? null} nextDay={plan.saved?.plan.days[(new Date(now).getDay() + 1) % 7] ?? null} equipment={plan.saved?.input.equipment} avoid={plan.saved?.input.avoid} onBack={() => setRoute('train')} onExercise={(n) => { setExName(n); go('exercise', 'workout'); }} />
       ) : route === 'exercise' ? (
@@ -881,26 +872,6 @@ export default function App() {
         <SlotsScreen api={food} onBack={() => setRoute('food')} />
       ) : route === 'addMeal' ? (
         <AddToSlotScreen key={`${editMeal?.id ?? 'new'}-${addSlot ?? ''}`} api={food} initial={editMeal} slotId={addSlot} onDone={() => setRoute('food')} />
-      ) : route === 'sport' ? (
-        <SportScreen onTimer={() => setRoute('roundTimer')} api={plan} prs={workouts.w.prs} onBack={() => setRoute('train')} />
-      ) : route === 'myWods' ? (
-        <MyWodsScreen onBack={() => setRoute('train')} onLog={() => { setWodPre(null); setRoute('logWod'); }} onToday={loadSport().profile?.cf?.ownProgramming ? () => setRoute('todayWod') : undefined} />
-      ) : route === 'todayWod' ? (
-        <TodayWodScreen api={plan} onBack={() => setRoute('myWods')} onLog={(w) => { setWodPre(w); setRoute('logWod'); }} />
-      ) : route === 'logWod' ? (
-        <LogWodScreen prefill={wodPre} onBack={() => setRoute('myWods')} onSaved={() => setRoute('myWods')} />
-      ) : route === 'myCombat' ? (
-        <MyCombatScreen onBack={() => setRoute('train')} onLog={() => setRoute('logCombat')} onTimer={() => setRoute('roundTimer')} />
-      ) : route === 'logCombat' ? (
-        <LogCombatScreen onBack={() => setRoute('myCombat')} onSaved={() => setRoute('myCombat')} />
-      ) : route === 'roundTimer' ? (
-        <RoundTimerScreen onBack={() => setRoute('sport')} />
-      ) : route === 'myRuns' ? (
-        <MyRunsScreen onBack={() => setRoute('train')} onLog={() => setRoute('logRun')} />
-      ) : route === 'logRun' ? (
-        <LogRunScreen onBack={() => setRoute('myRuns')} onSaved={() => setRoute('myRuns')} />
-      ) : route === 'lifts' ? (
-        <LiftsScreen api={plan} prs={workouts.w.prs} onBack={() => setRoute('train')} />
       ) : route === 'plan' ? (
         <PlanScreen
           api={food}
