@@ -189,5 +189,16 @@ Training time: the menu uses the time the workout started, otherwise the alarm t
 ## 15e. Shopping list
 Food has a "Shopping list" card and a row in the ⋯ menu; Today shows a yellow "New month" card in the first week of a month until the list is confirmed. Each month the meal engine plans the month from the diet, allergies, goal, meal slots and training days: a two-week pattern drawn from a small pool of dishes, so about 9 to 12 dishes a month. Half of last month's most-eaten dishes rest (unless liked) and dishes the person dropped stay off, so no two months match. The person sees what changed, taps "Looks good", then gets two kinds of list: Monthly staples (rice, flour, pulses, oil) and Weekly fresh food (week chips). Amounts are estimates rounded up to buyable sizes. Each line can be ticked, set to "at home", removed or given its own amount; own items can be added; Share sends plain text. "This month's dishes" lets the person swap, drop (with Undo) or add a dish. Health answers that hide food also hide the list. No calories appear on the list. Allergy and diet rules are never broken: a test checks every ingredient against its dish's tags. Data: `src/shopData.ts` (ingredients), `src/shopCore.ts` (rules), `src/shop.ts` (storage), `src/shopScreens.tsx`. Amounts show in pounds, ounces, quarts and fluid ounces when the weight unit in Progress settings is lb (the + and - buttons step by pounds, quarter pounds and pints). A switch on the list screen, off by default, sends a notification at 9:00 on the 1st of each month (the next three are scheduled) that opens the list.
 
+## 15f. Sport modes
+Files: `src/sportCore.ts`, `src/sport.ts`, `src/sportScreens.tsx`, `src/bbCore.ts`, `src/liftIdCore.ts`
+
+On the Training plan screen, a "Train for a sport" row opens the sport picker. Today only **Bodybuilding** is on; powerlifting, running, CrossFit-style and combat sports show as SOON. Choosing it shows what changes, then "Turn on bodybuilding". "Just general fitness" turns it off; logs are kept.
+
+- **Saved:** the profile in `irritator.sport.v1`, and `PlanInput.sport = { id }`, which also unlocks the sport-only library entries and sets the style to size.
+- **Each four-week block counts down effort:** 3 reps left, 2, 1, then the easy week. The plan screen shows it under the week bar, and "Why this plan" explains it.
+- **Set ramp:** week 2 adds one set to the first exercise of each muscle, week 3 to the first two (never past five sets). Holds, abs, forearms and stretches are left alone. The easy week and gentle plans (new lifters, under 18, heart condition) skip it.
+- **Not built yet:** the soreness check, a twice-a-week floor for every muscle, and the other four sports (see the sport modes plan in the Project).
+- Anyone without a sport gets the same plan as before (checked on 1,296 sample plans).
+
 ## 15d. Weights that exist
 Suggested weights move in 2.5 kg steps from 10 kg up and 0.5 kg below, so 16.25 kg never shows. Whole and half kilos you logged are kept; anything else is snapped (halfway goes to the lighter weight).

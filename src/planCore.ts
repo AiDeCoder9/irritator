@@ -1,5 +1,6 @@
 /** Pure logic for the training plan. No storage and no React, so it can be tested alone. */
 import type { Kind } from './kinds';
+import { rampLines, weekInfo } from './bbCore';
 import { blockOf, bumpSets, currentCtx, deloadDose, setRange, setsIn, shiftReps, weekOf, type Block, type PlanCtx } from './planEngine';
 import { targetFor, weeklySets } from './setBudget';
 import { isStretch } from './stretchTag';
@@ -714,6 +715,8 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
       lines.push(...absBlock(absCount, i, used, have));
     }
     learn(lines, i, ctx, block, engine, tweaked, wk);
+    // Bodybuilding mode: a small set ramp through the block. Gentle plans (new, heart, under 18) skip it.
+    if (i.sport?.id === 'bodybuilding' && !block.deload && !i.heart && !i.minor && i.experience !== 'new') lines.splice(0, lines.length, ...rampLines(lines, groupOf, block.week));
     if (i.goal === 'lose' && !i.hideWeight && focus !== 'abs') lines.push({ name: 'Brisk walk or bike to finish', dose: '10 minutes' });
     if (i.flex === 'finisher') lines.push(...stretches(UPPER_F.includes(focus) ? 'upper' : LOWER_F.includes(focus) ? 'lower' : 'both', flexCount, i));
     days[wd] = { weekday: wd, kind: 'gym', focus, title: FOCUS_LABEL[focus], minutes: i.minutes, lines };
@@ -767,6 +770,7 @@ export function makePlan(raw: PlanInput, tune: Tune = noTune, rawCtx: PlanCtx | 
   else if (i.goal === 'build') why.push('Heavier sets with enough rest build muscle. Sleep and protein do the rest.');
   else why.push('A balanced week that keeps you strong and fit.');
   if (i.minutes > 90) why.push('Long sessions: drink and snack during them, and cut a few exercises on a tired day. Quality beats volume.');
+  if (sessions && i.sport?.id === 'bodybuilding') why.push(`Bodybuilding: ${weekInfo(block.week, block.deload).hint}`);
   if (!input.hideWeight) why.push('Weight changes come mostly from food. Training protects muscle and fitness. Use Daily targets for calories.');
 
   const notes = ['This is a general plan, not medical advice. Stop if anything hurts, and start lighter than you think.', 'Add a little weight or one rep only when every set feels easy two sessions in a row.'];
