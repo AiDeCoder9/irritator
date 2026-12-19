@@ -11,6 +11,7 @@ import { deleteEntry, loadSportLog, logEntry } from './sportLog';
 import { newId, type WodEntry, type WodFormat, type WodMove } from './sportLogCore';
 import { color, font } from './theme';
 import { Button, T, topInset } from './ui';
+import { generateWod } from './wodGenCore';
 import { BENCHMARKS, benchmarkHistory, FORMAT_LABEL, KIT_LABEL, KITS, moveByName, movesText, parseMoves, parseScore, scoreText, wods, type Kit } from './wodCore';
 
 const ymd = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -174,6 +175,30 @@ export function MyWodsScreen({ onBack, onLog, onToday }: { onBack: () => void; o
             </Pressable>
           </View>
         ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Today's workout, written by the app. Only for people who turned on "Write workouts for me". */
+export function TodayWodScreen({ api, onBack, onLog }: { api: PlanApi; onBack: () => void; onLog: (w: { format: WodFormat; moves: WodMove[]; capMin?: number }) => void }) {
+  const cf = loadSport().profile?.cf;
+  const input = api.saved?.input;
+  const now = Date.now();
+  const w = generateWod({ date: ymd(now), scale: cf?.scale ?? 'beginner', kit: (cf?.kit ?? []) as Kit[], minor: !!input?.minor, heart: !!input?.heart, recent: wods(loadSportLog().entries).slice(-6) });
+  return (
+    <View style={{ flex: 1, backgroundColor: color.black }}>
+      <Top onBack={onBack} title="Today's workout" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 12 }}>
+        <View style={{ backgroundColor: color.surface, borderRadius: 20, padding: 18, gap: 8 }}>
+          <T size={26} weight="bold" tint={color.yellow} style={{ fontFamily: font.display }}>{w.title}</T>
+          {w.moves.map((m) => <T key={m.name} size={18} weight="semibold">{`${m.reps} ${m.name}`}</T>)}
+          <T size={13} tint={color.text2}>{w.note}</T>
+        </View>
+        <Label>MAKE IT EASIER</Label>
+        {w.scaleTips.map((t) => <T key={t} size={14} tint={color.text2}>{`• ${t}`}</T>)}
+        <T size={13} tint={color.text2}>Warm up for 5 minutes first. The same workout shows all day, a new one tomorrow.</T>
+        <Button label="Log my result" onPress={() => onLog({ format: w.format, moves: w.moves, capMin: w.capMin })} />
       </ScrollView>
     </View>
   );
