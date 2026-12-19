@@ -205,3 +205,5 @@ On the Training plan screen, a "Train for a sport" row opens the sport picker. T
 
 ## 15d. Weights that exist
 Suggested weights move in 2.5 kg steps from 10 kg up and 0.5 kg below, so 16.25 kg never shows. Whole and half kilos you logged are kept; anything else is snapped (halfway goes to the lighter weight).
+
+**Running (built, logging first).** Pick it in Train for a sport. Your plan stays as it is. "My runs" (Train screen, running only) shows km per week for 8 weeks, a cautious next-run hint, shoe distance and recent runs. "Log a run" takes type, distance, time (minutes or mm:ss), effort 1 to 10 and shoes, or fills in from Health Connect (reuses `findRecentRun`). A run more than 10% longer than your longest in 30 days shows a warning. Logic: `runCore.ts`, `sportLogCore.ts`, `loadCore.ts`; screens: `runScreens.tsx`. A running plan with weekly progression is not built yet (see the run trainer plan).

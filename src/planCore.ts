@@ -426,7 +426,7 @@ export function dose(i: PlanInput, ex: { group: Group; hold?: boolean }, main = 
 }
 
 function eligible(group: Group, i: PlanInput, ctx?: PlanCtx): Ex[] {
-  const all = LIB.filter((e) => e.group === group && (!e.tag || i.sport) && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
+  const all = LIB.filter((e) => e.group === group && (!e.tag || i.sport?.id === 'bodybuilding' || i.sport?.id === 'powerlifting') && e.eq.includes(i.equipment) && !(e.avoid ?? []).some((a) => i.avoid.includes(a)));
   if (!ctx) return all;
   // Swapped away from twice, or stuck for six sessions: pick a variation instead, if there is one.
   const left = all.filter((e) => !ctx.dropped.includes(e.name) && (ctx.stall[e.name] ?? 0) < 6);
