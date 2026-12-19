@@ -21,7 +21,7 @@ export type SportProfile = {
   bb?: { phase: 'build' | 'maintain' | 'lean'; sorenessCheck: boolean };
   run?: { focus: 'fitness' | '5k' | '10k' | 'half' | 'marathon'; weeklyKm: number; longestKm: number; recent?: { km: number; sec: number; date: string }; hurtRecently: boolean };
   cf?: { scale: 'beginner' | 'intermediate' | 'rx'; skills: string[]; kit: string[]; ownProgramming: boolean };
-  combat?: { style: CombatStyle; classDays: number[]; sparring: 'none' | 'light' | 'hard' };
+  combat?: { style: CombatStyle; classDays: number[]; sparring: 'none' | 'light' | 'hard'; belts: { date: string; rank: string }[] };
 };
 export type CombatStyle = 'boxing' | 'kickboxing' | 'muaythai' | 'bjj' | 'mma' | 'wrestling' | 'judo' | 'karate' | 'other';
 export const COMBAT_STYLES: CombatStyle[] = ['boxing', 'kickboxing', 'muaythai', 'bjj', 'mma', 'wrestling', 'judo', 'karate', 'other'];
@@ -97,7 +97,8 @@ export function normalizeProfile(x: unknown): SportProfile | null {
   if (p.sport === 'combat') {
     const s = isObj(x.combat) ? x.combat : {};
     const days = Array.isArray(s.classDays) ? [...new Set(s.classDays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
-    p.combat = { style: pick(s.style, COMBAT_STYLES, 'other'), classDays: days, sparring: pick(s.sparring, ['none', 'light', 'hard'] as const, 'none') };
+    const belts = (Array.isArray(s.belts) ? s.belts : []).filter(isObj).map((b) => ({ date: typeof b.date === 'string' && DATE.test(b.date) ? b.date : '', rank: typeof b.rank === 'string' ? b.rank.trim().slice(0, 40) : '' })).filter((b) => b.date && b.rank).slice(-30);
+    p.combat = { style: pick(s.style, COMBAT_STYLES, 'other'), classDays: days, sparring: pick(s.sparring, ['none', 'light', 'hard'] as const, 'none'), belts };
   }
   return p;
 }

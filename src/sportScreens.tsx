@@ -7,6 +7,7 @@ import type { PlanApi } from './planScreens';
 import { loadSport, saveSport } from './sport';
 import { clearSport, newProfile, setProfile, type SportId } from './sportCore';
 import { color, font } from './theme';
+import { CombatSetup } from './combatScreens';
 import { PowerliftingSetup } from './plScreens';
 import { Button, T, topInset } from './ui';
 
@@ -16,7 +17,7 @@ const ITEMS: Item[] = [
   { id: 'powerlifting', title: 'Powerlifting', sub: 'Squat, bench, deadlift. Weights follow how hard sets felt.', ready: true },
   { id: 'running', title: 'Running', sub: 'Log runs, weekly distance and shoes. Your plan stays as it is.', ready: true },
   { id: 'crossfit', title: 'CrossFit-style', sub: 'Workouts of the day, benchmarks, skills.', ready: false },
-  { id: 'combat', title: 'Combat sports', sub: 'Boxing, BJJ, MMA and more. Rounds and mat time.', ready: false },
+  { id: 'combat', title: 'Combat sports', sub: 'Boxing, BJJ, MMA and more. Rounds and mat time.', ready: true },
 ];
 
 function Card({ title, sub, on, soon, onPress }: { title: string; sub: string; on?: boolean; soon?: boolean; onPress: () => void }) {
@@ -55,6 +56,7 @@ export function SportScreen({ api, prs, onBack, onTimer }: { onTimer?: () => voi
     setConfirm(null);
   };
 
+  if (confirm === 'combat') return <CombatSetup api={api} onBack={() => setConfirm(null)} onDone={onBack} />;
   if (confirm === 'powerlifting') return <PowerliftingSetup api={api} prs={prs} onBack={() => setConfirm(null)} onDone={onBack} />;
 
   return (
@@ -97,7 +99,7 @@ export function SportScreen({ api, prs, onBack, onTimer }: { onTimer?: () => voi
             <T size={14} tint={color.text2}>Pick what you train for. Your plan and log follow it. No competition needed.</T>
             <View style={{ gap: 8, marginTop: 6 }}>
               {ITEMS.map((x) => (
-                <Card key={x.id} title={x.title} sub={x.sub} on={cur === x.id} soon={!x.ready} onPress={() => (cur === x.id && x.id !== 'powerlifting' ? undefined : setConfirm(x.id))} />
+                <Card key={x.id} title={x.title} sub={x.sub} on={cur === x.id} soon={!x.ready} onPress={() => (cur === x.id && x.id !== 'powerlifting' && x.id !== 'combat' ? undefined : setConfirm(x.id))} />
               ))}
               {onTimer ? <Card title="Round timer" sub="Boxing, MMA, BJJ, Tabata and EMOM rounds. Works without picking a sport." onPress={onTimer} /> : null}
               <Card title="Just general fitness" sub="Keep things as they are." on={cur == null} onPress={() => cur && choose(null)} />
