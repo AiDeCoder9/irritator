@@ -12,10 +12,10 @@ import { newId } from './id';
 import type { WeekDay } from './menuCore';
 import { MENU_DISHES, dishById } from './menuDishes';
 import { recentDishes, usualDishes, type Training } from './menuGlue';
-import { loadShop, updatePlan } from './shop';
+import { loadShop, saveShop, updatePlan } from './shop';
 import {
   active, addCustom, addDish, atHome, buildMonthPlan, changesFrom, confirmPlan, dishRows, dropDish, freshLines, markLine, monthDayStarts, monthKeyOf, monthName, nextMonthKey,
-  progressOf, qtyText, removeCustom, removeLine, setAtHome, setBought, setQty, shareText, stapleLines, swapDish, swapOptions, toggleCustom, undoDrop, weeksIn,
+  progressOf, qtyText as qtyRaw, stepFor, removeCustom, removeLine, setAtHome, setBought, setQty, shareText, stapleLines, swapDish, swapOptions, toggleCustom, undoDrop, weeksIn,
   type MonthPlan, type ShopLine, type ShopStore,
 } from './shopCore';
 import { GROUP_LABEL, type Group } from './shopData';
@@ -36,17 +36,20 @@ export type ShopCtx = {
   kinds: ('gym' | 'run')[];
   training: (ts: number) => Training | null;
   loadOn: (ts: number) => SessionLoad;
+  /** Show pounds and ounces instead of kilograms and litres (follows the weight unit in Progress settings). */
+  imperial: boolean;
 };
 
 /** The saved plans, and a way to change one month. */
 export function useShop() {
   const [store, setStore] = useState<ShopStore>(() => loadShop());
   const save = useCallback((plan: MonthPlan) => setStore(updatePlan(plan)), []);
+  const setRemind = useCallback((on: boolean) => setStore((s) => { const n = { ...s, remind: on }; saveShop(n); return n; }), []);
   const edit = useCallback((month: string, fn: (p: MonthPlan) => MonthPlan) => setStore((s) => {
     const cur = s.plans[month];
     return cur ? updatePlan(fn(cur)) : s;
   }), []);
-  return { store, save, edit };
+  return { store, save, edit, setRemind };
 }
 export type ShopApi = ReturnType<typeof useShop>;
 
@@ -80,6 +83,18 @@ function buildFor(month: string, c: ShopCtx, prev: MonthPlan | null): MonthPlan 
 }
 
 const nameOf = (id: string) => dishById(id)?.name ?? id;
+
+function RemindRow({ on, onPress }: { on: boolean; onPress: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: 18, backgroundColor: color.surface, ...hair }}>
+      <View style={{ flex: 1 }}>
+        <T size={15} weight="semibold">Remind me on the 1st</T>
+        <T size={13} tint={color.text2}>A nudge at 9:00 to plan the new month.</T>
+      </View>
+      <Pill label={on ? 'On' : 'Off'} on={on} onPress={onPress} />
+    </View>
+  );
+}
 
 /* ---------- small parts ---------- */
 
@@ -156,6 +171,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
 
   if (shopHidden(ctx.api)) return <NoList onBack={onBack} />;
 
+  const qtyText = (item: ShopLine['item'], q: number) => qtyRaw(item, q, ctx.imperial);
   const plan = shop.store.plans[month] ?? null;
   const prevKey = Object.keys(shop.store.plans).filter((k) => k < month).sort().pop();
   const prev = prevKey ? shop.store.plans[prevKey] : null;
@@ -224,6 +240,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
           )}
           <Primary label="Looks good" onPress={() => edit(confirmPlan)} />
           <Pill label="Change dishes first" onPress={() => onDishes(month)} />
+          <RemindRow on={shop.store.remind} onPress={() => shop.setRemind(!shop.store.remind)} />
           <T size={13} tint={color.text2}>Your meals stay your choice. This only plans what to buy.</T>
         </ScrollView>
       </View>
@@ -242,7 +259,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
   const groups = [...new Set(shown.map((l) => l.item.group))] as Group[];
   const sheetLine = open ? lines.find((l) => l.key === open) ?? null : null;
 
-  const share = () => Share.share({ message: shareText(plan, week ?? 'staples') }).catch(() => {});
+  const share = () => Share.share({ message: shareText(plan, week ?? 'staples', ctx.imperial) }).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: color.black }}>
@@ -266,7 +283,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
             <T size={13} weight="bold" tint={color.yellow}>{GROUP_LABEL[g].toUpperCase()}</T>
             <View style={{ backgroundColor: color.surface, ...hair, borderRadius: 20, overflow: 'hidden' }}>
               {shown.filter((l) => l.item.group === g).map((l, i) => (
-                <LineRow key={l.key} line={l} first={i === 0} onToggle={() => edit((p) => setBought(p, l.key, !l.mark.bought))} onOpen={() => setOpen(l.key)} />
+                <LineRow key={l.key} imperial={ctx.imperial} line={l} first={i === 0} onToggle={() => edit((p) => setBought(p, l.key, !l.mark.bought))} onOpen={() => setOpen(l.key)} />
               ))}
             </View>
           </View>
@@ -310,6 +327,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
         ) : null}
 
         <View style={{ gap: 8, marginTop: 6 }}>
+          <RemindRow on={shop.store.remind} onPress={() => shop.setRemind(!shop.store.remind)} />
           <LinkRow label="This month's dishes" onPress={() => onDishes(month)} />
           <LinkRow label="Earlier months" onPress={onHistory} />
           {canNext && !shop.store.plans[next] ? <LinkRow label={`Plan ${monthName(next)}`} onPress={() => { setMonth(next); setTab('staples'); }} /> : null}
@@ -320,6 +338,7 @@ export function ShopScreen({ ctx, shop, onBack, onDishes, onHistory }: { ctx: Sh
 
       {sheetLine ? (
         <ItemSheet
+          imperial={ctx.imperial}
           line={sheetLine}
           onClose={() => setOpen(null)}
           onBought={() => edit((p) => setBought(p, sheetLine.key, !sheetLine.mark.bought))}
@@ -376,8 +395,9 @@ function SmallRow({ name, sub, action, onAction }: { name: string; sub: string; 
   );
 }
 
-function LineRow({ line, first, onToggle, onOpen }: { line: ShopLine; first: boolean; onToggle: () => void; onOpen: () => void }) {
+function LineRow({ line, first, imperial, onToggle, onOpen }: { imperial: boolean; line: ShopLine; first: boolean; onToggle: () => void; onOpen: () => void }) {
   const done = !!line.mark.bought;
+  const qtyText = (item: ShopLine['item'], q: number) => qtyRaw(item, q, imperial);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderTopWidth: first ? 0 : 1, borderColor: color.line }}>
       <Check on={done} label={`Bought ${line.item.name}`} onPress={onToggle} />
@@ -392,8 +412,9 @@ function LineRow({ line, first, onToggle, onOpen }: { line: ShopLine; first: boo
   );
 }
 
-function ItemSheet({ line, onClose, onBought, onHome, onRemove, onQty }: { line: ShopLine; onClose: () => void; onBought: () => void; onHome: () => void; onRemove: () => void; onQty: (q: number | null) => void }) {
-  const step = line.item.step;
+function ItemSheet({ imperial, line, onClose, onBought, onHome, onRemove, onQty }: { imperial: boolean; line: ShopLine; onClose: () => void; onBought: () => void; onHome: () => void; onRemove: () => void; onQty: (q: number | null) => void }) {
+  const qtyText = (item: ShopLine['item'], q: number) => qtyRaw(item, q, imperial);
+  const step = stepFor(line.item, imperial);
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.62)' }} />

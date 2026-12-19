@@ -36,8 +36,9 @@ export type MonthPlan = {
   resting: string[];
 };
 
-export type ShopStore = { plans: Record<string, MonthPlan> };
-export const emptyStore = (): ShopStore => ({ plans: {} });
+/** `remind`: a notification on the 1st of each month. Off until the person turns it on. */
+export type ShopStore = { plans: Record<string, MonthPlan>; remind: boolean };
+export const emptyStore = (): ShopStore => ({ plans: {}, remind: false });
 /** A year of lists is kept. */
 export const KEEP_MONTHS = 12;
 
@@ -258,11 +259,38 @@ export function progressOf(plan: MonthPlan): { bought: number; total: number } {
 }
 
 /** "5 kg", "750 g", "1.5 L", "12 pcs". */
-export function qtyText(item: Item, qty: number): string {
+export function qtyText(item: Item, qty: number, imperial = false): string {
   const num = (n: number) => String(Math.round(n * 100) / 100);
+  const one = (n: number) => String(Math.round(n * 10) / 10);
   if (item.unit === 'pc') return `${num(qty)} pcs`;
+  if (imperial) {
+    if (item.unit === 'g') return qty >= 453.6 ? `${one(qty / 453.592)} lb` : `${Math.max(1, Math.round(qty / 28.3495))} oz`;
+    return qty >= 946 ? `${one(qty / 946.353)} qt` : `${Math.max(1, Math.round(qty / 29.5735))} fl oz`;
+  }
   if (qty >= 1000) return `${num(qty / 1000)} ${item.unit === 'g' ? 'kg' : 'L'}`;
   return `${num(qty)} ${item.unit}`;
+}
+
+/** How much the + and - buttons change an amount. Imperial steps are whole pounds, quarter pounds, pints and 4 fl oz. */
+export function stepFor(item: Item, imperial = false): number {
+  if (!imperial || item.unit === 'pc') return item.step;
+  if (item.unit === 'g') return item.step >= 500 ? 453.592 : 113.398;
+  return item.step >= 500 ? 473.176 : 118.294;
+}
+
+/** The 1st of each of the next months at `hour`, always in the future. Used for the new-month reminder. */
+export function nextFirsts(now: number, count: number, hour = 9): number[] {
+  const out: number[] = [];
+  const d = new Date(now);
+  let y = d.getFullYear();
+  let m = d.getMonth();
+  for (let i = 0; out.length < count && i < 14; i++) {
+    const t = new Date(y, m, 1, hour, 0, 0, 0).getTime();
+    if (t > now + 60_000) out.push(t);
+    m++;
+    if (m > 11) { m = 0; y++; }
+  }
+  return out;
 }
 
 /* ---------- editing (every change returns a new plan) ---------- */
@@ -373,7 +401,7 @@ export function changesFrom(prev: MonthPlan | null | undefined, plan: MonthPlan)
 /* ---------- sharing ---------- */
 
 /** Plain text for WhatsApp or notes: the staples, or one week of fresh food. Only what is still to buy. */
-export function shareText(plan: MonthPlan, tab: 'staples' | number): string {
+export function shareText(plan: MonthPlan, tab: 'staples' | number, imperial = false): string {
   const lines = active(tab === 'staples' ? stapleLines(plan) : freshLines(plan, tab)).filter((l) => !l.mark.bought);
   const title = `${monthName(plan.month)} shopping list${tab === 'staples' ? ', monthly staples' : `, fresh food week ${tab}`} (estimate)`;
   const out = [title, ''];
@@ -383,7 +411,7 @@ export function shareText(plan: MonthPlan, tab: 'staples' | number): string {
       group = l.item.group;
       out.push(group.toUpperCase());
     }
-    out.push(`- ${l.item.name}: ${qtyText(l.item, l.qty)}`);
+    out.push(`- ${l.item.name}: ${qtyText(l.item, l.qty, imperial)}`);
   }
   if (tab === 'staples') for (const c of plan.custom.filter((x) => !x.bought)) out.push(`- ${c.name}${c.qty ? `: ${c.qty}` : ''}`);
   return out.join('\n');
@@ -395,13 +423,14 @@ export function savePlan(store: ShopStore, plan: MonthPlan): ShopStore {
   const plans = { ...store.plans, [plan.month]: plan };
   const keys = Object.keys(plans).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_MONTHS))) delete plans[k];
-  return { plans };
+  return { plans, remind: store.remind };
 }
 
 /** Reads a saved store safely. Anything wrong is dropped, so an old or damaged save never crashes the app. */
 export function normalizeStore(raw: unknown): ShopStore {
   const out = emptyStore();
   if (!raw || typeof raw !== 'object') return out;
+  out.remind = (raw as { remind?: unknown }).remind === true;
   const plans = (raw as { plans?: unknown }).plans;
   if (!plans || typeof plans !== 'object') return out;
   for (const [k, v] of Object.entries(plans as Record<string, unknown>)) {

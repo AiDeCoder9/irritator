@@ -52,6 +52,8 @@ import { FadeIn, TabBar, topInset, useNow } from './src/ui';
 import { HealthScreen } from './src/healthScreens';
 import notifee from 'react-native-notify-kit';
 import { MenuScreen } from './src/menuScreens';
+import { rescheduleShop } from './src/shopNotify';
+import { monthKeyOf } from './src/shopCore';
 import { ShopDishesScreen, ShopHistoryScreen, ShopScreen, shopDue, useShop } from './src/shopScreens';
 import { loadOf, trainingFor, workoutMinOf } from './src/menuGlue';
 import { onRoute } from './src/nav';
@@ -371,7 +373,7 @@ export default function App() {
     const isToday = ymd(ts) === todayKey;
     return trainingFor(dayPlan, timeOnDay(state, wd), isToday ? workoutMinOf(todaySession) : null);
   };
-  const shopCtx = { api: food, now, weightKg: water.w.weightKg, days: state.days, kinds: state.kinds, training: trainingOn, loadOn };
+  const shopCtx = { api: food, now, weightKg: water.w.weightKg, days: state.days, kinds: state.kinds, training: trainingOn, loadOn, imperial: units.weight === 'lb' };
   useEffect(() => {
     if (loggedToday) cancelLogReminder().catch(() => {});
   }, [loggedToday]);
@@ -432,6 +434,11 @@ export default function App() {
     rescheduleReview(state.reviewNotify).catch(() => {});
   }, [state.reviewNotify]);
   const rem = bodyPrefs.p.remind;
+  const shopRemind = shop.store.remind && !safety.hideFood && !safety.noSuggest;
+  const thisMonth = monthKeyOf(now);
+  useEffect(() => {
+    rescheduleShop(shopRemind).catch(() => {});
+  }, [shopRemind, thisMonth]);
   useEffect(() => {
     rescheduleMeasure(rem).catch(() => {});
   }, [rem.on, rem.day, rem.hour]);
@@ -441,6 +448,7 @@ export default function App() {
       if (r === 'logToday') { setFrom('progress'); setRoute('logToday'); }
       if (r === 'challenges') { setFrom('today'); setRoute('challenges'); }
       if (r === 'workout') setRoute('workout');
+      if (r === 'shop') { setFrom('food'); setRoute('shop'); }
       if (r === 'move') setRoute('today');
       if (r === 'addMeal') {
         setEditMeal(null);
