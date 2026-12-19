@@ -2,8 +2,6 @@
 import { defaultRest } from './exercisePick';
 import { splitCircuit } from './circuitCore';
 import { isTimed } from './timerCore';
-import { liftIdOf } from './liftIdCore';
-import { strengthMode, strengthSuggest } from './plCore';
 import { sessionScore, stallOf } from './stall';
 import type { DayPlan } from './planCore';
 
@@ -114,13 +112,6 @@ const stepFor = (kg: number) => {
  */
 export function suggestFor(w: Workouts, name: string, dose: string, before?: string): { kgs: number[]; reps?: number[]; why: string } | null {
   if (isTimed(name, dose)) return null;
-  // Powerlifting mode: the main lifts follow the strength rules (see plCore.ts). Anything else, or no answer, uses the general rule below.
-  const sm = strengthMode();
-  const lift = sm ? liftIdOf(name) : null;
-  if (sm && lift) {
-    const r = strengthSuggest(historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 3), dose, lift, sm, snapKg, realKg);
-    if (r) return r;
-  }
   const hist = historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 2);
   const last = hist[0]?.sets;
   if (!last || !last.some((x) => x.kg > 0)) return null;
@@ -479,21 +470,6 @@ export function warmupPlan(topKg: number): { kg: number; reps: number }[] {
   return out;
 }
 /** The working weight of an exercise: its heaviest set that is not already a warm-up. */
-/** Index of the top set: the heaviest work set that was ticked (or the heaviest of all, when nothing is ticked). -1 when there is none. */
-export function topSetIndex(e: ExLog): number {
-  const kinds = kindsOf(e.sets);
-  const ok = e.sets.some((x, k) => x.ok && kinds[k] !== 'warmup');
-  let best = -1;
-  e.sets.forEach((x, k) => {
-    if (kinds[k] === 'warmup' || (ok && !x.ok) || !(x.kg > 0)) return;
-    if (best < 0 || x.kg > e.sets[best].kg || (x.kg === e.sets[best].kg && x.reps > e.sets[best].reps)) best = k;
-  });
-  return best;
-}
-/** How hard one set felt, 5 to 10. Null clears it. */
-export function setSetRpe(s: Session, i: number, k: number, rpe: number | null): Session {
-  return patch(s, i, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === k ? (({ rpe: _r, ...r }) => (rpe != null && rpe >= 5 && rpe <= 10 ? { ...r, rpe } : r))(x) : x)) }));
-}
 export const workingTop = (e: ExLog): number => Math.max(0, ...e.sets.filter((x) => x.type !== 'warmup').map((x) => x.kg));
 export const hasWarmups = (e: ExLog) => e.sets.some((x) => x.type === 'warmup');
 /** Puts the warm-up sets in front of the first set. They never count for records or suggestions. Does nothing if there are warm-ups already or no weight yet. */

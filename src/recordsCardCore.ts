@@ -1,7 +1,5 @@
 // The records share card: what goes on it and which styles exist. Pure, so it can be tested alone.
-import { liftIdOf } from './liftIdCore';
 import { est1rm, FRESH_DAYS } from './prCore';
-import type { LiftId } from './sportCore';
 import { prText, type PR } from './workoutCore';
 
 export type RecordLift = { name: string; value: string; kg: number; reps: number; date: string; dateShort: string; est1rm: number | null; fresh: boolean };
@@ -28,11 +26,12 @@ const DAY = 86_400_000;
 
 const shortDate = (d: string) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${MONTHS[Number(m[2]) - 1].slice(0, 3)} ${Number(m[3])}` : d; };
 
-/** The big three are found by liftIdOf: "Squat (Barbell)" and "Back squat" both count as the squat; Romanian, front or split variants do not. */
-const BIG: { label: BigThree['label']; id: LiftId }[] = [
-  { label: 'Squat', id: 'squat' },
-  { label: 'Bench', id: 'bench' },
-  { label: 'Deadlift', id: 'deadlift' },
+/** "Squat (Barbell)" and "Back squat" both count as the squat; Romanian, front or split variants do not. */
+const norm = (n: string) => n.toLowerCase().replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+const BIG: { label: BigThree['label']; re: RegExp }[] = [
+  { label: 'Squat', re: /^(barbell |back )?squat$/ },
+  { label: 'Bench', re: /^(barbell |flat )?bench press$/ },
+  { label: 'Deadlift', re: /^(barbell |conventional )?deadlift$/ },
 ];
 
 /** Heavier first; a lift with no weight ranks by reps, after every weighted lift. */
@@ -50,8 +49,8 @@ export function recordsData(prs: Record<string, PR>, now: number, ask?: string |
   const newest = [...lifts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : strength(b) - strength(a)))[0] ?? null;
   const picked = ask ? lifts.find((l) => l.name === ask) ?? null : null;
 
-  const bigThree = BIG.map(({ label, id }) => {
-    const best = lifts.filter((l) => l.kg > 0 && liftIdOf(l.name) === id).sort((a, b) => strength(b) - strength(a))[0] ?? null;
+  const bigThree = BIG.map(({ label, re }) => {
+    const best = lifts.filter((l) => l.kg > 0 && re.test(norm(l.name))).sort((a, b) => strength(b) - strength(a))[0] ?? null;
     return { label, lift: best, kg: best ? best.kg : null };
   });
   const found = bigThree.filter((b) => b.kg != null);

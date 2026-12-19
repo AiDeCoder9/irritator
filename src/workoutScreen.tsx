@@ -22,15 +22,12 @@ import { cancelSipNudge, scheduleSipNudge } from './workoutNotify';
 import type { WaterApi } from './waterScreens';
 import { FinishSummary, MuscleRecap } from './workoutFinish';
 import { ShareScreen } from './shareCard';
-import { liftIdOf } from './liftIdCore';
-import { modeLift } from './plCore';
-import { TopSetRpe } from './plScreens';
 import { Dock, EditSheet, EffortCard, EffortHelp, KindSheet, SetHeader, SetRow, usesWeight } from './workoutParts';
 import { bodyWeightOf, lastLabel } from './workoutCore';
 import { AddSheet, ExerciseMenu, ExerciseSheet, MenuRow, ReplaceSheet, RestSheet } from './workoutSheets';
 import {
   addDropSet, addExtra, addSet, circuitItems, circuitRounds, complete, currentIndex, doneCount, doneSets, editSet, finish, finishRound, groupOf, historyOf, kindsOf, linkSuperset, loadWorkouts, markAllDone,
-  prText, addWarmups, hasWarmups, warmupPlan, workingTop, removeExtra, removeSet, restAfter, restFor, roundDone, saveWorkouts, setBody, setEffort, setSetRpe, topSetIndex, setKind, setNote, setsText, startSession, startWorkout, supersetRounds, swapExercise, sweatLoss,
+  prText, addWarmups, hasWarmups, warmupPlan, workingTop, removeExtra, removeSet, restAfter, restFor, roundDone, saveWorkouts, setBody, setEffort, setKind, setNote, setsText, startSession, startWorkout, supersetRounds, swapExercise, sweatLoss,
   syncWithPlan, toggleRound, toggleSetOk, undoRound, unlinkSuperset, volumeSets, type Effort, type Session, type SetLog, type Workouts,
 } from './workout';
 
@@ -238,7 +235,7 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
     const r = restAfter(next, i, k, api.w);
     if (r && r.sec > 0) startTimer({ exercise: e.name, set: k, seconds: r.sec, rest: true, next: r.next });
     else stopTimer();
-    if (complete(e) && !isTimed(e.name, e.dose) && !e.ss && e.effort == null && !modeLift(e.name, liftIdOf)) { setEffortFor(i); setOpen(null); }
+    if (complete(e) && !isTimed(e.name, e.dose) && !e.ss && e.effort == null) { setEffortFor(i); setOpen(null); }
     else if (complete(e)) setOpen(null);
   };
   const logRound = (idx: number[], r: number) => {
@@ -402,9 +399,6 @@ export function WorkoutScreen({ api, day, nextDay, onBack, onExercise, water, eq
           <SetRow key={k} name={e.name} n={k + 1} kind={kinds[k]} last={lastText(hist, k) ?? '—'} weight={weighted} kg={x.kg > 0 ? String(x.kg) : '—'} reps={String(x.reps)} ok={!!x.ok}
             onKg={() => setSheet({ k: 'edit', i, set: k })} onReps={() => setSheet({ k: 'edit', i, set: k })} onTick={() => logSet(i, k)} onKind={() => setSheet({ k: 'kind', i, set: k })} />
         ))}
-        {modeLift(e.name, liftIdOf) && topSetIndex(e) >= 0 && e.sets[topSetIndex(e)].ok ? (
-          <TopSetRpe kg={e.sets[topSetIndex(e)].kg} reps={e.sets[topSetIndex(e)].reps} rpe={e.sets[topSetIndex(e)].rpe} onPick={(v) => save(setSetRpe(s, i, topSetIndex(e), v))} />
-        ) : null}
       </View>
     );
   };
