@@ -7,7 +7,7 @@ const state = { days: [true, true, true, true, true, true, true], history: [{ da
 const parts: Parts = {
   state, water: { drinks: [{ at: 1, ml: 250 }], weightKg: 70 }, food: { meals: [{ id: 'm1' }], fdcKey: 'secret' },
   starter: { log: [1, 2] }, plan: { goal: 'build' }, workouts: { sessions: { '2026-12-14': {} } },
-  measure: { entries: { '2026-12-14': {} } }, challenges: { done: ['a'] }, bodyprefs: { units: 'lb' }, shop: { plans: { '2027-01': {} } },
+  measure: { entries: { '2026-12-14': {} } }, challenges: { done: ['a'] }, bodyprefs: { units: 'lb' }, shop: { plans: { '2027-01': {} } }, sport: { profile: { sport: 'running' } },
 };
 
 // Round trip: every part comes back, the USDA key is left out, and moment-only fields are cleared.
@@ -26,6 +26,7 @@ if (back.ok) {
   assert.deepEqual(back.parts.challenges, parts.challenges);
   assert.deepEqual(back.parts.bodyprefs, parts.bodyprefs);
   assert.deepEqual(back.parts.shop, parts.shop);
+  assert.deepEqual(back.parts.sport, parts.sport);
   assert.deepEqual(back.parts.state.history, state.history);
   for (const k of ['alarmAt', 'dismissedAt', 'checkedInAt', 'clearedClosedAt', 'leftHomeAt']) assert.equal(back.parts.state[k], null);
   assert.equal(back.parts.state.streak, 3);
@@ -39,6 +40,9 @@ assert.equal(old.ok && old.parts.bodyprefs, null);
 delete legacy.shop;
 const older = parseBackup(JSON.stringify(legacy));
 assert.equal(older.ok && older.parts.shop, null);
+delete legacy.sport;
+const oldest = parseBackup(JSON.stringify(legacy));
+assert.equal(oldest.ok && oldest.parts.sport, null);
 
 // Bad input is refused with a message.
 for (const bad of ['', 'hello', '{not json}', JSON.stringify({ app: 'other' }), JSON.stringify({ app: 'irritator', v: 99, at: 1 })]) {

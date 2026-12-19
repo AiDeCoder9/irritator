@@ -16,6 +16,7 @@ All data lives on the phone in `expo-sqlite/kv-store`, a key-value store in a SQ
 | `irritator.challenges.v1` | `src/challengeStore.ts` | `Challenges` (`src/challengeCore.ts`) | Yes |
 | `irritator.bodyprefs.v1` | `src/bodyPrefs.ts` | `Prefs` (`src/bodyExtraCore.ts`) | Yes |
 | `irritator.shop.v1` | `src/shop.ts` | `ShopStore` (`src/shopCore.ts`) | Yes |
+| `irritator.sport.v1` | `src/sport.ts` | `SportStore` (`src/sportCore.ts`) | Yes |
 
 Every key ends in `.v1`. There is no shared schema version or migration runner. Instead each loader merges the saved JSON over defaults (`{ ...defaults, ...saved }`) and fixes known old shapes inline. Adding a field with a default is therefore safe; renaming or changing the type of a field needs explicit code in the loader.
 
@@ -131,6 +132,7 @@ Settings (`enabled`, `customGoalMl`, `container`, `sizeMl`, `startHour`, `endHou
 - **`irritator.measure.v1`:** `{ entries: Record<'YYYY-MM-DD', Partial<Record<'waist'|'chest'|'hips'|'arm'|'thigh'|'neck', number /* cm */>>> }`, up to 800 days.
 - **`irritator.bodyprefs.v1`:** `{ units: { weight, length }, remind: { on, day, hour }, checkins: string[] (last 24) }`.
 - **`irritator.shop.v1`:** `{ plans: Record<'YYYY-MM', MonthPlan>, remind: boolean }`, the last 12 months of plans. `remind` is the new-month notification switch (off by default). `MonthPlan = { month, status: 'draft'|'confirmed', createdAt, days: { day, picks: { slot, dish, servings, sides }[] }[], dropped: dishId[], marks: Record<lineKey, { bought?, home?, removed?, qty? }>, custom: { id, name, qty, bought }[], snap: { diet, goal, gymDays, allergens }, resting: dishId[] }`. The list itself is never stored: it is worked out from the days and the amounts in `src/shopData.ts`.
+- **`irritator.sport.v1`:** `{ profile: SportProfile | null, event: Competition | null, past: { event, result? }[] (last 10), safety: { headFlagAt, clearedAt } }`. `profile: null` is the default and means the general app, unchanged. `SportProfile = { sport: 'powerlifting'|'bodybuilding'|'running'|'crossfit'|'combat', since, level, trackOnly, alsoLift }` plus one part for its own sport (`pl`, `bb`, `run`, `cf` or `combat`). `event` is competition mode and is only kept when a profile exists. An unknown sport is ignored on load. `safety` is the combat head guard. Nothing reads this key yet (stage 1 of sport modes: storage only).
 - **`irritator.challenges.v1`:** `{ active: Active | null, day: Active | null, done: Done[], declined: string[], paused: boolean }` where `Active = { id, kind: 'DAY'|'WEEK'|'BLOCK'|'QUEST', startDate, endDate, target, per? }` and `Done = { id, kind, startDate, endDate, doneAt, late? }`. Progress is computed, never stored.
 
 ## What is not stored
