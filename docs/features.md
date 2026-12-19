@@ -85,6 +85,7 @@ Files: `src/exerciseLibrary.tsx`, `src/exerciseScreen.tsx`, `src/exerciseInfo.ts
 
 - **Library:** search and filter by muscle.
 - **Exercise page:** Summary (muscle map, equipment, next weight, record), History (chart and sessions) and How to (steps and common mistakes; 36 exercises have their own guide, the rest use a guide for their muscle group). "Watch how on YouTube" opens a YouTube search.
+- **Sport-only lifts (sport modes, stage 2):** 38 more entries are in the library for search, swaps and logging: barbell strength lifts (back, front, pause and pin squats, deadlift variants, overhead press, close-grip and paused bench, Pendlay row, weighted pull-up and dip) and bodybuilding machines and cables (hack squat, lying leg curl, cable crossover, Meadows row, EZ-bar curl and others). They are tagged, and the plan engine picks them only when a sport mode is on (`PlanInput.sport`), so nobody's general plan changes. 8 have a how-to guide. The records card finds Squat, Bench and Deadlift through `src/liftIdCore.ts`, so "Back squat" and "Deadlift" now fill the Big three.
 - **Records wall:** records grouped by muscle with an estimated 1-rep max; records from the last 14 days are marked NEW. Records can be set or removed by hand.
 - **Plateau tips:** after 3 or more stalled sessions.
 - **Muscle map:** anatomy images tinted by muscle (Z-Anatomy, CC BY-SA). The old animated 2D and 3D figure was removed in Batch 5.
