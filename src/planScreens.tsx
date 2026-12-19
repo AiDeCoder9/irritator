@@ -339,7 +339,7 @@ function RestDayCard() {
   );
 }
 
-export function TrainScreen({ onCombat, onRuns, onLifts, onSport, loggedToday = false, api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [], nightHr }: { onCombat?: () => void; onRuns?: () => void; onLifts?: () => void; onSport?: () => void; /** Today's workout is already finished. */ loggedToday?: boolean; nightHr?: Record<string, number>; weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
+export function TrainScreen({ onWods, onCombat, onRuns, onLifts, onSport, loggedToday = false, api, s, onApply, onBack, onEdit, onLog, onExercise, weightKg = null, sex = null, onGoal, weightLog = [], waist = [], nightHr }: { onWods?: () => void; onCombat?: () => void; onRuns?: () => void; onLifts?: () => void; onSport?: () => void; /** Today's workout is already finished. */ loggedToday?: boolean; nightHr?: Record<string, number>; weightLog?: { t: number; kg: number }[]; waist?: { date: string; v: number }[]; onGoal?: (g: PlanGoal, only?: PlanGoal) => PlanGoal | null; weightKg?: number | null; sex?: 'male' | 'female' | null; api: PlanApi; s: State; onApply: (p: Partial<State>) => void; onBack: () => void; onEdit: () => void; onLog: () => void; onExercise?: (name: string) => void }) {
   const hrHint = nightHr ? restingHrHint(nightHr, Date.now()) : null;
   const saved = api.saved;
   const [page, setPage] = useState<number | null>(null);
@@ -569,8 +569,17 @@ export function TrainScreen({ onCombat, onRuns, onLifts, onSport, loggedToday = 
         {onSport ? (
           <Pressable accessibilityRole="button" accessibilityLabel={input.sport ? 'Change your sport' : 'Train for a sport'} onPress={onSport} style={({ pressed }) => ({ marginHorizontal: 16, minHeight: 52, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <View style={{ flex: 1 }}>
-              <T size={15} weight="bold">{input.sport?.id === 'bodybuilding' ? 'Sport: Bodybuilding' : input.sport?.id === 'powerlifting' ? 'Sport: Powerlifting' : input.sport?.id === 'running' ? 'Sport: Running' : input.sport?.id === 'combat' ? 'Sport: Combat sports' : 'Train for a sport'}</T>
+              <T size={15} weight="bold">{input.sport?.id === 'bodybuilding' ? 'Sport: Bodybuilding' : input.sport?.id === 'powerlifting' ? 'Sport: Powerlifting' : input.sport?.id === 'running' ? 'Sport: Running' : input.sport?.id === 'combat' ? 'Sport: Combat sports' : input.sport?.id === 'crossfit' ? 'Sport: CrossFit-style' : 'Train for a sport'}</T>
               <T size={13} tint={color.text2}>{input.sport ? 'Change or turn off' : 'Bodybuilding and powerlifting now, more soon'}</T>
+            </View>
+            <T size={20} tint={color.text2}>›</T>
+          </Pressable>
+        ) : null}
+        {onWods && input.sport?.id === 'crossfit' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="My WODs" onPress={onWods} style={({ pressed }) => ({ marginHorizontal: 16, minHeight: 52, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <View style={{ flex: 1 }}>
+              <T size={15} weight="bold">My WODs</T>
+              <T size={13} tint={color.text2}>Log workouts, benchmarks, history</T>
             </View>
             <T size={20} tint={color.text2}>›</T>
           </Pressable>
