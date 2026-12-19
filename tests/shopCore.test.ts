@@ -5,7 +5,7 @@ import { defaultSlots } from '../src/slotCore';
 import { itemByKey, dietAtMost } from '../src/shopData';
 import {
   BuildInput, MonthPlan, POOL_CAP, active, addCustom, addDish, atHome, buildMonthPlan, changesFrom, confirmPlan, dayKcal, daysInMonth, dishRows, dropDish, freshLines, monthDayStarts,
-  nextMonthKey, normalizeStore, progressOf, qtyText, rawTotals, removeLine, savePlan, setAtHome, setBought, setQty, shareText, stapleLines, swapDish, swapOptions, weeksIn, emptyStore, KEEP_MONTHS,
+  nextFirsts, nextMonthKey, normalizeStore, stepFor, progressOf, qtyText, rawTotals, removeLine, savePlan, setAtHome, setBought, setQty, shareText, stapleLines, swapDish, swapOptions, weeksIn, emptyStore, KEEP_MONTHS,
 } from '../src/shopCore';
 
 const snapOf = (p: FoodPrefs) => ({ diet: p.diet, goal: 'build' as const, gymDays: 4, allergens: p.allergens });
@@ -153,5 +153,45 @@ assert.deepEqual(normalizeStore(JSON.parse(JSON.stringify(store))), store);
 assert.deepEqual(normalizeStore(null), emptyStore());
 assert.deepEqual(normalizeStore({ plans: { bad: 1, '2027-01': { days: 'x' } } }), emptyStore());
 assert.equal(ALLERGENS.length > 0, true);
+
+// Calorie fit: over a month, each day lands close to its own target, for small and large targets and every diet.
+for (const diet of DIETS) {
+  for (const base of [1800, 2450, 3000]) {
+    const days = daysOf('2027-01', base);
+    const plan = buildMonthPlan(input('2027-01', setDiet(defaultPrefs(), diet), { days }));
+    const ratios = plan.days.map((d, i) => dayKcal(d) / days[i].kcal);
+    const avg = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+    assert.ok(avg > 0.95 && avg < 1.05, `${diet} ${base}: average ${avg.toFixed(2)}`);
+    assert.ok(Math.min(...ratios) > 0.86 && Math.max(...ratios) < 1.16, `${diet} ${base}: day ${Math.min(...ratios).toFixed(2)} to ${Math.max(...ratios).toFixed(2)}`);
+  }
+}
+
+// Units: metric is the default, imperial rounds to sensible pounds, ounces, quarts and fluid ounces.
+const riceI = itemByKey('rice')!;
+const oilI = itemByKey('oil')!;
+const eggsI = itemByKey('eggs')!;
+assert.equal(qtyText(riceI, 5000), '5 kg');
+assert.equal(qtyText(riceI, 5000, true), '11 lb');
+assert.equal(qtyText(riceI, 250, true), '9 oz');
+assert.equal(qtyText(oilI, 1500), '1.5 L');
+assert.equal(qtyText(oilI, 1000, true), '1.1 qt');
+assert.equal(qtyText(oilI, 100, true), '3 fl oz');
+assert.equal(qtyText(eggsI, 12, true), '12 pcs');
+assert.ok(stepFor(riceI, true) > 100 && stepFor(riceI, false) === riceI.step && stepFor(eggsI, true) === eggsI.step);
+assert.ok(shareText(jan, 'staples', true).includes(' lb'));
+assert.ok(!shareText(jan, 'staples').includes(' lb'));
+
+// Reminders: the 1st of the next months, always in the future, at the chosen hour.
+const mid = new Date(2027, 0, 15, 10).getTime();
+const firsts = nextFirsts(mid, 3);
+assert.deepEqual(firsts.map((t) => new Date(t).toISOString().slice(0, 7) === '' ? '' : `${new Date(t).getFullYear()}-${new Date(t).getMonth() + 1}-${new Date(t).getDate()}-${new Date(t).getHours()}`), ['2027-2-1-9', '2027-3-1-9', '2027-4-1-9']);
+const earlyFirst = new Date(2027, 0, 1, 7).getTime();
+assert.equal(new Date(nextFirsts(earlyFirst, 1)[0]).getMonth(), 0, 'the 1st at 9 still counts when it is 7am on the 1st');
+assert.equal(new Date(nextFirsts(new Date(2027, 11, 20).getTime(), 2)[1]).getFullYear(), 2028);
+// The reminder switch survives saving and loading, and is off by default.
+assert.equal(emptyStore().remind, false);
+assert.equal(normalizeStore({ plans: {}, remind: true }).remind, true);
+assert.equal(normalizeStore({ plans: {}, remind: 'yes' }).remind, false);
+assert.equal(savePlan({ ...emptyStore(), remind: true }, jan).remind, true);
 
 console.log('shopCore ok');
