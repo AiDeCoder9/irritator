@@ -1,8 +1,8 @@
 // The Sport profile: how a person trains when they pick a sport. No event date here, so it is for people who train as a hobby.
 // Competition mode will add an `event` on top of the same profile. Pure logic only; storage is in sport.ts.
 
-export type SportId = 'powerlifting' | 'bodybuilding' | 'running' | 'crossfit' | 'combat';
-export const SPORTS: SportId[] = ['powerlifting', 'bodybuilding', 'running', 'crossfit', 'combat'];
+export type SportId = 'powerlifting' | 'bodybuilding' | 'crossfit' | 'combat';
+export const SPORTS: SportId[] = ['powerlifting', 'bodybuilding', 'crossfit', 'combat'];
 export type Level = 'new' | 'some' | 'experienced';
 export const LEVELS: Level[] = ['new', 'some', 'experienced'];
 export type LiftId = 'squat' | 'bench' | 'deadlift' | 'press' | 'clean' | 'snatch' | 'jerk' | 'frontSquat';
@@ -19,7 +19,6 @@ export type SportProfile = {
   alsoLift: boolean;
   pl?: { method: 'recommended' | 'linear' | 'rpe' | 'wave'; tmPct: 0.85 | 0.9; maxes: Partial<Record<LiftId, Max>> };
   bb?: { phase: 'build' | 'maintain' | 'lean'; sorenessCheck: boolean };
-  run?: { focus: 'fitness' | '5k' | '10k' | 'half' | 'marathon'; weeklyKm: number; longestKm: number; recent?: { km: number; sec: number; date: string }; hurtRecently: boolean };
   cf?: { scale: 'beginner' | 'intermediate' | 'rx'; skills: string[]; kit: string[]; ownProgramming: boolean };
   combat?: { style: CombatStyle; classDays: number[]; sparring: 'none' | 'light' | 'hard'; belts: { date: string; rank: string }[] };
 };
@@ -82,12 +81,6 @@ export function normalizeProfile(x: unknown): SportProfile | null {
   if (p.sport === 'bodybuilding') {
     const s = isObj(x.bb) ? x.bb : {};
     p.bb = { phase: pick(s.phase, ['build', 'maintain', 'lean'] as const, 'build'), sorenessCheck: s.sorenessCheck !== false };
-  }
-  if (p.sport === 'running') {
-    const s = isObj(x.run) ? x.run : {};
-    const r = isObj(s.recent) && typeof s.recent.km === 'number' && typeof s.recent.sec === 'number' && s.recent.km > 0 && s.recent.sec > 0
-      ? { km: num(s.recent.km, 5, 0.1, 250), sec: num(s.recent.sec, 1800, 30, 1e6), date: typeof s.recent.date === 'string' && DATE.test(s.recent.date) ? s.recent.date : '1970-01-01' } : undefined;
-    p.run = { focus: pick(s.focus, ['fitness', '5k', '10k', 'half', 'marathon'] as const, 'fitness'), weeklyKm: num(s.weeklyKm, 0, 0, 400), longestKm: num(s.longestKm, 0, 0, 250), hurtRecently: s.hurtRecently === true, ...(r ? { recent: r } : {}) };
   }
   if (p.sport === 'crossfit') {
     const s = isObj(x.cf) ? x.cf : {};

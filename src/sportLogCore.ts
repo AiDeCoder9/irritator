@@ -1,20 +1,17 @@
-// Non-lifting sessions: runs, WODs and combat sessions. Several entries a day. Pure, no storage here.
-export type RunType = 'easy' | 'long' | 'tempo' | 'intervals' | 'race' | 'other';
+// Non-lifting sessions: WODs and combat sessions. Several entries a day. Pure, no storage here.
 export type WodFormat = 'amrap' | 'fortime' | 'emom' | 'intervals' | 'strength' | 'other';
 export type WodMove = { name: string; reps?: number; kg?: number; scaled?: boolean };
 export type WodScore = { kind: 'time'; sec: number } | { kind: 'rounds'; rounds: number; reps: number } | { kind: 'reps'; n: number } | { kind: 'load'; kg: number } | { kind: 'cal'; n: number } | { kind: 'none' };
 export type CombatType = 'class' | 'drill' | 'pads' | 'bag' | 'spar' | 'roll' | 'conditioning';
 
 type Base = { id: string; date: string; at: number; minutes: number; rpe?: number; note?: string; src: 'manual' | 'hc' };
-export type RunEntry = Base & { t: 'run'; type: RunType; km: number; sec: number; reps?: { m: number; sec: number; restSec: number }[]; hr?: number; shoe?: string };
 export type WodEntry = Base & { t: 'wod'; format: WodFormat; capMin?: number; moves: WodMove[]; score: WodScore; rx: boolean; benchmark?: string };
 export type CombatEntry = Base & { t: 'combat'; type: CombatType; rounds?: number; roundSec?: number; restSec?: number; hard?: boolean; tags?: string[]; headSymptoms?: boolean };
-export type SportEntry = RunEntry | WodEntry | CombatEntry;
+export type SportEntry = WodEntry | CombatEntry;
 export type SportLog = { entries: SportEntry[] };
 
 export const emptyLog = (): SportLog => ({ entries: [] });
 const MAX_ENTRIES = 5000;
-const RUN_TYPES: RunType[] = ['easy', 'long', 'tempo', 'intervals', 'race', 'other'];
 const WOD_FORMATS: WodFormat[] = ['amrap', 'fortime', 'emom', 'intervals', 'strength', 'other'];
 const COMBAT_TYPES: CombatType[] = ['class', 'drill', 'pads', 'bag', 'spar', 'roll', 'conditioning'];
 
@@ -34,20 +31,6 @@ export function normalizeEntry(x: unknown): SportEntry | null {
   if (rpe != null) base.rpe = rpe;
   const note = str(x.note, 500);
   if (note) base.note = note;
-  if (x.t === 'run') {
-    const km = num(x.km, 0, 500), sec = num(x.sec, 0, 86400 * 3);
-    if (km == null || sec == null) return null;
-    const e: RunEntry = { ...base, t: 'run', type: RUN_TYPES.includes(x.type as RunType) ? (x.type as RunType) : 'other', km, sec };
-    const hr = num(x.hr, 30, 230);
-    if (hr != null) e.hr = hr;
-    const shoe = str(x.shoe, 40);
-    if (shoe) e.shoe = shoe;
-    if (Array.isArray(x.reps)) {
-      const reps = x.reps.filter(isObj).map((r) => ({ m: num(r.m, 0, 100000), sec: num(r.sec, 0, 86400), restSec: num(r.restSec, 0, 86400) ?? 0 })).filter((r): r is { m: number; sec: number; restSec: number } => r.m != null && r.sec != null).slice(0, 60);
-      if (reps.length) e.reps = reps;
-    }
-    return e;
-  }
   if (x.t === 'wod') {
     const moves = (Array.isArray(x.moves) ? x.moves : []).filter(isObj).map((m) => {
       const name = str(m.name, 60);

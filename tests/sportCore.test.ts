@@ -18,8 +18,8 @@ for (const sp of SPORTS) {
   assert.equal(p.sport, sp);
   assert.equal(p.since, 99);
   assert.equal(p.trackOnly, sp === 'combat' || sp === 'crossfit', sp);
-  const own = { powerlifting: 'pl', bodybuilding: 'bb', running: 'run', crossfit: 'cf', combat: 'combat' }[sp] as keyof typeof p;
-  for (const k of ['pl', 'bb', 'run', 'cf', 'combat'] as const) assert.equal(p[k] !== undefined, k === own, `${sp}.${k}`);
+  const own = { powerlifting: 'pl', bodybuilding: 'bb', crossfit: 'cf', combat: 'combat' }[sp] as keyof typeof p;
+  for (const k of ['pl', 'bb', 'cf', 'combat'] as const) assert.equal(p[k] !== undefined, k === own, `${sp}.${k}`);
 }
 
 // A partial save merges over defaults and bad values are fixed.
@@ -31,14 +31,8 @@ assert.equal(pl.pl!.tmPct, 0.9);
 assert.deepEqual(Object.keys(pl.pl!.maxes), ['squat']);
 assert.equal(pl.pl!.maxes.squat!.kg, 180);
 
-// Running: a bad recent race is dropped, numbers are limited.
-const run = normalizeProfile({ sport: 'running', run: { focus: 'half', weeklyKm: -4, longestKm: 9999, recent: { km: 0, sec: 100 } } })!;
-assert.equal(run.run!.focus, 'half');
-assert.equal(run.run!.weeklyKm, 0);
-assert.equal(run.run!.longestKm, 250);
-assert.equal(run.run!.recent, undefined);
-const ok = normalizeProfile({ sport: 'running', run: { recent: { km: 10, sec: 3000, date: '2026-11-02' } } })!;
-assert.deepEqual(ok.run!.recent, { km: 10, sec: 3000, date: '2026-11-02' });
+// A sport that was removed (running) is dropped, not guessed.
+assert.equal(normalizeProfile({ sport: 'running', run: { focus: 'half' } }), null);
 
 // Combat class days: whole numbers 0 to 6, no repeats, sorted.
 const cb = normalizeProfile({ sport: 'combat', combat: { style: 'sambo', classDays: [5, 1, 1, 9, -1, 2.5, 3], sparring: 'hard' } })!;

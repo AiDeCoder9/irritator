@@ -16,7 +16,6 @@ type Item = { id: SportId; title: string; sub: string; ready: boolean };
 const ITEMS: Item[] = [
   { id: 'bodybuilding', title: 'Bodybuilding', sub: 'Size and shape. A small set ramp each week and reps left in the tank.', ready: true },
   { id: 'powerlifting', title: 'Powerlifting', sub: 'Squat, bench, deadlift. Weights follow how hard sets felt.', ready: true },
-  { id: 'running', title: 'Running', sub: 'Log runs, weekly distance and shoes. Your plan stays as it is.', ready: true },
   { id: 'crossfit', title: 'CrossFit-style', sub: 'Workouts of the day, benchmarks, skills.', ready: true },
   { id: 'combat', title: 'Combat sports', sub: 'Boxing, BJJ, MMA and more. Rounds and mat time.', ready: true },
 ];
@@ -81,19 +80,6 @@ export function SportScreen({ api, prs, onBack, onTimer }: { onTimer?: () => voi
             </View>
             <T size={13} tint={color.text2}>You can turn it off any time. Your logs stay.</T>
             <Button label="Turn on bodybuilding" onPress={() => choose('bodybuilding')} />
-          </>
-        ) : confirm === 'running' ? (
-          <>
-            <T size={26} weight="bold" style={{ fontFamily: font.display }}>Running</T>
-            <T size={15} tint={color.text2}>Your plan stays as it is. These things are added:</T>
-            <View style={{ backgroundColor: color.surface, borderRadius: 16, padding: 16, gap: 10 }}>
-              <T size={15}>{'• Log runs with distance, time and how hard it felt. Bring them in from Health Connect.'}</T>
-              <T size={15}>{'• Weekly distance, pace and shoe distance.'}</T>
-              <T size={15}>{'• A warning if a run is more than 10% longer than your longest in 30 days.'}</T>
-              <T size={15}>{'• A cautious next-run hint. Easy by effort, not by pace.'}</T>
-            </View>
-            <T size={13} tint={color.text2}>You can turn it off any time. Your logs stay. Sharp or growing pain means stop and rest.</T>
-            <Button label="Turn on running" onPress={() => choose('running')} />
           </>
         ) : (
           <>

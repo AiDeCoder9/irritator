@@ -48,7 +48,7 @@ export function parseBackup(text: string): Parsed {
     ...(parts.bodyprefs ? ['Your units and weigh-in reminder'] : []),
     ...(parts.shop ? [`${Object.keys((parts.shop.plans as object) ?? {}).length} months of shopping lists`] : []),
     ...(parts.sport?.profile ? ['Your sport mode'] : []),
-    ...(Array.isArray(parts.sportlog?.entries) && parts.sportlog.entries.length ? [`${parts.sportlog.entries.length} runs, WODs and combat sessions`] : []),
+    ...(Array.isArray(parts.sportlog?.entries) && parts.sportlog.entries.length ? [`${parts.sportlog.entries.length} WODs and combat sessions`] : []),
     ...(parts.measure ? [`${Object.keys((parts.measure.entries as object) ?? {}).length} days of body measurements`] : []),
   ];
   return { ok: true, parts, at: j.at, lines };

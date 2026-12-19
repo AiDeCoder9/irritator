@@ -7,7 +7,7 @@ const state = { days: [true, true, true, true, true, true, true], history: [{ da
 const parts: Parts = {
   state, water: { drinks: [{ at: 1, ml: 250 }], weightKg: 70 }, food: { meals: [{ id: 'm1' }], fdcKey: 'secret' },
   starter: { log: [1, 2] }, plan: { goal: 'build' }, workouts: { sessions: { '2026-12-14': {} } },
-  measure: { entries: { '2026-12-14': {} } }, challenges: { done: ['a'] }, bodyprefs: { units: 'lb' }, shop: { plans: { '2027-01': {} } }, sport: { profile: { sport: 'running' } }, sportlog: { entries: [{ id: 'a' }] },
+  measure: { entries: { '2026-12-14': {} } }, challenges: { done: ['a'] }, bodyprefs: { units: 'lb' }, shop: { plans: { '2027-01': {} } }, sport: { profile: { sport: 'combat' } }, sportlog: { entries: [{ id: 'a' }] },
 };
 
 // Round trip: every part comes back, the USDA key is left out, and moment-only fields are cleared.
