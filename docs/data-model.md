@@ -102,7 +102,7 @@ type SetLog = { reps: number; kg: number; type?: SetType; rpe?: number; ok?: boo
 
 `{ input: PlanInput, tune: Tune, madeAt: number, appliedAt: number | null }`. The plan itself is **not** stored; `loadPlan` rebuilds it with `makePlan(input, tune)` on every load. This keeps the saved data small but means a code change to `makePlan` changes existing users' plans.
 
-- `PlanInput`: goal, experience, `trainDays` (weekday numbers), equipment, minutes, split, abs, flex, small, avoid, overrides, shuffle, minor, heart, hideWeight, style, priority, push, and `target` (the physique target: `{ card, sizeKg, date, startedAt, checkedAt?, foodBefore? }`).
+- `PlanInput`: goal, experience, `trainDays` (weekday numbers), equipment, minutes, split, abs, flex, small, avoid, overrides, shuffle, minor, heart, hideWeight, style, priority, push, `sport?` (`{ id }`, set only by a sport mode; unlocks sport-tagged library entries, missing means the general plan), and `target` (the physique target: `{ card, sizeKg, date, startedAt, checkedAt?, foodBefore? }`).
 - `Tune`: level (−3 to +2), moved days, feedback, the log of automatic changes, block and deload weeks, dismissed changes.
 - Migration: plans from the first version stored a day count; `loadPlan` turns it into weekdays.
 
