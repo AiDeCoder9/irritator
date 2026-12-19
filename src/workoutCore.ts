@@ -2,6 +2,8 @@
 import { defaultRest } from './exercisePick';
 import { splitCircuit } from './circuitCore';
 import { isTimed } from './timerCore';
+import { liftIdOf } from './liftIdCore';
+import { strengthMode, strengthSuggest } from './plCore';
 import { sessionScore, stallOf } from './stall';
 import type { DayPlan } from './planCore';
 
@@ -112,6 +114,13 @@ const stepFor = (kg: number) => {
  */
 export function suggestFor(w: Workouts, name: string, dose: string, before?: string): { kgs: number[]; reps?: number[]; why: string } | null {
   if (isTimed(name, dose)) return null;
+  // Powerlifting mode: the main lifts follow the strength rules (see plCore.ts). Anything else, or no answer, uses the general rule below.
+  const sm = strengthMode();
+  const lift = sm ? liftIdOf(name) : null;
+  if (sm && lift) {
+    const r = strengthSuggest(historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 3), dose, lift, sm, snapKg, realKg);
+    if (r) return r;
+  }
   const hist = historyOf(w, name, 40).filter((h) => !before || h.date < before).slice(0, 2);
   const last = hist[0]?.sets;
   if (!last || !last.some((x) => x.kg > 0)) return null;
