@@ -38,7 +38,7 @@ function Card({ title, sub, on, soon, onPress }: { title: string; sub: string; o
   );
 }
 
-export function SportScreen({ api, prs, onBack }: { api: PlanApi; prs: Record<string, { kg: number; reps: number; date: string }>; onBack: () => void }) {
+export function SportScreen({ api, prs, onBack, onTimer }: { onTimer?: () => void; api: PlanApi; prs: Record<string, { kg: number; reps: number; date: string }>; onBack: () => void }) {
   const [store, setStore] = useState(() => loadSport());
   const [confirm, setConfirm] = useState<SportId | null>(null);
   const cur = store.profile?.sport ?? null;
@@ -99,6 +99,7 @@ export function SportScreen({ api, prs, onBack }: { api: PlanApi; prs: Record<st
               {ITEMS.map((x) => (
                 <Card key={x.id} title={x.title} sub={x.sub} on={cur === x.id} soon={!x.ready} onPress={() => (cur === x.id && x.id !== 'powerlifting' ? undefined : setConfirm(x.id))} />
               ))}
+              {onTimer ? <Card title="Round timer" sub="Boxing, MMA, BJJ, Tabata and EMOM rounds. Works without picking a sport." onPress={onTimer} /> : null}
               <Card title="Just general fitness" sub="Keep things as they are." on={cur == null} onPress={() => cur && choose(null)} />
             </View>
           </>

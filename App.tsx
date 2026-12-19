@@ -92,6 +92,7 @@ import { PrivacyScreen } from './src/privacyScreen';
 import { UpdateScreen } from './src/updateScreen';
 import { TrainScreen, TrainSetupScreen, usePlan } from './src/planScreens';
 import { LiftsScreen } from './src/plScreens';
+import { RoundTimerScreen } from './src/roundTimerScreen';
 import { LogRunScreen, MyRunsScreen } from './src/runScreens';
 import { SportScreen } from './src/sportScreens';
 import { askBackground, syncGeofences } from './src/geofence';
@@ -104,7 +105,7 @@ import { CommitScreen, GoalsScreen, SafetyScreen } from './src/goalScreens';
 import { isMinor } from './src/food';
 import { useWater, WaterScreen, WaterSettingsScreen } from './src/waterScreens';
 
-type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu' | 'shop' | 'shopDishes' | 'shopHistory' | 'sport' | 'lifts' | 'myRuns' | 'logRun';
+type Route = 'measure' | 'today' | 'food' | 'addMeal' | 'fasting' | 'targets' | 'plan' | 'health' | 'water' | 'progress' | 'review' | 'waterSettings' | 'starterSettings' | 'backup' | 'updates' | 'train' | 'trainSetup' | 'workout' | 'goals' | 'commit' | 'safety' | 'settings' | 'schedule' | 'places' | 'exercise' | 'library' | 'privacy' | 'prs' | 'challenges' | 'challengeOffer' | 'challengePoster' | 'progBody' | 'progStrength' | 'progShow' | 'progCompare' | 'progTrophies' | 'logToday' | 'progSite' | 'progLift' | 'monthly' | 'progRuns' | 'slots' | 'menu' | 'shop' | 'shopDishes' | 'shopHistory' | 'sport' | 'lifts' | 'myRuns' | 'logRun' | 'roundTimer';
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -487,7 +488,7 @@ export default function App() {
       safety: food.f.targets.healthAsked ? 'settings' : 'today',
       challenges: from, challengeOffer: 'challenges', challengePoster: 'challenges', goals: from === 'progBody' ? 'progBody' : 'progress', prs: 'progress', commit: 'goals', measure: 'progBody', review: 'progress',
       progBody: 'progress', progStrength: 'progress', progShow: 'progress', progCompare: 'progress', progTrophies: 'progress', logToday: from === 'progBody' ? 'progBody' : from === 'progCompare' ? 'progCompare' : from === 'monthly' ? 'monthly' : 'progress', progSite: 'progBody', progLift: from === 'progCompare' ? 'progCompare' : 'progStrength', monthly: from === 'progress' ? 'progress' : 'progBody', progRuns: 'progShow',
-      slots: 'food', menu: 'food', shop: from === 'today' ? 'today' : 'food', shopDishes: 'shop', shopHistory: 'shop', sport: 'train', lifts: 'train', myRuns: 'train', logRun: 'myRuns', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
+      slots: 'food', menu: 'food', shop: from === 'today' ? 'today' : 'food', shopDishes: 'shop', shopHistory: 'shop', sport: 'train', lifts: 'train', myRuns: 'train', roundTimer: 'sport', logRun: 'myRuns', addMeal: 'food', plan: 'food', fasting: 'food', targets: targetsFrom,
       waterSettings: 'water', schedule: from, places: from,
     };
     const to = parent[route];
@@ -876,7 +877,9 @@ export default function App() {
       ) : route === 'addMeal' ? (
         <AddToSlotScreen key={`${editMeal?.id ?? 'new'}-${addSlot ?? ''}`} api={food} initial={editMeal} slotId={addSlot} onDone={() => setRoute('food')} />
       ) : route === 'sport' ? (
-        <SportScreen api={plan} prs={workouts.w.prs} onBack={() => setRoute('train')} />
+        <SportScreen onTimer={() => setRoute('roundTimer')} api={plan} prs={workouts.w.prs} onBack={() => setRoute('train')} />
+      ) : route === 'roundTimer' ? (
+        <RoundTimerScreen onBack={() => setRoute('sport')} />
       ) : route === 'myRuns' ? (
         <MyRunsScreen onBack={() => setRoute('train')} onLog={() => setRoute('logRun')} />
       ) : route === 'logRun' ? (
